@@ -10,7 +10,6 @@ Written here in Rust, from the [NintendoClients wiki](https://github.com/kinnay/
 |---|---|
 | Pretendo's nex-go, nex-protocols-go, nex-protocols-common-go (Go, AGPL) | Matchmaking and DataStore in common-go need PostgreSQL (`pq`) and MinIO, the Switch logins are unset and the WebSocket transport is experimental. A Go runtime next to Burrow's Rust in the iPhone app for what is left is not worth it. |
 | openpak/nex (AGPL) | Pretendo's libraries plus a central account server. |
-| Nextendo Network (PolyForm Shield) | Not usable. |
 
 Rust fits because Burrow is Rust: same toolchain, built like `BurrowFFI` into a framework for macOS and iOS, linked into the launcher and the iPhone shell (iOS cannot start a helper process).
 
@@ -33,4 +32,4 @@ Ranking, Ranking 2 and DataStore keep their data in one place, `src/services/rec
 
 ## Testing
 
-`cargo test`, then `cargo run --example serve` and `python3 tests/client.py <port>` (NintendoClients installed): three players sign in, two of them land in one session and the owner is told.
+`cargo test`, then `cargo run --example serve` and `python3 tests/client.py <port>` (NintendoClients installed): three players log in, two of them land in one session and the owner is told.
