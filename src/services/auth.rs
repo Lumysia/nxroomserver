@@ -98,7 +98,24 @@ pub fn player_id(username: &str, token: Option<&str>) -> Option<u64> {
         .decode(claims.trim_end_matches('='))
         .ok()?;
     let value: serde_json::Value = serde_json::from_slice(&json).ok()?;
-    u64::from_str_radix(value.get("sub")?.as_str()?, 16).ok()
+    let person = value.get("sub")?.as_str()?;
+    let device = value
+        .get("di")
+        .and_then(|d| d.as_str())
+        .filter(|d| !d.is_empty() && *d != person);
+    match device {
+        Some(device) => Some(fnv1a(&[person.as_bytes(), b":", device.as_bytes()]) >> 1 | 1),
+        None => u64::from_str_radix(person, 16).ok(),
+    }
+}
+
+fn fnv1a(parts: &[&[u8]]) -> u64 {
+    parts
+        .iter()
+        .flat_map(|p| p.iter())
+        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+            (hash ^ *byte as u64).wrapping_mul(0x0000_0100_0000_01b3)
+        })
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -118,11 +135,22 @@ mod tests {
 
     #[test]
     fn player_id_from_token() {
-        let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .encode(br#"{"sub":"4e58000000000007"}"#);
+        let token = |claims: &str| {
+            format!(
+                "h.{}.s",
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims)
+            )
+        };
         assert_eq!(
-            player_id("", Some(&format!("h.{claims}.s"))),
+            player_id("", Some(&token(r#"{"sub":"4e58000000000007"}"#))),
             Some(0x4e58000000000007)
+        );
+        let one = player_id("", Some(&token(r#"{"sub":"4e58000000000007","di":"aa"}"#))).unwrap();
+        let two = player_id("", Some(&token(r#"{"sub":"4e58000000000007","di":"bb"}"#))).unwrap();
+        assert_ne!(one, two);
+        assert_eq!(
+            Some(one),
+            player_id("", Some(&token(r#"{"sub":"4e58000000000007","di":"aa"}"#)))
         );
         assert_eq!(player_id("1234", None), Some(1234));
         assert_eq!(player_id("x", None), None);
