@@ -1,0 +1,130 @@
+use base64::Engine;
+use log::info;
+
+use super::Handled;
+use crate::nex::result;
+use crate::nex::stream::{Decoded, Reader, Writer};
+use crate::nex::types::datetime_now;
+use crate::server::{Hub, SECURE_PID};
+
+const SECURE_URL: &str = "prudps:/address=0.0.0.1;port=1;CID=1;PID=2;sid=2;stream=10;type=2";
+const SERVER_NAME: &str = "branch:roomserver build:1";
+
+pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
+    match method {
+        1 => {
+            let username = r.string()?;
+            let pid = player_id(&username, None).ok_or(result::INVALID_ARGUMENT)?;
+            let (ticket, _) = ticket(hub, pid);
+            w.result(result::SUCCESS).pid(pid).buffer(&ticket);
+            connection_data(w);
+            w.string(SERVER_NAME);
+        }
+        2 => {
+            let username = r.string()?;
+            let token = token_of(r)?;
+            let pid = player_id(&username, token.as_deref()).ok_or(result::INVALID_ARGUMENT)?;
+            let (ticket, key) = ticket(hub, pid);
+            w.result(result::SUCCESS).pid(pid).buffer(&ticket);
+            connection_data(w);
+            w.string(SERVER_NAME).string(&key);
+        }
+        3 => {
+            let source = r.pid()?;
+            let target = r.pid()?;
+            let key = hex(&rand::random::<[u8; 16]>());
+            let ticket = hub.issue_ticket(source, &unhex(&key), target);
+            w.result(result::SUCCESS).buffer(&ticket).string(&key);
+        }
+        4 => {
+            let username = r.string()?;
+            w.pid(player_id(&username, None).unwrap_or(0));
+        }
+        5 => {
+            let pid = r.pid()?;
+            w.string(&pid.to_string());
+        }
+        6 => {
+            let (username, token) = r.structure(|r, _| {
+                r.u32()?;
+                let username = r.string()?;
+                let token = token_of(r)?;
+                Ok((username, token))
+            })?;
+            let pid = player_id(&username, token.as_deref()).ok_or(result::INVALID_ARGUMENT)?;
+            let (ticket, key) = ticket(hub, pid);
+            w.structure(0, |w| {
+                w.pid(pid)
+                    .buffer(&ticket)
+                    .string(SECURE_URL)
+                    .u64(datetime_now())
+                    .string(SERVER_NAME)
+                    .string(&key);
+            });
+        }
+        _ => return Err(result::NOT_IMPLEMENTED),
+    }
+    Ok(())
+}
+
+fn ticket(hub: &Hub, pid: u64) -> (Vec<u8>, String) {
+    let key = hex(&rand::random::<[u8; 16]>());
+    info!("player {pid:#x} signed in");
+    (hub.issue_ticket(pid, &unhex(&key), SECURE_PID), key)
+}
+
+fn connection_data(w: &mut Writer) {
+    w.structure(1, |w| {
+        w.string(SECURE_URL).u32(0).string("").u64(datetime_now());
+    });
+}
+
+fn token_of(r: &mut Reader) -> Decoded<Option<String>> {
+    let (name, body) = r.any_data()?;
+    if name != "AuthenticationInfo" {
+        return Ok(None);
+    }
+    let mut body = Reader::new(body);
+    body.structure(|_, _| Ok(()))?;
+    Ok(body.structure(|r, _| r.string()).ok())
+}
+
+pub fn player_id(username: &str, token: Option<&str>) -> Option<u64> {
+    if let Ok(pid) = username.parse::<u64>() {
+        return Some(pid);
+    }
+    let claims = token?.split('.').nth(1)?;
+    let json = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(claims.trim_end_matches('='))
+        .ok()?;
+    let value: serde_json::Value = serde_json::from_slice(&json).ok()?;
+    u64::from_str_radix(value.get("sub")?.as_str()?, 16).ok()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Vec<u8> {
+    (0..text.len())
+        .step_by(2)
+        .filter_map(|i| u8::from_str_radix(&text[i..i + 2], 16).ok())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn player_id_from_token() {
+        let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(br#"{"sub":"4e58000000000007"}"#);
+        assert_eq!(
+            player_id("", Some(&format!("h.{claims}.s"))),
+            Some(0x4e58000000000007)
+        );
+        assert_eq!(player_id("1234", None), Some(1234));
+        assert_eq!(player_id("x", None), None);
+    }
+}
