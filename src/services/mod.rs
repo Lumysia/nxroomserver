@@ -2,8 +2,8 @@ mod auth;
 mod gathering;
 mod matchmaking;
 mod nat;
+mod records;
 mod secure;
-mod stubs;
 mod utility;
 
 use std::collections::HashMap;
@@ -52,6 +52,7 @@ pub struct Client {
 pub struct State {
     pub clients: HashMap<u32, Client>,
     pub gatherings: Gatherings,
+    pub records: records::Records,
 }
 
 impl State {
@@ -94,7 +95,10 @@ pub fn call(
                 matchmaking::call(hub, caller, protocol, method, &mut r, &mut w)
             }
             protocol::UTILITY => utility::call(hub, caller, method, &mut r, &mut w),
-            _ => stubs::call(hub, caller, protocol, method, &mut r, &mut w),
+            protocol::RANKING | protocol::RANKING2 | protocol::DATA_STORE | protocol::HEALTH => {
+                records::call(hub, caller, protocol, method, &mut r, &mut w)
+            }
+            _ => Err(result::NOT_IMPLEMENTED),
         }
     };
     match &outcome {

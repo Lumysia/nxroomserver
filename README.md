@@ -18,14 +18,14 @@ Rust fits because Burrow is Rust: same toolchain, built like `BurrowFFI` into a 
 
 - `src/nex/` the protocol core: PRUDP Lite packets, RMC messages, Kerberos tickets, the wire types.
 - `src/server.rs` WebSocket over TLS (a fresh self-signed certificate each start), the virtual connections, the secure login.
-- `src/services/` the protocols a game calls: ticket granting (accepts any id token the engine mints, the player id is its `sub`), secure connection, matchmaking with its notifications, NAT traversal, utility. Everything else is logged and answered "not implemented".
+- `src/services/` the protocols a game calls: ticket granting (accepts any id token the engine mints, the player id is its `sub`), secure connection, matchmaking with its notifications, NAT traversal, utility, records. Everything else is logged and answered "not implemented".
 - `src/natcheck.rs` the NAT check (UDP 10025 and 10125) every member's bridge answers locally.
 - `src/titles/` one small module per game. Clubhouse Games needs only the core.
 - `src/ffi.rs`, `include/RoomServerFFI.h`, `RoomServerKit/` start and stop for the app. `apple.sh` builds `RoomServerFFI.xcframework`. The host's `VlanBridge` starts the server and hands it every room connection to 10.13.0.1:443.
 
 Matchmaking in a private room is simple: every player who searches with the same game attributes lands in the same open session. NAT traversal is trivial, every player is directly reachable on the room's virtual LAN, so a player's own station address is its public one.
 
-Ranking and DataStore sit behind a storage trait, so a backend of friends' records (Burrow) or public ones (Nostr) can be added without touching the protocol code.
+Ranking, Ranking 2 and DataStore keep their data in one place, `src/services/records.rs` (Ranking 2 is a real board of the room's players, DataStore answers "not found"), so a backend of friends' records (Burrow) or public ones (Nostr) replaces it there without touching the protocol code.
 
 ## Around it
 

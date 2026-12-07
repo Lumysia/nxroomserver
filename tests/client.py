@@ -5,7 +5,7 @@ import json
 
 import anyio
 from anynet import tls
-from nintendo.nex import authentication, backend, common, matchmaking, notification, secure, settings
+from nintendo.nex import authentication, backend, common, matchmaking, notification, ranking2, secure, settings
 
 _tls_init = tls.TLSContext.__init__
 
@@ -91,6 +91,15 @@ async def player(port, pid, events, game_id, joined, done):
             session = await mm.auto_matchmake_with_param_postpone(auto_param(game_id, 3))
             urls = await matchmaking.MatchMakingClient(client).get_session_urls(session.id)
             print("player %#x in gathering %d (%d players), host urls %s" % (pid, session.id, session.num_participants, [str(u) for u in urls]))
+            boards = ranking2.Ranking2Client(client)
+            score = ranking2.Ranking2ScoreData()
+            score.misc, score.category, score.score = 0, game_id, pid & 0xFF
+            await boards.put_score([score], 0)
+            get = ranking2.Ranking2GetParam()
+            get.unique_id, get.pid, get.category, get.offset, get.count = 0, 0, game_id, 0, 10
+            get.sort_flags, get.option_flags, get.mode, get.seasons_to_go_back = 0, 0, 0, 0
+            board = await boards.get_ranking(get)
+            assert pid in [row.pid for row in board.data], board.data
             joined.append(session)
             await done.wait()
 
