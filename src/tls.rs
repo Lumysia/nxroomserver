@@ -6,7 +6,7 @@ use ::aws_lc_rs::digest::{SHA256, digest};
 use ::aws_lc_rs::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair};
 use rcgen::{
     BasicConstraints, CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, IsCa,
-    Issuer, KeyPair, KeyUsagePurpose, date_time_ymd,
+    Issuer, KeyPair, KeyUsagePurpose, PKCS_ECDSA_P256_SHA256, date_time_ymd,
 };
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
@@ -78,7 +78,7 @@ impl fmt::Debug for RoomCertificates {
 impl RoomCertificates {
     fn new() -> Result<Self, Error> {
         let issuer = Issuer::new(room_ca_params()?, room_ca_key()?);
-        let key = KeyPair::generate()?;
+        let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)?;
         let signing_key = aws_lc_rs::default_provider()
             .key_provider
             .load_private_key(PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(

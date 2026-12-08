@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.2.4
+
+- Server certificates use P-256 keys, the only curve Switch titles' TLS (OpenSSL 1.1.1 in NPLN's gRPC) accepts. Nothing to do.
+
 ## 0.2.3
 
 - TLS certificates are signed by a fixed room CA, `ca/room-ca.pem` (also `tls::ROOM_CA_PEM`), one per SNI name. A host must give that CA to games as their built-in certificate authorities: NPLN titles verify the chain themselves and closed the handshake against the old self-signed certificate.
