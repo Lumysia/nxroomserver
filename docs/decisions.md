@@ -24,3 +24,8 @@
 ## Plain HTTP calls
 
 - A game's plain HTTP calls on the listener (the ZNC server, api-lp1.znc) are logged by request line and answered 503: consoles call ZNC only for the phone app's voice chat, which a room has no counterpart for, and games play on after the 503.
+
+## TLS
+
+- One room CA with a key derived from a public constant (`src/tls.rs`), its certificate in `ca/room-ca.pem`: games that verify the chain themselves (NPLN's gRPC) need an authority the host can give every device ahead of time, and a secret key would add nothing, since the room's links already authenticate members.
+- A leaf per SNI name, signed on first use and cached (at most 256 names): routed names are any depth under Nintendo's domains, which wildcards cannot cover, and the leaf alone is sent so a verifier always finds the anchor in its own store.

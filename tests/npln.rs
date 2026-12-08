@@ -10,52 +10,13 @@ use hyper_util::rt::{TokioExecutor, TokioIo};
 use nxroomserver::npln::proto::nn::npln::{
     auth, common, gamesync, leaderboard, matchmaking, messaging, timber,
 };
-use tokio_rustls::rustls::client::danger::{
-    HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
-};
-use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use tokio_rustls::rustls::{self, ClientConfig, DigitallySignedStruct, SignatureScheme};
+use tokio_rustls::rustls::pki_types::pem::PemObject;
+use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName};
+use tokio_rustls::rustls::{self, ClientConfig, RootCertStore};
 use tokio_stream::StreamExt;
 use tonic::codegen::Service;
 
 const SV: &str = "t-50e39f8f-lp1";
-
-#[derive(Debug)]
-struct AnyCert;
-
-impl ServerCertVerifier for AnyCert {
-    fn verify_server_cert(
-        &self,
-        _: &CertificateDer<'_>,
-        _: &[CertificateDer<'_>],
-        _: &ServerName<'_>,
-        _: &[u8],
-        _: UnixTime,
-    ) -> Result<ServerCertVerified, rustls::Error> {
-        Ok(ServerCertVerified::assertion())
-    }
-    fn verify_tls12_signature(
-        &self,
-        _: &[u8],
-        _: &CertificateDer<'_>,
-        _: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        Ok(HandshakeSignatureValid::assertion())
-    }
-    fn verify_tls13_signature(
-        &self,
-        _: &[u8],
-        _: &CertificateDer<'_>,
-        _: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        Ok(HandshakeSignatureValid::assertion())
-    }
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        rustls::crypto::aws_lc_rs::default_provider()
-            .signature_verification_algorithms
-            .supported_schemes()
-    }
-}
 
 #[derive(Clone)]
 struct H2(SendRequest<tonic::body::Body>);
@@ -88,14 +49,21 @@ impl Service<http::Request<tonic::body::Body>> for H2 {
     }
 }
 
+fn room_ca() -> RootCertStore {
+    let mut roots = RootCertStore::empty();
+    roots
+        .add(CertificateDer::from_pem_slice(nxroomserver::tls::ROOM_CA_PEM.as_bytes()).unwrap())
+        .unwrap();
+    roots
+}
+
 async fn connect(port: u16) -> H2 {
     let mut config = ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .unwrap()
-    .dangerous()
-    .with_custom_certificate_verifier(Arc::new(AnyCert))
+    .with_root_certificates(room_ca())
     .with_no_client_auth();
     config.alpn_protocols = vec![b"grpc-exp".to_vec(), b"h2".to_vec()];
     let tcp = tokio::net::TcpStream::connect(("127.0.0.1", port))
@@ -685,4 +653,34 @@ async fn plain_http_over_h2_is_not_grpc() {
         .unwrap();
     let response = channel.call(request).await.unwrap();
     assert_eq!(response.status(), 503);
+}
+
+#[tokio::test]
+async fn every_routed_name_verifies_against_the_room_ca() {
+    let port = serve().await;
+    let mut config = ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_root_certificates(room_ca())
+    .with_no_client_auth();
+    config.alpn_protocols = vec![b"h2".to_vec()];
+    let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
+    for name in [
+        "t-50e39f8f-lp1.lp1.t.npln.srv.nintendo.net",
+        "gamesync.lp1.npln.srv.nintendo.net",
+        "g1234abcd-lp1.s.n.srv.nintendo.net",
+        "e0d67c509fb203858ebcb2fe3f88c2aa.baas.nintendo.com",
+        "Accounts.Nintendo.co.jp",
+    ] {
+        let tcp = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        let tls = connector
+            .connect(ServerName::try_from(name).unwrap().to_owned(), tcp)
+            .await
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(tls.get_ref().1.alpn_protocol(), Some(&b"h2"[..]), "{name}");
+    }
 }
