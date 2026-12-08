@@ -35,7 +35,7 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
         .map(|_| "Sec-WebSocket-Protocol: NEX\r\n")
         .unwrap_or("");
     let response = format!(
-        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n{protocol}\r\n"
+        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-Websocket-Accept: {accept}\r\n{protocol}\r\n"
     );
     stream.write_all(response.as_bytes()).await?;
     Ok(WebSocketStream::from_raw_socket(stream, Role::Server, None).await)
