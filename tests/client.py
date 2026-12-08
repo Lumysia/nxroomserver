@@ -18,15 +18,15 @@ def _trusting_init(self):
 tls.TLSContext.__init__ = _trusting_init
 
 
-def id_token(pid):
+def id_token(person, device):
     def part(value):
         return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=").decode()
-    return part({"alg": "RS256"}) + "." + part({"sub": "%016x" % pid, "typ": "id_token"}) + ".sig"
+    return part({"alg": "RS256"}) + "." + part({"sub": "%016x" % person, "di": "%016x" % device, "typ": "id_token"}) + ".sig"
 
 
-def auth_info(pid):
+def auth_info(person, device):
     info = authentication.AuthenticationInfo()
-    info.token = id_token(pid)
+    info.token = id_token(person, device)
     info.ngs_version = 4
     info.token_type = 2
     info.server_version = 0
@@ -79,13 +79,14 @@ def auto_param(game_id, rule_no):
     return param
 
 
-async def player(port, pid, events, game_id, joined, done):
+async def player(port, person, device, events, game_id, joined, done):
     s = settings.load("switch")
     s.configure("", 40603, 0)
     async with backend.connect(s, "127.0.0.1", port) as be:
-        async with be.login("", auth_info=auth_info(pid), servers=[events]) as client:
+        async with be.login(str(person), auth_info=auth_info(person, device), servers=[events]) as client:
+            pid = client.pid()
             sc = secure.SecureConnectionClient(client)
-            reg = await sc.register([common.StationURL("udp", address="10.13.0.%d" % (pid & 0xFF), port=5000, type=3)])
+            reg = await sc.register([common.StationURL("udp", address="10.13.0.%d" % device, port=5000, type=3)])
             assert reg.public_station["PID"] == pid
             mm = matchmaking.MatchmakeExtensionClient(client)
             session = await mm.auto_matchmake_with_param_postpone(auto_param(game_id, 3))
@@ -93,7 +94,7 @@ async def player(port, pid, events, game_id, joined, done):
             print("player %#x in gathering %d (%d players), host urls %s" % (pid, session.id, session.num_participants, [str(u) for u in urls]))
             boards = ranking2.Ranking2Client(client)
             score = ranking2.Ranking2ScoreData()
-            score.misc, score.category, score.score = 0, game_id, pid & 0xFF
+            score.misc, score.category, score.score = 0, game_id, device
             await boards.put_score([score], 0)
             get = ranking2.Ranking2GetParam()
             get.unique_id, get.pid, get.category, get.offset, get.count = 0, 0, game_id, 0, 10
@@ -111,12 +112,12 @@ async def main():
     host_events, guest_events, other_events = Events(), Events(), Events()
     joined, done = [], anyio.Event()
     async with anyio.create_task_group() as tg:
-        tg.start_soon(player, args.port, 0x4E58000000000001, host_events, 7, joined, done)
+        tg.start_soon(player, args.port, 0x4E58000000000001, 1, host_events, 7, joined, done)
         with anyio.fail_after(10):
             while len(joined) < 1:
                 await anyio.sleep(0.05)
-        tg.start_soon(player, args.port, 0x4E58000000000002, guest_events, 7, joined, done)
-        tg.start_soon(player, args.port, 0x4E58000000000003, other_events, 9, joined, done)
+        tg.start_soon(player, args.port, 0x4E58000000000001, 2, guest_events, 7, joined, done)
+        tg.start_soon(player, args.port, 0x4E58000000000003, 3, other_events, 9, joined, done)
         with anyio.fail_after(10):
             while len(joined) < 3:
                 await anyio.sleep(0.05)
@@ -126,7 +127,8 @@ async def main():
     for s in joined:
         by_game.setdefault(s.attribs[0], set()).add(s.id)
     assert len(by_game[7]) == 1 and by_game[7] != by_game[9], by_game
-    assert (3001, joined[0].id, 0x4E58000000000002) in host_events.events, host_events.events
+    assert len({s.owner for s in joined}) == 2, [s.owner for s in joined]
+    assert any(e[0] == 3001 and e[1] == joined[0].id and e[2] != joined[0].owner for e in host_events.events), host_events.events
     print("host saw", host_events.events)
     print("ok")
 

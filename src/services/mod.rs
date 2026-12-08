@@ -9,7 +9,7 @@ mod utility;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use log::{debug, info};
+use log::info;
 use tokio::sync::mpsc;
 
 use crate::nex::result;
@@ -102,7 +102,7 @@ pub fn call(
         }
     };
     match &outcome {
-        Ok(()) => debug!("{:#x} {protocol}.{method} ok", caller.pid),
+        Ok(()) => info!("{:#x} {protocol}.{method} ok", caller.pid),
         Err(code) => info!(
             "{:#x} {protocol}.{method} -> {code:#x} ({} bytes in)",
             caller.pid,

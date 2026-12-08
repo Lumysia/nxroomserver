@@ -90,10 +90,13 @@ fn token_of(r: &mut Reader) -> Decoded<Option<String>> {
 }
 
 pub fn player_id(username: &str, token: Option<&str>) -> Option<u64> {
-    if let Ok(pid) = username.parse::<u64>() {
-        return Some(pid);
-    }
-    let claims = token?.split('.').nth(1)?;
+    token
+        .and_then(token_player)
+        .or_else(|| username.parse::<u64>().ok())
+}
+
+fn token_player(token: &str) -> Option<u64> {
+    let claims = token.split('.').nth(1)?;
     let json = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(claims.trim_end_matches('='))
         .ok()?;
@@ -153,6 +156,13 @@ mod tests {
             player_id("", Some(&token(r#"{"sub":"4e58000000000007","di":"aa"}"#)))
         );
         assert_eq!(player_id("1234", None), Some(1234));
+        assert_eq!(
+            player_id(
+                "18286386066390473907",
+                Some(&token(r#"{"sub":"4e58000000000007","di":"aa"}"#))
+            ),
+            Some(one)
+        );
         assert_eq!(player_id("x", None), None);
     }
 }
