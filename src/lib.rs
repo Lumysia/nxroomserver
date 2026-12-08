@@ -46,8 +46,12 @@ pub async fn start_with(
         (&endpoints.ice.0, endpoints.ice.1),
         stun::SECRET,
     );
+    let npln_title = npln.title_for("").name.clone();
     let hub = server::Hub::new(title, npln);
     tokio::spawn(server::serve(listener, hub, acceptor));
-    log::info!("serving {} on {local}", title.name);
+    log::info!(
+        "serving {} (NEX) and {npln_title} (NPLN) on {local}",
+        title.name
+    );
     Ok(local)
 }
