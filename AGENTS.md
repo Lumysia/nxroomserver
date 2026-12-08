@@ -6,7 +6,7 @@ nxroomserver is the game server a room's host runs for the other players in the 
 
 - `src/nex/`: the NEX protocol core (PRUDP Lite, RMC, Kerberos tickets, wire types). `src/services/`: the NEX protocols games call. `src/titles/`: one small module per game that needs more than the core.
 - `src/server.rs`, `src/tls.rs`, `src/websocket.rs`: the listener (WebSocket over TLS, a fresh self-signed certificate each start) and the connections on it. `src/natcheck.rs`: the NAT check answers.
-- `src/ffi.rs` and `include/RoomServerFFI.h`: the C ABI, the only API embedders outside Rust see. `RoomServerKit/`: the Swift package over it. `apple.sh` builds `RoomServerFFI.xcframework` into it (macOS and iOS, device and simulator); it needs macOS with Xcode and rustup, the devcontainer covers the Rust side only.
+- `src/ffi.rs` and `include/RoomServerFFI.h`: the C ABI, the only API embedders outside Rust see. `RoomServerKit/`: the Swift package over it. `apple.sh` builds `RoomServerFFI.xcframework` into it (macOS and iOS, device and simulator); `APPLE_PLATFORMS` (any of `macos ios ios-sim`, all when empty) limits the slices; it needs macOS with Xcode and rustup, the devcontainer covers the Rust side only.
 - `examples/serve.rs` runs a server on a local port; `tests/client.py` drives it with the NintendoClients library.
 - `docs/architecture.md`: how it is built and why. `docs/embedding.md`: what a host must do around it. `docs/decisions.md`: implementation choices. `docs/queue.md`: known gaps. `CHANGELOG.md`: every change embedders must know about.
 
