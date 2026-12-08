@@ -106,6 +106,14 @@ fn id_token(nsa: u64, device: u64) -> String {
     )
 }
 
+fn gamesync_call<T>(message: T, token: &str) -> tonic::Request<T> {
+    let mut request = tonic::Request::new(message);
+    request
+        .metadata_mut()
+        .insert("authorization", format!("Bearer {token}").parse().unwrap());
+    request
+}
+
 fn call<T>(message: T, tenant: &str, token: Option<&str>) -> tonic::Request<T> {
     let mut request = tonic::Request::new(message);
     request
@@ -279,14 +287,10 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     let gs_token = |channel: H2, token: String| async move {
         let mut client = gamesync::v1::gamesync_client::GamesyncClient::new(channel);
         client
-            .issue_token(call(
-                gamesync::v1::IssueTokenRequest {
-                    user_session: String::new(),
-                    matchmaking_id_token: token,
-                },
-                SV,
-                None,
-            ))
+            .issue_token(tonic::Request::new(gamesync::v1::IssueTokenRequest {
+                user_session: String::new(),
+                matchmaking_id_token: token,
+            }))
             .await
             .unwrap()
             .into_inner()
@@ -297,10 +301,9 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     let mut host_sync = gamesync::v1::gamesync_client::GamesyncClient::new(scarlet.channel.clone());
     let (tx, rx) = tokio::sync::mpsc::channel(8);
     let mut watch = host_sync
-        .keep_user_session(call(
+        .keep_user_session(gamesync_call(
             tokio_stream::wrappers::ReceiverStream::new(rx),
-            SV,
-            Some(&host_gs.access_token),
+            &host_gs.access_token,
         ))
         .await
         .unwrap()
