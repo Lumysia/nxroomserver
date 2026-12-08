@@ -106,8 +106,14 @@ async fn session(
     tls: TlsAcceptor,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     socket.set_nodelay(true)?;
-    let stream = tls.accept(socket).await?;
-    let ws = websocket::accept(stream).await?;
+    info!("connection from {peer}");
+    let stream = tls
+        .accept(socket)
+        .await
+        .inspect_err(|e| info!("TLS with {peer} failed: {e}"))?;
+    let ws = websocket::accept(stream)
+        .await
+        .inspect_err(|e| info!("WebSocket with {peer} failed: {e}"))?;
     info!("game connected from {peer}");
     let (mut sink, mut source) = ws.split();
     let (push_tx, mut push_rx) = mpsc::unbounded_channel::<Push>();
