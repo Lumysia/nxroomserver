@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- TLS certificates are signed by a fixed room CA, `ca/room-ca.pem` (also `tls::ROOM_CA_PEM`), one per SNI name. A host must give that CA to games as their built-in certificate authorities: NPLN titles verify the chain themselves and closed the handshake against the old self-signed certificate.
+
 ## 0.2.2
 
 - The start line in the log names the NPLN title next to the NEX one. Log text only, nothing to do.

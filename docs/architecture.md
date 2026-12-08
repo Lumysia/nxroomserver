@@ -5,7 +5,7 @@
 | Path | What |
 |---|---|
 | `src/nex/` | Protocol core: PRUDP Lite packets, RMC messages, Kerberos tickets, the wire types |
-| `src/server.rs`, `src/tls.rs`, `src/websocket.rs` | The listener: WebSocket over TLS with a fresh self-signed certificate each start, the virtual connections, the secure login |
+| `src/server.rs`, `src/tls.rs`, `src/websocket.rs` | The listener: WebSocket over TLS with a certificate for the name each client asks for, signed by the room CA (`ca/room-ca.pem`), the virtual connections, the secure login |
 | `src/services/` | The protocols a game calls: ticket granting, secure connection, matchmaking and its notifications, NAT traversal, utility, records |
 | `src/npln/` | NPLN: gRPC over HTTP/2 on the same listener. `call.rs` reads the tenant and token of a request and logs every call, `token.rs` signs ES256 tokens, `services/` holds one file per standard service, `titles.rs` reads `npln-titles.json` |
 | `npln-proto/`, `build.rs` | The NPLN protobuf files and their build-time compilation |
