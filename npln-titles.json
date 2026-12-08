@@ -1,0 +1,38 @@
+{
+  "evidence": {
+    "played": "a public NPLN server ran online play of this title on a console with the standard services",
+    "observed": "the title's calls to NPLN were seen (tenant or service names), not played through",
+    "tenant": "the tenant id is published, nothing else about the title's NPLN use is known"
+  },
+  "titles": [
+    {"name": "Pokémon Scarlet and Violet", "tenant": "t-50e39f8f-lp1", "title_ids": ["0100A3D008C5C000", "01008F6008C5E000"], "services": ["timber"], "evidence": "tenant", "source": "Kinnay NPLN-Servers; timber services from the same page; NPLN 1.4.1-1.8.3 and Pia 6.20.1 in the Violet builds of Kinnay's Switch database"},
+    {"name": "Pokémon Legends: Arceus", "tenant": "t-e047112f-lp1", "title_ids": ["01001F5010DFA000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Pokémon Legends: Z-A", "tenant": "", "title_ids": ["0100F43008C44000"], "services": ["ikaros"], "evidence": "observed", "source": "Kinnay NPLN-Servers lists its ikaros service, not its tenant"},
+    {"name": "Splatoon 3", "tenant": "t-dce9377b-lp1", "title_ids": ["0100C2500FC20000"], "services": ["toyohr"], "evidence": "played", "source": "Kinnay NPLN-Servers; openpak/npln titles/splatoon-3"},
+    {"name": "Splatoon 3: Splatfest World Premiere", "tenant": "t-156eef4e-lp1", "title_ids": ["0100BA0018500000"], "services": ["toyohr"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Super Mario Bros. Wonder", "tenant": "t-ba973ec6-lp1", "title_ids": ["010015100B514000"], "evidence": "played", "source": "Kinnay NPLN-Servers; openpak/npln titles/super-mario-bros-wonder"},
+    {"name": "Super Mario Party Jamboree", "tenant": "t-adf89f68-lp1", "title_ids": ["0100965017338000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Mario Kart World", "tenant": "t-e96531c6-lp1", "title_ids": [], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Kirby Air Riders", "tenant": "t-216ab1b8-lp1", "title_ids": [], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Drag x Drive: Global Jam", "tenant": "t-cb81dadf-lp1", "title_ids": [], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Bayonetta 3", "tenant": "t-2c06a4d3-lp1", "title_ids": ["01004A4010FEA000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Endless Ocean Luminous", "tenant": "t-a71f7ea5-lp1", "title_ids": ["010067B017588000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Hamster Playground", "tenant": "t-b9dd3510-lp1", "title_ids": ["010035901701A000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Monster Hunter Rise", "tenant": "t-e1c218b5-lp1", "title_ids": ["0100B04011742000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Monster Hunter Rise Demo", "tenant": "t-f124d2cb-lp1", "title_ids": [], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Monster Hunter Rise: Sunbreak Demo", "tenant": "t-bc33b7d4-lp1", "title_ids": ["010093A01305C000", "0100DB001724E000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Nintendo Classics", "tenant": "t-7b4e32ca-lp1", "title_ids": ["0100D870045B6000", "01008D300C50C000", "0100C62011050000", "010012F017576000", "0100B3C014BDA000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers; title ids of the classics apps with NPLN in Kinnay's Switch database"},
+    {"name": "Nintendo Classics - GameCube", "tenant": "t-f4177419-lp1", "title_ids": [], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Nintendo Switch Online: Playtest Program", "tenant": "t-927e13da-lp1", "title_ids": ["01001F2019FBE000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Puyo Puyo Tetris 2S", "tenant": "t-cebd73f4-lp1", "title_ids": [], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Wavecade", "tenant": "t-61cb5c35-lp1", "title_ids": ["0100F7A017F4C000", "010046501A56E000"], "evidence": "tenant", "source": "Kinnay NPLN-Servers"},
+    {"name": "Stardew Valley", "tenant": "t-9f607adf-lp1", "title_ids": ["0100E65002BB8000"], "config": {"mcn": "Farm4Player"}, "evidence": "played", "source": "openpak/npln titles/stardew-valley"},
+    {"name": "Terraria", "tenant": "t-455965db-lp1", "title_ids": ["0100E46006708000"], "evidence": "played", "source": "openpak/npln titles/terraria"},
+    {"name": "Dinkum", "tenant": "t-35b7d576-lp1", "title_ids": ["0100A5A020D5E000"], "evidence": "played", "source": "openpak/npln titles/dinkum"},
+    {"name": "Human: Fall Flat", "tenant": "t-5cbc0f31-lp1", "title_ids": ["01000CA004DCA000"], "evidence": "played", "source": "openpak/npln titles/human-fall-flat"},
+    {"name": "PlateUp!", "tenant": "t-a8f1d737-lp1", "title_ids": ["01003F901A83E000"], "evidence": "played", "source": "openpak/npln titles/plateup"},
+    {"name": "Go-Go Town!", "tenant": "t-05cbf648-lp1", "title_ids": ["010095001B12A000"], "evidence": "played", "source": "openpak/npln titles/go-go-town"},
+    {"name": "Core Keeper", "tenant": "t-b0546eeb-lp1", "title_ids": ["010070201D1BA000"], "evidence": "played", "source": "openpak/npln titles/core-keeper"},
+    {"name": "METAL GEAR SOLID: Peace Walker", "tenant": "t-4f53195c-lp1", "title_ids": ["0100C6F01C4F8000"], "evidence": "observed", "source": "openpak/npln titles/metal-gear-solid-peace-walker"}
+  ]
+}

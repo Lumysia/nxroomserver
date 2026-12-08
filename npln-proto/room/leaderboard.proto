@@ -1,0 +1,277 @@
+syntax = "proto3";
+
+package nn.npln.leaderboard.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "proto/common/value.proto";
+
+service LeaderboardService {
+  rpc CreateHolder(CreateHolderRequest) returns (Holder);
+  rpc UpdateHolder(UpdateHolderRequest) returns (Holder);
+  rpc GetHolder(NameRequest) returns (Holder);
+  rpc SearchHolders(SearchHoldersRequest) returns (SearchHoldersResponse);
+  rpc DeleteHolder(NameRequest) returns (google.protobuf.Empty);
+  rpc RegisterScore(RegisterScoreRequest) returns (Score);
+  rpc GetScore(NameRequest) returns (Score);
+  rpc DeleteScore(NameRequest) returns (google.protobuf.Empty);
+  rpc BrowseLeaderboard(BrowseLeaderboardRequest) returns (LeaderboardResponse);
+  rpc BrowseIndexesLeaderboard(BrowseIndexesLeaderboardRequest) returns (LeaderboardResponse);
+  rpc PurgeScoreHolders(PurgeScoreHoldersRequest) returns (PurgeResponse);
+  rpc PurgeUserScores(PurgeUserScoresRequest) returns (PurgeResponse);
+  rpc GetCategory(NameRequest) returns (Category);
+  rpc GetChart(NameRequest) returns (Chart);
+  rpc BatchGetCharts(BatchGetChartsRequest) returns (BatchGetChartsResponse);
+  rpc FetchRankScore(FetchRankScoreRequest) returns (FetchRankScoreResponse);
+  rpc FindRankScores(FindRankScoresRequest) returns (FindRankScoresResponse);
+  rpc RetrieveScoresByPercentiles(RetrieveScoresByPercentilesRequest) returns (RetrieveScoresByPercentilesResponse);
+  rpc RetrieveQuantileScores(RetrieveQuantileScoresRequest) returns (RetrieveQuantileScoresResponse);
+  rpc GetSeason(NameRequest) returns (Season);
+  rpc EstimateScoreRank(EstimateScoreRankRequest) returns (EstimateScoreRankResponse);
+}
+
+enum ShrinkState {
+  SHRINK_STATE_UNSPECIFIED = 0;
+  NOT_YET = 1;
+  SHRINKING = 2;
+  SHRUNK = 3;
+}
+
+message Holder {
+  string name = 1;
+  int64 type = 2;
+  string display_name = 3;
+  nn.npln.common.MapValue fields = 4;
+  string owner = 5;
+  string resource_link = 6;
+  google.protobuf.Timestamp create_time = 7;
+  google.protobuf.Timestamp update_time = 8;
+}
+
+message Rank {
+  int32 rank = 1;
+  int32 index = 2;
+}
+
+message Score {
+  string name = 1;
+  string holder = 2;
+  int64 score = 3;
+  string resource_link = 4;
+  nn.npln.common.MapValue fields = 5;
+  google.protobuf.Timestamp update_time = 6;
+  Holder holder_detail = 7;
+  Rank rank = 8;
+}
+
+message Season {
+  string name = 1;
+  bool read_final_permission = 2;
+  bool write_final_permission = 3;
+  google.protobuf.Timestamp rank_update_time = 4;
+  int32 count = 5;
+  google.protobuf.Timestamp season_start_time = 8;
+  google.protobuf.Timestamp season_end_time = 9;
+  ShrinkState shrink_state = 10;
+  bool registration_closed = 12;
+}
+
+message Category {
+  string name = 1;
+  int32 current_season = 2;
+  int32 min_season = 3;
+}
+
+message Chart {
+  string name = 1;
+  int32 bins_size = 2;
+  bool score_order_asc = 3;
+  int64 highest_bin_score = 4;
+  int64 lowest_bin_score = 5;
+  int64 bins_width = 6;
+  repeated int64 quantities = 7;
+  google.protobuf.Timestamp chart_update_time = 8;
+  google.protobuf.Timestamp rank_update_time = 9;
+  int32 total_count = 10;
+  int64 highest_score = 11;
+  int64 lowest_score = 12;
+  int64 median_score = 13;
+  string attribute = 14;
+}
+
+message Leaderboard {
+  enum UpdateType {
+    UPDATE_TYPE_UNSPECIFIED = 0;
+    EXCEED = 1;
+    ALWAYS = 2;
+  }
+  string season = 1;
+  repeated Score scores = 2;
+  string prev_page_token = 3;
+  string next_page_token = 4;
+  google.protobuf.Timestamp rank_update_time = 5;
+  int32 total_count = 6;
+  google.protobuf.Timestamp season_start_time = 7;
+  google.protobuf.Timestamp season_end_time = 8;
+  bool score_order_asc = 9;
+  bool update_time_order_asc = 10;
+  UpdateType update_type = 11;
+  ShrinkState shrink_state = 12;
+}
+
+message NameRequest {
+  string name = 1;
+}
+
+message CreateHolderRequest {
+  string parent = 1;
+  Holder holder = 2;
+}
+
+message UpdateHolderRequest {
+  Holder holder = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message SearchHoldersRequest {
+  string parent = 1;
+  repeated string owners = 2;
+  string filter = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message SearchHoldersResponse {
+  repeated Holder holders = 1;
+  string next_page_token = 2;
+}
+
+message RegisterScoreRequest {
+  Score score = 1;
+  bool force = 2;
+}
+
+message BrowseLeaderboardRequest {
+  message Holders {
+    repeated string holders = 1;
+    string order_by = 2;
+  }
+  message Near {
+    string target_holder = 1;
+    int32 page_size = 2;
+    string page_token = 3;
+  }
+  message Range {
+    int32 offset = 1;
+    int32 page_size = 2;
+    string page_token = 3;
+    string move_top_holder = 4;
+  }
+  string season = 1;
+  oneof filter {
+    Holders holders = 3;
+    Near near = 4;
+    Range range = 5;
+  }
+}
+
+message LeaderboardResponse {
+  Leaderboard leaderboard = 1;
+}
+
+message BrowseIndexesLeaderboardRequest {
+  string season = 1;
+  repeated int32 indexes = 2;
+}
+
+message PurgeScoreHoldersRequest {
+  string season = 1;
+  string filter = 2;
+  string holder = 3;
+  bool force = 4;
+}
+
+message PurgeUserScoresRequest {
+  string user = 1;
+  bool force = 2;
+}
+
+message PurgeResponse {
+  int32 purge_count = 1;
+  repeated string purge_sample = 2;
+}
+
+message BatchGetChartsRequest {
+  string parent = 1;
+  repeated string names = 2;
+}
+
+message BatchGetChartsResponse {
+  repeated Chart charts = 1;
+}
+
+message FetchRankScoreRequest {
+  string score = 1;
+}
+
+message FetchRankScoreResponse {
+  Score rank_score = 1;
+}
+
+message FindRankScoresRequest {
+  string season = 1;
+  repeated string names = 2;
+}
+
+message FindRankScoresResponse {
+  message Found {
+    string request_score = 1;
+    bool found = 2;
+    Score rank_score = 3;
+  }
+  repeated Found find_rank_scores = 1;
+}
+
+message RetrieveScoresByPercentilesRequest {
+  string season = 1;
+  double percentile = 2;
+}
+
+message RetrieveScoresByPercentilesResponse {
+  message Percentile {
+    double request_percentile = 1;
+    Score score = 2;
+  }
+  repeated Percentile percentile_score = 1;
+  google.protobuf.Timestamp rank_update_time = 3;
+}
+
+message QuantileScore {
+  string season = 1;
+  double quantile = 2;
+  int64 score = 3;
+  google.protobuf.Timestamp rank_update_time = 4;
+}
+
+message RetrieveQuantileScoresRequest {
+  string season = 1;
+  repeated QuantileScore quantile_scores = 2;
+}
+
+message RetrieveQuantileScoresResponse {
+  repeated QuantileScore quantile_scores = 1;
+}
+
+message EstimateScoreRankRequest {
+  string season = 1;
+  int64 score = 2;
+}
+
+message EstimateScoreRankResponse {
+  message Estimate {
+    int64 score = 1;
+    int64 estimated_rank = 2;
+  }
+  Estimate estimated_score_rank = 1;
+}

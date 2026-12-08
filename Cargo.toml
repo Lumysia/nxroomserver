@@ -16,6 +16,18 @@ codegen-units = 1
 strip = true
 
 [dependencies]
+aws-lc-rs = "1"
+bytes = "1"
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+hyper = { version = "1.13.1", features = ["server", "http2"] }
+hyper-util = { version = "0.1.21", features = ["tokio", "service"] }
+prost = "0.14.6"
+prost-types = "0.14.6"
+tonic = { version = "0.14.9", default-features = false, features = ["codegen", "router", "server"] }
+tonic-prost = "0.14.9"
+tokio-stream = { version = "0.1", features = ["sync"] }
 base64 = "0.23.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 hmac = "0.13.0"
@@ -29,6 +41,13 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "sync", "tim
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs", "tls12"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 
+[build-dependencies]
+protox = "0.10.0"
+tonic-prost-build = "0.14.9"
+
 [dev-dependencies]
+hyper = { version = "1.13.1", features = ["client", "http2"] }
+hyper-util = { version = "0.1.21", features = ["tokio"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs", "tls12"] }
 env_logger = "0.11.12"
 tokio = { version = "1.54.1", features = ["signal"] }

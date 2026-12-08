@@ -5,7 +5,17 @@
 - Written in Rust from the NintendoClients wiki, with its Python client (MIT) as the test client: embedders on iOS cannot start a helper process, so the server must be a library, and Rust builds into one framework for macOS and iOS.
 - Not Pretendo's nex-go and nex-protocols-go (AGPL, Go): their matchmaking and DataStore need PostgreSQL and MinIO, the Switch logins are unset and the WebSocket transport is experimental; a Go runtime inside an iOS app is not worth what is left.
 - Not openpak/nex: Pretendo's libraries plus a central account server.
+- NPLN with tonic, prost and hyper: the generated service traits make every method of a service exist, and hyper serves the TLS stream the shared listener already accepted.
+- NPLN protobuf files compiled at build time with protox, so no `protoc` binary is needed on a Mac or in CI.
+- NPLN protobuf files from openpak/npln (AGPL-3.0-only, the licensed public set); the services it lacks (timber, leaderboard, global counter) are written here stating only their wire facts. Kinnay's NPLN-Protocols carries no licence and is not copied.
+- openpak/npln (Go) is read for what consoles were seen to need (token claims, the gamesync documents Pia signals through, a complete ICE answer); its account, ban and reward layers have no place in a room.
 
 ## Shape
+
+- NPLN and NEX share port 443, chosen by ALPN (`h2` is NPLN); HTTP/2 requests that are not gRPC get the same plain 503 as HTTP/1 ones, except UGC attachments under `/npln-ugc/`.
+- Every standard NPLN service is served for every title; a title's own services are a module in `src/titles/` switched on by `npln-titles.json`, and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
+- NPLN identities are minted by the server from the engine's id token (same `sub`/`di` rule as NEX), ES256 tokens signed by a key made at start; friends are the room's other players.
+- NPLN matchmaking: tickets with the same configuration and agreeing attributes meet in one session; capacity comes from the request or the configuration name, else 4.
+- ICE: the game is told STUN and TURN live at the NAT check's first address, port 3478, and each device answers its own game with `stun::Relay`; TURN data goes straight to the other member, so no relay runs on the host.
 
 - The Swift package keeps the names `RoomServerKit` and `RoomServerFFI` and the C symbols keep the `roomserver_` prefix: they name the component, and the crate name carries the project name.
