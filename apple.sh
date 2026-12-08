@@ -6,7 +6,11 @@ profile=${ROOMSERVER_PROFILE:-release}
 export MACOSX_DEPLOYMENT_TARGET=13.0 IPHONEOS_DEPLOYMENT_TARGET=17.0
 target_dir=${CARGO_TARGET_DIR:-target}
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-builds="aarch64-apple-darwin:macos aarch64-apple-ios:ios aarch64-apple-ios-sim:ios-sim"
+builds=""
+for build in aarch64-apple-darwin:macos aarch64-apple-ios:ios aarch64-apple-ios-sim:ios-sim; do
+  case " ${APPLE_PLATFORMS:-macos ios ios-sim} " in *" ${build##*:} "*) builds="$builds $build" ;; esac
+done
+[ -n "$builds" ] || { echo "apple.sh: APPLE_PLATFORMS='${APPLE_PLATFORMS:-}' names none of macos, ios, ios-sim" >&2; exit 1; }
 for build in $builds; do
   rustup target add "${build%%:*}" >/dev/null
   cargo build --locked --profile "$profile" --lib --target "${build%%:*}"
