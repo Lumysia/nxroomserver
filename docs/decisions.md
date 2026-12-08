@@ -20,3 +20,7 @@
 - ICE: the game is told STUN and TURN live at the NAT check's first address, port 3478, and each device answers its own game with `stun::Relay`; TURN data goes straight to the other member, so no relay runs on the host.
 
 - The Swift package keeps the names `RoomServerKit` and `RoomServerFFI` and the C symbols keep the `roomserver_` prefix: they name the component, and the crate name carries the project name.
+
+## Plain HTTP calls
+
+- A game's plain HTTP calls on the listener (the ZNC server, api-lp1.znc) are logged by request line and answered 503: consoles call ZNC only for the phone app's voice chat, which a room has no counterpart for, and games play on after the 503.
