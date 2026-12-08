@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.2.0
+
 - NPLN on the same listener (ALPN `h2`): every standard service, per-title data in `npln-titles.json`, Pokémon Scarlet and Violet's competition and trade services. Embedders: the game's TLS must be able to negotiate `h2`.
 - C ABI `roomserver_relay_new`, `roomserver_relay_free`, `roomserver_relay_relays`, `roomserver_relay_from_engine`, `roomserver_relay_from_room`; Swift `RoomRelay`: the STUN and TURN answers each device gives its NPLN game (docs/embedding.md).
 
