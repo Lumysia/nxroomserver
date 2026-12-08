@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.2.2
+
+- The start line in the log names the NPLN title next to the NEX one. Log text only, nothing to do.
+
 ## 0.2.1
 
 - `apple.sh` builds only the slices `APPLE_PLATFORMS` names (`macos`, `ios`, `ios-sim`); unset or empty builds all three as before.
