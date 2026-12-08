@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.2.6
+
+- A gamesync token names its user session `userSessions/<id>`, relative to its game session, as the game reads it (Scarlet aborted on the full path when creating a Union Circle). Nothing to do.
+
 ## 0.2.5
 
 - NPLN calls without `npln-tenant-id` take the tenant from their token (gamesync calls send none). Nothing to do.

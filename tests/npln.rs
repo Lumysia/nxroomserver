@@ -298,6 +298,12 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
             .unwrap()
     };
     let host_gs = gs_token(scarlet.channel.clone(), host_token).await;
+    let host_uss = host_gs.user_session.strip_prefix("userSessions/").unwrap();
+    assert!(
+        !host_uss.is_empty() && !host_uss.contains('/'),
+        "{}",
+        host_gs.user_session
+    );
     let mut host_sync = gamesync::v1::gamesync_client::GamesyncClient::new(scarlet.channel.clone());
     let (tx, rx) = tokio::sync::mpsc::channel(8);
     let mut watch = host_sync
@@ -367,7 +373,6 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     assert_eq!(joined_station, 2);
 
     let mut guest_sync = gamesync::v1::gamesync_client::GamesyncClient::new(violet.channel.clone());
-    let host_uss = host_gs.user_session.rsplit('/').next().unwrap().to_string();
     let mailbox = format!("docs/__pgn/All/__stu/{host_uss}");
     tx.send(gamesync::v1::KeepUserSessionRequest {
         name: String::new(),

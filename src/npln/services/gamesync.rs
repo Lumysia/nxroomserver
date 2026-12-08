@@ -611,12 +611,9 @@ impl Npln {
         let mut claims = claims.clone();
         claims["iat"] = json!(now);
         claims["exp"] = json!(now + TOKEN_LIFE.as_secs() as i64);
-        let g = &claims["gamesync"];
         let user_session = format!(
-            "tenants/{}/gameSessions/{}/userSessions/{}",
-            g["tid"].as_str().unwrap_or_default(),
-            g["gsid"].as_str().unwrap_or_default(),
-            g["usid"].as_str().unwrap_or_default()
+            "userSessions/{}",
+            claims["gamesync"]["usid"].as_str().unwrap_or_default()
         );
         let token = self.signer.sign(None, &claims);
         pb::Token {
