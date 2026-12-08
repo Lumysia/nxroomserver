@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.2.1
+
 - `apple.sh` builds only the slices `APPLE_PLATFORMS` names (`macos`, `ios`, `ios-sim`); unset or empty builds all three as before.
 
 ## 0.2.0
