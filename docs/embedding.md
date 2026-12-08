@@ -1,0 +1,16 @@
+# Embedding
+
+The server is one process-wide instance: start it when a room opens on the host, stop it when the room closes.
+
+## The host
+
+- `roomserver_start(title_id, log, context)` starts the server for a game and returns the local TCP port it listens on (0 on failure). It listens on 127.0.0.1 only; the host forwards to it every room connection to the server's room address on port 443. `log` receives one line per event, from server threads, until `roomserver_stop` returns.
+- `roomserver_stop()` ends the server and drops every connection.
+- In Swift: `RoomServer.start(titleID:log:)`, `RoomServer.stop()`, `RoomServer.gamePort` (443).
+
+## Every player's device
+
+- Name resolution: in a room, the game's Nintendo server names resolve to the host's room address (the server), and the NAT check's two server names to two addresses no player has (a virtual LAN usually drops a device's datagrams from its own address).
+- TLS: the server presents a self-signed certificate, so the game's TLS must accept it for those names. The room's own links between players are what authenticate members.
+- The id token the game sends must carry `sub` (the player id, hex); with `di` (the device id, hex) two devices of one person are two players. The signature is not checked.
+- NAT check: each device answers its own game's datagrams to UDP 10025 and 10125 at the two NAT check addresses by calling `roomserver_nat_check` (Swift: `RoomServer.natCheck`) with the request, both endpoints and the two addresses; a non-empty reply is sent back from the returned source address and port.

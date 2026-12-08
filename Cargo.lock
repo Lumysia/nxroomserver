@@ -584,6 +584,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "nxroomserver"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "env_logger",
+ "futures-util",
+ "hmac",
+ "log",
+ "md-5",
+ "rand",
+ "rcgen",
+ "serde_json",
+ "sha1_smol",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "oid-registry"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -743,25 +762,6 @@ dependencies = [
  "libc",
  "untrusted 0.9.0",
  "windows-sys 0.52.0",
-]
-
-[[package]]
-name = "roomserver"
-version = "0.1.0"
-dependencies = [
- "base64",
- "env_logger",
- "futures-util",
- "hmac",
- "log",
- "md-5",
- "rand",
- "rcgen",
- "serde_json",
- "sha1_smol",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
 ]
 
 [[package]]

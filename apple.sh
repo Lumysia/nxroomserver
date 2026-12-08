@@ -19,7 +19,7 @@ plist() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>RoomServerFFI</string>
-  <key>CFBundleIdentifier</key><string>io.github.lumysia.roomserver</string>
+  <key>CFBundleIdentifier</key><string>io.github.lumysia.nxroomserver</string>
   <key>CFBundleName</key><string>RoomServerFFI</string>
   <key>CFBundlePackageType</key><string>FMWK</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
@@ -46,7 +46,7 @@ for build in $builds; do
     plist MinimumOSVersion "$IPHONEOS_DEPLOYMENT_TARGET" > "$root/Info.plist"
     install=@rpath/RoomServerFFI.framework/RoomServerFFI
   fi
-  cp "$target_dir/$target/$profile/libroomserver.dylib" "$root/RoomServerFFI"
+  cp "$target_dir/$target/$profile/libnxroomserver.dylib" "$root/RoomServerFFI"
   install_name_tool -id "$install" "$root/RoomServerFFI"
   cp include/RoomServerFFI.h "$root/Headers/"
   printf 'framework module RoomServerFFI {\n    umbrella header "RoomServerFFI.h"\n    export *\n}\n' > "$root/Modules/module.modulemap"

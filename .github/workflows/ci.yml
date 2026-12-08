@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      rust: ${{ github.ref_type == 'tag' || steps.filter.outputs.rust == 'true' }}
+      apple: ${{ github.ref_type == 'tag' || steps.filter.outputs.apple == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            shared: &shared
+              - Cargo.toml
+              - Cargo.lock
+              - rust-toolchain.toml
+              - .github/workflows/ci.yml
+            rust:
+              - *shared
+              - 'src/**'
+              - 'tests/**'
+              - 'examples/**'
+            apple:
+              - *shared
+              - src/ffi.rs
+              - 'include/**'
+              - 'RoomServerKit/**'
+              - apple.sh
+
+  rust:
+    name: cargo test, NEX client
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ hashFiles('Cargo.lock') }}
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install nintendoclients
+      - name: Three players log in and match
+        run: |
+          cargo build --locked --example serve
+          target/debug/examples/serve 127.0.0.1:0 > port.txt &
+          server=$!
+          trap 'kill $server' EXIT
+          for _ in $(seq 50); do [ -s port.txt ] && break; sleep 0.1; done
+          python3 tests/client.py "$(head -1 port.txt)"
+
+  apple:
+    name: RoomServerKit (apple.sh, swift build)
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: apple-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+      - run: ./apple.sh
+      - run: swift build --package-path RoomServerKit
