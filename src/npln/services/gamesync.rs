@@ -3,7 +3,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use log::info;
+use log::{debug, info};
 use prost::Message;
 use serde_json::json;
 use tokio_stream::StreamExt;
@@ -282,6 +282,9 @@ impl Npln {
         };
         if let Some(mut doc) = stored {
             if is_member_doc && let Some(m) = state.gamesync.members.get(member) {
+                for (key, value) in Self::member_fields(state, member).fields {
+                    doc.fields.fields.entry(key).or_insert(value);
+                }
                 for key in ["ussid", "ucsid", "upcsid"] {
                     doc.fields
                         .fields
@@ -393,7 +396,11 @@ impl Npln {
                         version,
                     });
                     let new = doc.fields.unwrap_or_default();
-                    match u.update_mask.as_ref().filter(|m| !m.paths.is_empty()) {
+                    match u
+                        .update_mask
+                        .as_ref()
+                        .filter(|m| !m.paths.is_empty() && !m.paths.iter().any(|p| p == "*"))
+                    {
                         Some(mask) => {
                             for p in &mask.paths {
                                 let p = path(p);
@@ -839,6 +846,7 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
         request: Request<pb::WriteDocumentsRequest>,
     ) -> Reply<pb::WriteDocumentsResponse> {
         let caller = Caller::of(&self.0, &request)?;
+        debug!("NPLN gamesync write {:?}", request.get_ref());
         let r = request.get_ref();
         let write_results = self
             .0
@@ -964,6 +972,7 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
                 tokio::select! {
                     message = inbound.next() => {
                         let Some(Ok(message)) = message else { break };
+                        debug!("NPLN gamesync {uss} <- {message:?}");
                         match message.request_type {
                             Some(ask::RequestType::Echo(e)) => out.push(pb::KeepUserSessionResponse { response_type: Some(answer::ResponseType::Echo(e)) }),
                             Some(ask::RequestType::UpdateTarget(u)) => {
@@ -1040,6 +1049,7 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
                     }
                 }
                 for message in out {
+                    debug!("NPLN gamesync {uss} -> {message:?}");
                     if tx.send(Ok(message)).await.is_err() {
                         npln.leave_gamesync(&uss);
                         return;
@@ -1058,5 +1068,94 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
             round.unk1 = super::super::call::new_id();
         }
         ok(round)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn int(v: i64) -> Value {
+        values::integer(v)
+    }
+
+    #[test]
+    fn a_whole_mask_write_keeps_the_fields_and_the_member_defaults() {
+        let npln = Npln::new(
+            0x0100A3D008C5C000,
+            ("10.13.0.1", 443),
+            ("10.13.0.1", 3478),
+            b"k",
+        );
+        let name = "docs/__pus/u1";
+        let mut state = npln.state();
+        state.gamesync.members.insert(
+            "u1".into(),
+            Member {
+                uid: "u-me".into(),
+                gsid: "g".into(),
+                rank: 1,
+                team: String::new(),
+                attributes: None,
+            },
+        );
+        let fields = values::fields([
+            ("uid", values::string("u-me")),
+            ("pgn", values::string("All")),
+            ("ussid", int(1)),
+            ("ucsid", int(1)),
+            ("upcsid", int(0)),
+        ]);
+        let transform = |t| pb::FieldTransform {
+            field_path: "`upcsid`".into(),
+            transform_type: Some(t),
+        };
+        let ops = [
+            WriteOperation {
+                operation_type: Some(write_operation::OperationType::UpdateDocument(
+                    pb::UpdateDocumentRequest {
+                        document: Some(Document {
+                            name: name.into(),
+                            fields: Some(fields),
+                            ..Default::default()
+                        }),
+                        update_mask: Some(prost_types::FieldMask {
+                            paths: vec!["*".into()],
+                        }),
+                        current_document: None,
+                    },
+                )),
+            },
+            WriteOperation {
+                operation_type: Some(write_operation::OperationType::TransformDocument(
+                    pb::TransformDocumentRequest {
+                        name: name.into(),
+                        field_transforms: vec![
+                            transform(field_transform::TransformType::LoadGlobalValue(
+                                "__n".into(),
+                            )),
+                            transform(field_transform::TransformType::Maximum(int(20000))),
+                            transform(field_transform::TransformType::Increment(int(1))),
+                            transform(field_transform::TransformType::StoreGlobalValue(
+                                "__n".into(),
+                            )),
+                        ],
+                    },
+                )),
+            },
+        ];
+        npln.apply(&mut state, "g", &ops).unwrap();
+        let stored = &state.gamesync.docs["g"][name].fields.fields;
+        assert_eq!(
+            values::get_str(Some(&state.gamesync.docs["g"][name].fields), "uid"),
+            Some("u-me")
+        );
+        assert_eq!(stored.get("pgn"), Some(&values::string("All")));
+        assert_eq!(stored.get("upcsid"), Some(&int(20001)));
+        let read = npln.document("tenants/t", &state, "g", "u1", name).unwrap();
+        for key in ["uid", "pgn", "st", "tn", "att", "ltc"] {
+            assert!(read.fields.fields.contains_key(key), "{key} missing");
+        }
+        assert_eq!(read.fields.fields.get("ucsid"), Some(&int(1)));
     }
 }
