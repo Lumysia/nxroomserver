@@ -3,7 +3,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use log::info;
+use log::{debug, info};
 use prost::Message;
 use serde_json::json;
 use tokio_stream::StreamExt;
@@ -846,6 +846,7 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
         request: Request<pb::WriteDocumentsRequest>,
     ) -> Reply<pb::WriteDocumentsResponse> {
         let caller = Caller::of(&self.0, &request)?;
+        debug!("NPLN gamesync write {:?}", request.get_ref());
         let r = request.get_ref();
         let write_results = self
             .0
@@ -971,6 +972,7 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
                 tokio::select! {
                     message = inbound.next() => {
                         let Some(Ok(message)) = message else { break };
+                        debug!("NPLN gamesync {uss} <- {message:?}");
                         match message.request_type {
                             Some(ask::RequestType::Echo(e)) => out.push(pb::KeepUserSessionResponse { response_type: Some(answer::ResponseType::Echo(e)) }),
                             Some(ask::RequestType::UpdateTarget(u)) => {
@@ -1047,6 +1049,7 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
                     }
                 }
                 for message in out {
+                    debug!("NPLN gamesync {uss} -> {message:?}");
                     if tx.send(Ok(message)).await.is_err() {
                         npln.leave_gamesync(&uss);
                         return;
