@@ -28,7 +28,7 @@ Ranking, Ranking 2 and DataStore keep their data in one place, `src/services/rec
 
 ## Around it
 
-- Engine: in a room, Nintendo's server names resolve to `DM_ROOM_SERVER` (the host, 10.13.0.1) and the NAT check's second server to `DM_ROOM_SERVER_ALT` (10.13.255.254), and TLS to them accepts any certificate. The room's QUIC links already authenticate every member.
+- Engine (patches 9016, 9017): in a room, Nintendo's server names resolve to `DM_ROOM_SERVER` (the host, 10.13.0.1) and the NAT check's two servers to `DM_ROOM_NAT` and `DM_ROOM_NAT_ALT` (10.13.255.253 and .254, addresses no player has, since the virtual LAN drops a device's datagrams from its own address). Name resolution and TLS run in a room for those names, and TLS accepts any certificate. The room's QUIC links already authenticate every member.
 
 ## Testing
 
