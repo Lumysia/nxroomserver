@@ -684,3 +684,39 @@ async fn every_routed_name_verifies_against_the_room_ca() {
         assert_eq!(tls.get_ref().1.alpn_protocol(), Some(&b"h2"[..]), "{name}");
     }
 }
+
+#[tokio::test]
+async fn a_switch_tls_client_with_only_p256_completes_the_handshake() {
+    let port = serve().await;
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    provider.kx_groups = vec![rustls::crypto::aws_lc_rs::kx_group::SECP256R1];
+    let algorithms = provider.signature_verification_algorithms;
+    let p256: &'static [_] = Box::leak(
+        algorithms
+            .mapping
+            .iter()
+            .filter(|(scheme, _)| *scheme == rustls::SignatureScheme::ECDSA_NISTP256_SHA256)
+            .cloned()
+            .collect::<Vec<_>>()
+            .into_boxed_slice(),
+    );
+    provider.signature_verification_algorithms = rustls::crypto::WebPkiSupportedAlgorithms {
+        all: p256[0].1,
+        mapping: p256,
+    };
+    let mut config = ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS12])
+        .unwrap()
+        .with_root_certificates(room_ca())
+        .with_no_client_auth();
+    config.alpn_protocols = vec![b"grpc-exp".to_vec(), b"h2".to_vec()];
+    let tcp = tokio::net::TcpStream::connect(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let name = ServerName::try_from("t-50e39f8f-lp1.lp1.t.npln.srv.nintendo.net").unwrap();
+    let tls = tokio_rustls::TlsConnector::from(Arc::new(config))
+        .connect(name, tcp)
+        .await
+        .unwrap();
+    assert_eq!(tls.get_ref().1.alpn_protocol(), Some(&b"h2"[..]));
+}
