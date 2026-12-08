@@ -26,8 +26,17 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
                 .then(|| v.trim().to_string())
         })
     };
-    let key =
-        header("Sec-WebSocket-Key").ok_or_else(|| std::io::Error::other("no WebSocket key"))?;
+    let Some(key) = header("Sec-WebSocket-Key") else {
+        let line = text.lines().next().unwrap_or("").to_string();
+        let host = header("Host").unwrap_or_default();
+        stream
+            .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            .await?;
+        stream.shutdown().await.ok();
+        return Err(std::io::Error::other(format!(
+            "plain HTTP \"{line}\" for {host}, answered 503"
+        )));
+    };
     let accept = base64::engine::general_purpose::STANDARD
         .encode(Sha1::from(format!("{key}{GUID}")).digest().bytes());
     let protocol = header("Sec-WebSocket-Protocol")
@@ -39,4 +48,26 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
     );
     stream.write_all(response.as_bytes()).await?;
     Ok(WebSocketStream::from_raw_socket(stream, Role::Server, None).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn plain_http_gets_503() {
+        let (mut client, server) = tokio::io::duplex(4096);
+        client
+            .write_all(b"POST /v1/Game/Foo HTTP/1.1\r\nHost: api-lp1.znc.srv.nintendo.net\r\n\r\n")
+            .await
+            .unwrap();
+        let err = accept(server).await.err().unwrap().to_string();
+        assert!(
+            err.contains("POST /v1/Game/Foo") && err.contains("api-lp1.znc"),
+            "{err}"
+        );
+        let mut reply = String::new();
+        client.read_to_string(&mut reply).await.unwrap();
+        assert!(reply.starts_with("HTTP/1.1 503"), "{reply}");
+    }
 }
