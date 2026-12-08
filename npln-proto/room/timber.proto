@@ -1,0 +1,407 @@
+syntax = "proto3";
+
+package nn.npln.timber.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+import "proto/common/value.proto";
+
+service CompetitionService {
+  rpc GetCompetition(GetCompetitionRequest) returns (Competition);
+  rpc CreateCompetition(CreateCompetitionRequest) returns (Competition);
+  rpc UpdateCompetition(UpdateCompetitionRequest) returns (Competition);
+  rpc DeleteCompetition(DeleteCompetitionRequest) returns (google.protobuf.Empty);
+  rpc SearchCompetitions(SearchCompetitionsRequest) returns (SearchCompetitionsResponse);
+  rpc HostCompetition(HostCompetitionRequest) returns (HostCompetitionResponse);
+  rpc FinalizeCompetition(FinalizeCompetitionRequest) returns (Competition);
+  rpc GetCompetitionAlias(GetCompetitionAliasRequest) returns (CompetitionAlias);
+  rpc GetCompetitionInvitation(GetCompetitionInvitationRequest) returns (CompetitionInvitation);
+  rpc CreateCompetitionInvitation(CreateCompetitionInvitationRequest) returns (CompetitionInvitation);
+  rpc ListCompetitionInvitations(ListCompetitionInvitationsRequest) returns (ListCompetitionInvitationsResponse);
+  rpc DeleteCompetitionInvitation(DeleteCompetitionInvitationRequest) returns (google.protobuf.Empty);
+  rpc BatchCreateCompetitionInvitations(BatchCreateCompetitionInvitationsRequest) returns (BatchCreateCompetitionInvitationsResponse);
+  rpc GetCompetitionParticipant(GetCompetitionParticipantRequest) returns (CompetitionParticipant);
+  rpc CreateCompetitionParticipant(CreateCompetitionParticipantRequest) returns (CompetitionParticipant);
+  rpc ActivateCompetitionParticipant(ParticipantChange) returns (CompetitionParticipant);
+  rpc DeactivateCompetitionParticipant(ParticipantChange) returns (CompetitionParticipant);
+  rpc CancelCompetitionParticipant(ParticipantChange) returns (CompetitionParticipant);
+  rpc GetCompetitionNotification(GetCompetitionNotificationRequest) returns (CompetitionNotification);
+  rpc UpdateCompetitionNotification(UpdateCompetitionNotificationRequest) returns (CompetitionNotification);
+  rpc ReceiveCompetitionNotification(ReceiveCompetitionNotificationRequest) returns (stream ReceiveCompetitionNotificationResponse);
+  rpc InvalidateCompetitionNotification(InvalidateCompetitionNotificationRequest) returns (CompetitionNotification);
+  rpc GetCompetitionUser(GetCompetitionUserRequest) returns (CompetitionUser);
+  rpc CreateCompetitionUser(CreateCompetitionUserRequest) returns (CompetitionUser);
+  rpc UpdateCompetitionUser(UpdateCompetitionUserRequest) returns (CompetitionUser);
+  rpc GetCompetitionUserBattleRecord(GetCompetitionUserBattleRecordRequest) returns (CompetitionUserBattleRecord);
+  rpc CreateCompetitionUserBattleRecord(CreateCompetitionUserBattleRecordRequest) returns (CompetitionUserBattleRecord);
+  rpc UpdateCompetitionUserBattleRecord(UpdateCompetitionUserBattleRecordRequest) returns (CompetitionUserBattleRecord);
+  rpc FinishCompetitionUserBattleRecord(FinishCompetitionUserBattleRecordRequest) returns (CompetitionUserBattleRecord);
+}
+
+service TradeBoxService {
+  rpc CreateTradeBox(CreateTradeBoxRequest) returns (TradeBox);
+  rpc DeleteTradeBox(DeleteTradeBoxRequest) returns (google.protobuf.Empty);
+  rpc CancelTradeBox(CancelTradeBoxRequest) returns (CancelTradeBoxResponse);
+  rpc TrackTradeBox(TrackTradeBoxRequest) returns (stream TrackTradeBoxResponse);
+}
+
+enum CompetitionType {
+  COMPETITION_TYPE_UNSPECIFIED = 0;
+  OFFICIAL = 1;
+  FRIENDLY = 2;
+  RANKED_SINGLES = 3;
+  RANKED_DOUBLES = 4;
+  CASUAL = 5;
+}
+
+enum CompetitionUserCategory {
+  COMPETITION_USER_CATEGORY_UNSPECIFIED = 0;
+  JUNIOR = 1;
+  SENIOR = 2;
+  MASTER = 3;
+}
+
+message Competition {
+  enum MatchingKeyCreator {
+    MATCHING_KEY_CREATOR_UNSPECIFIED = 0;
+    SERVER = 1;
+    OPERATOR = 2;
+  }
+  enum Permission {
+    PERMISSION_UNSPECIFIED = 0;
+    OWNER = 1;
+    INVITEES = 2;
+    ANYBODY = 3;
+  }
+  string name = 1;
+  string competition_alias = 2;
+  int32 season = 5;
+  map<string, string> main_titles = 6;
+  map<string, string> sub_titles = 7;
+  Permission read_permission = 8;
+  Permission write_permission = 9;
+  bool searchable = 10;
+  repeated int32 participant_areas = 11;
+  string max_participant_birthmonth = 12;
+  string min_participant_birthmonth = 13;
+  int32 participant_count = 14;
+  int32 max_participant_count = 15;
+  int32 min_participant_count = 16;
+  string matchmaking_config = 17;
+  MatchingKeyCreator matching_key_creator = 18;
+  repeated int32 matching_hours = 19;
+  int32 max_match_count = 20;
+  int32 max_daily_match_count = 21;
+  int32 maintenance = 22;
+  bool explicit_finalization = 23;
+  nn.npln.common.MapValue application_data = 24;
+  google.protobuf.Timestamp create_time = 25;
+  google.protobuf.Timestamp start_participate_time = 26;
+  google.protobuf.Timestamp end_participate_time = 27;
+  google.protobuf.Timestamp start_battle_time = 28;
+  google.protobuf.Timestamp end_battle_time = 29;
+  google.protobuf.Timestamp aggregate_time = 30;
+  google.protobuf.Timestamp finalize_time = 31;
+  string owner_participant = 32;
+  CompetitionType competition_type = 33;
+  repeated CompetitionUserCategory participant_categories = 34;
+  int32 required_match_count = 35;
+  google.protobuf.Timestamp update_time = 36;
+}
+
+message CompetitionAlias {
+  string name = 1;
+  string competition = 2;
+}
+
+message CompetitionInvitation {
+  enum InviteeType {
+    INVITEE_TYPE_UNSPECIFIED = 0;
+    PLAYER = 1;
+    SPECTATOR = 2;
+  }
+  string name = 1;
+  InviteeType invitee_type = 2;
+  google.protobuf.Timestamp create_time = 3;
+}
+
+message CompetitionNotification {
+  message CompetitionInvalidNotification {}
+  message CompetitionEliminationNotification {}
+  message CompetitionScheduleNotification {
+    google.protobuf.Timestamp start_battle_time = 1;
+  }
+  string name = 1;
+  google.protobuf.Timestamp update_time = 2;
+  oneof notification {
+    CompetitionInvalidNotification invalid = 3;
+    string matching_key = 4;
+    CompetitionScheduleNotification schedule = 5;
+    CompetitionEliminationNotification elimination = 6;
+  }
+  string etag = 99;
+}
+
+message CompetitionParticipant {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    ACCEPTED = 1;
+    ACTIVE = 2;
+    INACTIVE = 3;
+    CANCELLED = 4;
+    DELETED = 5;
+  }
+  string name = 1;
+  int32 slot = 2;
+  string device_id = 3;
+  string utc_offset = 4;
+  bytes participant_binary = 5;
+  State state = 6;
+  google.protobuf.Timestamp create_time = 7;
+  google.protobuf.Timestamp activate_time = 8;
+  google.protobuf.Timestamp deactivate_time = 9;
+  google.protobuf.Timestamp cancel_time = 10;
+  google.protobuf.Timestamp delete_time = 11;
+  bool finalized = 12;
+  int32 rating = 13;
+  int32 rank = 14;
+  int32 match_count = 15;
+  int32 win_count = 16;
+  int32 lose_count = 17;
+  int32 draw_count = 18;
+  int32 disconnect_count = 19;
+  int32 no_contest_count = 20;
+  int32 win_streak_count = 21;
+  int32 lose_streak_count = 22;
+  int32 point = 23;
+  int32 max_point = 24;
+  CompetitionUserCategory category = 25;
+  int32 area = 26;
+}
+
+message CompetitionUser {
+  message BattleStats {
+    int32 battle_count = 1;
+    int32 disconnect_count = 2;
+  }
+  string name = 1;
+  string birthmonth = 2;
+  int32 area = 3;
+  string language_code = 4;
+  string current_official_competition = 5;
+  string last_official_competition = 6;
+  string current_friendly_competition = 7;
+  string last_friendly_competition = 8;
+  BattleStats battle_stats = 13;
+  CompetitionUserCategory category = 14;
+  string current_ranked_singles_competition = 15;
+  string last_ranked_singles_competition = 16;
+  string current_ranked_doubles_competition = 17;
+  string last_ranked_doubles_competition = 18;
+  google.protobuf.Timestamp create_time = 19;
+}
+
+message CompetitionUserBattleRecord {
+  string name = 1;
+  bool disconnect = 2;
+}
+
+message TradeBox {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    TRADING = 1;
+    TRADED = 2;
+  }
+  string name = 1;
+  State state = 2;
+  google.protobuf.Timestamp timestamp = 3;
+  bytes payload = 4;
+  bytes signature = 5;
+}
+
+message KeepAlive {}
+
+message GetCompetitionRequest {
+  string name = 1;
+  int32 view = 2;
+}
+
+message CreateCompetitionRequest {
+  string parent = 1;
+  Competition competition = 2;
+  string competition_id = 3;
+}
+
+message UpdateCompetitionRequest {
+  Competition competition = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message DeleteCompetitionRequest {
+  string name = 1;
+  bool force = 2;
+}
+
+message SearchCompetitionsRequest {
+  string tenant = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  int32 view = 4;
+  repeated CompetitionType competition_types = 6;
+  string query_type = 7;
+  nn.npln.common.MapValue query_params = 8;
+}
+
+message SearchCompetitionsResponse {
+  repeated Competition competitions = 1;
+  string next_page_token = 2;
+}
+
+message HostCompetitionRequest {
+  string tenant = 1;
+  Competition competition = 2;
+  CompetitionParticipant competition_participant = 3;
+}
+
+message HostCompetitionResponse {
+  Competition competition = 1;
+  CompetitionParticipant participant = 2;
+}
+
+message FinalizeCompetitionRequest {
+  string name = 1;
+  bool force = 2;
+}
+
+message GetCompetitionAliasRequest {
+  string name = 1;
+}
+
+message GetCompetitionInvitationRequest {
+  string name = 1;
+}
+
+message CreateCompetitionInvitationRequest {
+  string parent = 1;
+  CompetitionInvitation competition_invitation = 2;
+  string competition_invitation_id = 3;
+}
+
+message ListCompetitionInvitationsRequest {
+  string parent = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListCompetitionInvitationsResponse {
+  repeated CompetitionInvitation competition_invitations = 1;
+  string next_page_token = 2;
+}
+
+message DeleteCompetitionInvitationRequest {
+  string name = 1;
+}
+
+message BatchCreateCompetitionInvitationsRequest {
+  string parent = 1;
+  repeated CreateCompetitionInvitationRequest requests = 2;
+}
+
+message BatchCreateCompetitionInvitationsResponse {
+  repeated CompetitionInvitation competition_invitations = 1;
+}
+
+message GetCompetitionParticipantRequest {
+  string name = 1;
+}
+
+message CreateCompetitionParticipantRequest {
+  string parent = 1;
+  CompetitionParticipant competition_participant = 2;
+}
+
+message ParticipantChange {
+  string name = 1;
+  google.protobuf.BytesValue participant_binary = 2;
+}
+
+message GetCompetitionNotificationRequest {
+  string name = 1;
+}
+
+message UpdateCompetitionNotificationRequest {
+  CompetitionNotification competition_notification = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message ReceiveCompetitionNotificationRequest {
+  string name = 1;
+}
+
+message ReceiveCompetitionNotificationResponse {}
+
+message InvalidateCompetitionNotificationRequest {
+  string name = 1;
+  string e_tag = 2;
+}
+
+message GetCompetitionUserRequest {
+  string name = 1;
+  google.protobuf.FieldMask read_mask = 2;
+}
+
+message CreateCompetitionUserRequest {
+  string parent = 1;
+  CompetitionUser competition_user = 2;
+}
+
+message UpdateCompetitionUserRequest {
+  CompetitionUser competition_user = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message GetCompetitionUserBattleRecordRequest {
+  string name = 1;
+}
+
+message CreateCompetitionUserBattleRecordRequest {
+  string parent = 1;
+  CompetitionUserBattleRecord competition_user_battle_record = 2;
+}
+
+message UpdateCompetitionUserBattleRecordRequest {
+  CompetitionUserBattleRecord competition_user_battle_record = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message FinishCompetitionUserBattleRecordRequest {
+  string name = 1;
+}
+
+message CreateTradeBoxRequest {
+  string parent = 1;
+  TradeBox trade_box = 2;
+  string trade_box_id = 3;
+}
+
+message DeleteTradeBoxRequest {
+  string name = 1;
+}
+
+message CancelTradeBoxRequest {
+  string name = 1;
+}
+
+message CancelTradeBoxResponse {}
+
+message TrackTradeBoxRequest {
+  string name = 1;
+}
+
+message TrackTradeBoxResponse {
+  TradeBox trade_box = 1;
+  bool traded = 2;
+  KeepAlive keep_alive = 3;
+}

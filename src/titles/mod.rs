@@ -1,4 +1,5 @@
 mod clubhouse;
+pub mod scarlet_violet;
 
 pub struct Title {
     pub name: &'static str,

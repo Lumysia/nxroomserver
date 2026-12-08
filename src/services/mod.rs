@@ -17,6 +17,7 @@ use crate::nex::stream::{DecodeError, Reader, Writer};
 use crate::nex::types::StationUrl;
 use crate::server::{AUTH_PORT, Hub, Push};
 
+pub use auth::player_id;
 pub use matchmaking::Gatherings;
 
 pub mod protocol {

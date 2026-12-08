@@ -24,6 +24,7 @@ pub const SECURE_PID: u64 = 2;
 
 pub struct Hub {
     pub title: &'static Title,
+    pub npln: Arc<crate::npln::Npln>,
     pub secure_key: [u8; 16],
     pub state: Mutex<State>,
     next_cid: AtomicU32,
@@ -39,9 +40,10 @@ pub enum Push {
 }
 
 impl Hub {
-    pub fn new(title: &'static Title) -> Arc<Self> {
+    pub fn new(title: &'static Title, npln: Arc<crate::npln::Npln>) -> Arc<Self> {
         Arc::new(Self {
             title,
+            npln,
             secure_key: rand::random(),
             state: Mutex::new(State::default()),
             next_cid: AtomicU32::new(1),
@@ -111,9 +113,17 @@ async fn session(
         .accept(socket)
         .await
         .inspect_err(|e| info!("TLS with {peer} failed: {e}"))?;
-    let ws = websocket::accept(stream)
+    if stream.get_ref().1.alpn_protocol() == Some(b"h2") {
+        crate::npln::serve(stream, peer, hub.npln.clone()).await;
+        return Ok(());
+    }
+    let ws = match websocket::accept(stream, &hub.npln)
         .await
-        .inspect_err(|e| info!("WebSocket with {peer} failed: {e}"))?;
+        .inspect_err(|e| info!("WebSocket with {peer} failed: {e}"))?
+    {
+        Some(ws) => ws,
+        None => return Ok(()),
+    };
     info!("game connected from {peer}");
     let (mut sink, mut source) = ws.split();
     let (push_tx, mut push_rx) = mpsc::unbounded_channel::<Push>();

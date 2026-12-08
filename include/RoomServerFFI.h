@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -8,3 +9,19 @@ void roomserver_stop(void);
 size_t roomserver_nat_check(const uint8_t *request, size_t length, uint32_t from_address, uint16_t from_port,
                             uint32_t to_address, uint16_t to_port, const uint32_t *servers,
                             uint8_t *reply, size_t capacity, uint32_t *source_address, uint16_t *source_port);
+
+typedef struct roomserver_relay roomserver_relay;
+typedef struct {
+    uint8_t to_room;
+    uint32_t address;
+    uint16_t port;
+    uint16_t local_port;
+} roomserver_relay_output;
+
+roomserver_relay *roomserver_relay_new(uint32_t server_address, uint16_t server_port, uint32_t own_address);
+void roomserver_relay_free(roomserver_relay *relay);
+bool roomserver_relay_relays(const roomserver_relay *relay, uint16_t port);
+size_t roomserver_relay_from_engine(const roomserver_relay *relay, uint16_t client_port, const uint8_t *data, size_t length,
+                                    uint8_t *out, size_t capacity, roomserver_relay_output *meta);
+size_t roomserver_relay_from_room(const roomserver_relay *relay, uint32_t from_address, uint16_t from_port, uint16_t to_port,
+                                  const uint8_t *data, size_t length, uint8_t *out, size_t capacity, roomserver_relay_output *meta);
