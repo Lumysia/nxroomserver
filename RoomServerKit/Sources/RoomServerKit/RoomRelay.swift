@@ -21,15 +21,16 @@ public final class RoomRelay: @unchecked Sendable {
     }
 
     public func fromEngine(_ bytes: [UInt8], clientPort: UInt16) -> Output? {
-        read { out, capacity, meta in roomserver_relay_from_engine(handle, clientPort, bytes, bytes.count, out, capacity, meta) }
+        read(capacity: bytes.count + 128) { out, capacity, meta in roomserver_relay_from_engine(handle, clientPort, bytes, bytes.count, out, capacity, meta) }
     }
 
     public func fromRoom(_ bytes: [UInt8], from: UInt32, fromPort: UInt16, toPort: UInt16) -> Output? {
-        read { out, capacity, meta in roomserver_relay_from_room(handle, from, fromPort, toPort, bytes, bytes.count, out, capacity, meta) }
+        guard roomserver_relay_relays(handle, toPort) else { return nil }
+        return read(capacity: bytes.count + 128) { out, capacity, meta in roomserver_relay_from_room(handle, from, fromPort, toPort, bytes, bytes.count, out, capacity, meta) }
     }
 
-    private func read(_ call: (UnsafeMutablePointer<UInt8>, Int, UnsafeMutablePointer<roomserver_relay_output>) -> Int) -> Output? {
-        var out = [UInt8](repeating: 0, count: 65_600)
+    private func read(capacity: Int, _ call: (UnsafeMutablePointer<UInt8>, Int, UnsafeMutablePointer<roomserver_relay_output>) -> Int) -> Output? {
+        var out = [UInt8](repeating: 0, count: capacity)
         var meta = roomserver_relay_output()
         let size = out.withUnsafeMutableBufferPointer { call($0.baseAddress!, $0.count, &meta) }
         guard size > 0 else { return nil }

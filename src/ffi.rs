@@ -243,3 +243,15 @@ pub unsafe extern "C" fn roomserver_relay_from_room(
         .from_room(from, to_port, data);
     write_output(output, out, capacity, meta)
 }
+
+/// # Safety
+/// `relay` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn roomserver_relay_relays(relay: *const RelayHandle, port: u16) -> bool {
+    let relay = unsafe { &*relay };
+    relay
+        .0
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .relays(port)
+}

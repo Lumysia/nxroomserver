@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -19,6 +20,7 @@ typedef struct {
 
 roomserver_relay *roomserver_relay_new(uint32_t server_address, uint16_t server_port, uint32_t own_address);
 void roomserver_relay_free(roomserver_relay *relay);
+bool roomserver_relay_relays(const roomserver_relay *relay, uint16_t port);
 size_t roomserver_relay_from_engine(const roomserver_relay *relay, uint16_t client_port, const uint8_t *data, size_t length,
                                     uint8_t *out, size_t capacity, roomserver_relay_output *meta);
 size_t roomserver_relay_from_room(const roomserver_relay *relay, uint32_t from_address, uint16_t from_port, uint16_t to_port,
