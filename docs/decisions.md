@@ -15,6 +15,7 @@
 - NPLN and NEX share port 443, chosen by ALPN (`h2` is NPLN); HTTP/2 requests that are not gRPC get the same plain 503 as HTTP/1 ones, except UGC attachments under `/npln-ugc/`.
 - Every standard NPLN service is served for every title; a title's own services are a module in `src/titles/` switched on by `npln-titles.json`, and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
 - NPLN identities are minted by the server from the engine's id token (same `sub`/`di` rule as NEX), ES256 tokens signed by a key made at start; friends are the room's other players.
+- NPLN game sessions name `gamesync.lp1.npln.srv.nintendo.net:443` as their gamesync host: a Nintendo name, so the embedder's routing sends it to the server and its TLS trusts it, whichever name the game then sends as SNI.
 - NPLN matchmaking: tickets with the same configuration and agreeing attributes meet in one session; capacity comes from the request or the configuration name, else 4.
 - ICE: the game is told STUN and TURN live at the NAT check's first address, port 3478, and each device answers its own game with `stun::Relay`; TURN data goes straight to the other member, so no relay runs on the host.
 

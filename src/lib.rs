@@ -19,7 +19,7 @@ pub struct Endpoints {
 impl Default for Endpoints {
     fn default() -> Self {
         Self {
-            server: ("10.13.0.1".into(), 443),
+            server: ("gamesync.lp1.npln.srv.nintendo.net".into(), 443),
             ice: ("10.13.255.253".into(), stun::PORT),
         }
     }
