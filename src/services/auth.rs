@@ -15,6 +15,7 @@ pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
         1 => {
             let username = r.string()?;
             let pid = player_id(&username, None).ok_or(result::INVALID_ARGUMENT)?;
+            remember(hub, &username, None, pid);
             let (ticket, _) = ticket(hub, pid);
             w.result(result::SUCCESS).pid(pid).buffer(&ticket);
             connection_data(w);
@@ -24,6 +25,7 @@ pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
             let username = r.string()?;
             let token = token_of(r)?;
             let pid = player_id(&username, token.as_deref()).ok_or(result::INVALID_ARGUMENT)?;
+            remember(hub, &username, token.as_deref(), pid);
             let (ticket, key) = ticket(hub, pid);
             w.result(result::SUCCESS).pid(pid).buffer(&ticket);
             connection_data(w);
@@ -38,11 +40,24 @@ pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
         }
         4 => {
             let username = r.string()?;
-            w.pid(player_id(&username, None).unwrap_or(0));
+            let account = username.parse::<u64>().ok();
+            let state = hub.state.lock().unwrap();
+            w.pid(
+                account
+                    .and_then(|a| state.accounts.get(&a).copied())
+                    .unwrap_or(0),
+            );
         }
         5 => {
             let pid = r.pid()?;
-            w.string(&pid.to_string());
+            let state = hub.state.lock().unwrap();
+            let account = state
+                .accounts
+                .iter()
+                .find(|(_, p)| **p == pid)
+                .map(|(a, _)| *a)
+                .unwrap_or(pid);
+            w.string(&account.to_string());
         }
         6 => {
             let (username, token) = r.structure(|r, _| {
@@ -52,6 +67,7 @@ pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
                 Ok((username, token))
             })?;
             let pid = player_id(&username, token.as_deref()).ok_or(result::INVALID_ARGUMENT)?;
+            remember(hub, &username, token.as_deref(), pid);
             let (ticket, key) = ticket(hub, pid);
             w.structure(0, |w| {
                 w.pid(pid)
@@ -71,6 +87,28 @@ fn ticket(hub: &Hub, pid: u64) -> (Vec<u8>, String) {
     let key = hex(&rand::random::<[u8; 16]>());
     info!("player {pid:#x} signed in");
     (hub.issue_ticket(pid, &unhex(&key), SECURE_PID), key)
+}
+
+fn remember(hub: &Hub, username: &str, token: Option<&str>, pid: u64) {
+    let account = username
+        .parse::<u64>()
+        .ok()
+        .or_else(|| token.and_then(token_account));
+    if let Some(account) = account {
+        hub.state.lock().unwrap().accounts.insert(account, pid);
+    }
+}
+
+fn token_account(token: &str) -> Option<u64> {
+    u64::from_str_radix(claims(token)?.get("sub")?.as_str()?, 16).ok()
+}
+
+fn claims(token: &str) -> Option<serde_json::Value> {
+    let encoded = token.split('.').nth(1)?;
+    let json = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(encoded.trim_end_matches('='))
+        .ok()?;
+    serde_json::from_slice(&json).ok()
 }
 
 fn connection_data(w: &mut Writer) {
@@ -96,11 +134,7 @@ pub fn player_id(username: &str, token: Option<&str>) -> Option<u64> {
 }
 
 fn token_player(token: &str) -> Option<u64> {
-    let claims = token.split('.').nth(1)?;
-    let json = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(claims.trim_end_matches('='))
-        .ok()?;
-    let value: serde_json::Value = serde_json::from_slice(&json).ok()?;
+    let value = claims(token)?;
     let person = value.get("sub")?.as_str()?;
     let device = value
         .get("di")

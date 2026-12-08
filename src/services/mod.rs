@@ -53,6 +53,7 @@ pub struct State {
     pub clients: HashMap<u32, Client>,
     pub gatherings: Gatherings,
     pub records: records::Records,
+    pub accounts: HashMap<u64, u64>,
 }
 
 impl State {

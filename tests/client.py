@@ -79,6 +79,18 @@ def auto_param(game_id, rule_no):
     return param
 
 
+pids = {}
+
+
+async def lookup(port, person):
+    s = settings.load("switch")
+    s.configure("", 40603, 0)
+    async with backend.connect(s, "127.0.0.1", port) as be:
+        pid = await be._auth_proto_nx.get_pid(str(person))
+        name = await be._auth_proto_nx.get_name(pid)
+        return pid, name
+
+
 async def player(port, person, device, events, game_id, joined, done):
     s = settings.load("switch")
     s.configure("", 40603, 0)
@@ -102,6 +114,7 @@ async def player(port, person, device, events, game_id, joined, done):
             board = await boards.get_ranking(get)
             assert pid in [row.pid for row in board.data], board.data
             joined.append(session)
+            pids.setdefault(person, set()).add(pid)
             await done.wait()
 
 
@@ -122,6 +135,11 @@ async def main():
             while len(joined) < 3:
                 await anyio.sleep(0.05)
             await host_events.arrived.wait()
+            found, name = await lookup(args.port, 0x4E58000000000001)
+            assert found in pids[0x4E58000000000001] and name == str(0x4E58000000000001), (found, name, pids)
+            missing, _ = await lookup(args.port, 12345)
+            assert missing == 0
+            print("friend lookup", hex(found), name)
         done.set()
     by_game = {}
     for s in joined:
