@@ -22,17 +22,19 @@ impl Caller {
     }
 
     pub fn from_metadata(npln: &Npln, metadata: &MetadataMap) -> Result<Self, Status> {
-        let tenant = metadata
-            .get("npln-tenant-id")
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-            .filter(|t| !t.is_empty())
-            .ok_or_else(|| Status::unimplemented("npln-tenant-id is missing"))?;
         let claims = metadata
             .get("authorization")
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.split_once(' ').map(|(_, t)| t.trim()).or(Some(v.trim())))
             .and_then(|token| npln.signer.verify(token, unix(super::now())));
+        let tenant = metadata
+            .get("npln-tenant-id")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_string)
+            .or_else(|| claims.as_ref().and_then(token_tenant))
+            .ok_or_else(|| Status::unimplemented("npln-tenant-id is missing"))?;
         Ok(Self {
             tenant: format!("tenants/{tenant}"),
             claims,
@@ -88,6 +90,19 @@ impl Caller {
     pub fn named(&self, collection: &str, id: &str) -> String {
         format!("{}/{collection}/{id}", self.tenant)
     }
+}
+
+fn token_tenant(claims: &Json) -> Option<String> {
+    ["gamesync", "npln"]
+        .iter()
+        .find_map(|k| {
+            claims
+                .get(k)
+                .and_then(|c| c.get("tid"))
+                .and_then(Json::as_str)
+        })
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
 }
 
 pub fn last(name: &str) -> &str {
@@ -188,11 +203,6 @@ where
         if !grpc {
             let npln = self.npln.clone();
             return Box::pin(async move { Ok(plain_request(&npln, request).await) });
-        }
-        if !request.headers().contains_key("npln-tenant-id") {
-            info!("NPLN {path} without npln-tenant-id -> unimplemented");
-            let response = Status::unimplemented("npln-tenant-id is missing").into_http::<Body>();
-            return Box::pin(async move { Ok(response) });
         }
         let future = self.inner.call(request);
         Box::pin(async move {

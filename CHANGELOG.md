@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.2.5
+
+- NPLN calls without `npln-tenant-id` take the tenant from their token (gamesync calls send none). Nothing to do.
+
 ## 0.2.4
 
 - Server certificates use P-256 keys, the only curve Switch titles' TLS (OpenSSL 1.1.1 in NPLN's gRPC) accepts. Nothing to do.
