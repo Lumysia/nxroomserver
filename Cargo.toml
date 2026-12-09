@@ -1,6 +1,6 @@
 [package]
 name = "nxroomserver"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 description = "The game server a room's host runs so Switch games play online between the room's players"

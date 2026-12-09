@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.3.2
+
+- A gamesync write whose precondition needs a document finds the documents the server serves for the session (a station's mailbox, member and settings documents), not only stored ones, and a first write to one starts from what was served. A guest joining a Scarlet or Violet Union Circle was refused "document does not exist" and dropped. Nothing to do.
+
 ## 0.3.1
 
 - Timber (competitions and trade boxes) is served to any NPLN tenant, not only the catalogue's Scarlet and Violet tenant, so a new build or another title that calls it is answered. `npln-titles.json` no longer lists services. Nothing to do.
