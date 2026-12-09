@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.3.0
+
 - **Breaking** (Rust API only): `start` and `start_with` take the title id (`u64`) instead of a `titles::Title`, and `titles::find`, `titles::ALL` and `titles::Title` are gone; every NEX game is served the same way. The C ABI and `RoomServerKit` are unchanged.
 
 ## 0.2.8
