@@ -376,21 +376,30 @@ impl Npln {
     fn apply(
         &self,
         state: &mut State,
-        gsid: &str,
+        at: (&str, &str, &str),
         operations: &[WriteOperation],
     ) -> Result<Vec<WriteResult>, Status> {
+        let (tenant, gsid, uss) = at;
         let mut results = Vec::new();
         let time = now();
         for op in operations {
+            let target = match &op.operation_type {
+                Some(write_operation::OperationType::UpdateDocument(u)) => {
+                    u.document.as_ref().map(|d| d.name.clone())
+                }
+                Some(write_operation::OperationType::DeleteDocument(d)) => Some(d.name.clone()),
+                _ => None,
+            };
+            let served = target.and_then(|name| self.document(tenant, state, gsid, uss, &name));
             state.gamesync.version += 1;
             let version = state.gamesync.version;
             let docs = state.gamesync.docs.entry(gsid.to_string()).or_default();
             let result = match &op.operation_type {
                 Some(write_operation::OperationType::UpdateDocument(u)) => {
                     let doc = u.document.clone().unwrap_or_default();
-                    Self::precondition_holds(docs.get(&doc.name), u.current_document.as_ref())?;
+                    Self::precondition_holds(served.as_ref(), u.current_document.as_ref())?;
                     let entry = docs.entry(doc.name.clone()).or_insert(Doc {
-                        fields: MapValue::default(),
+                        fields: served.map(|d| d.fields).unwrap_or_default(),
                         created: time,
                         updated: time,
                         version,
@@ -512,7 +521,7 @@ impl Npln {
                     write_result::ResultType::TransformResult(pb::TransformResult { results: out })
                 }
                 Some(write_operation::OperationType::DeleteDocument(d)) => {
-                    Self::precondition_holds(docs.get(&d.name), d.current_document.as_ref())?;
+                    Self::precondition_holds(served.as_ref(), d.current_document.as_ref())?;
                     docs.remove(&d.name);
                     write_result::ResultType::DeleteResult(pb::DeleteResult {})
                 }
@@ -577,7 +586,7 @@ impl Npln {
         let (gsid, uss) = session_of(caller)?;
         let results = {
             let mut state = self.state();
-            let results = self.apply(&mut state, &gsid, operations)?;
+            let results = self.apply(&mut state, (&caller.tenant, &gsid, &uss), operations)?;
             Self::defer(&mut state, &uss, deferments);
             results
         };
@@ -599,7 +608,7 @@ impl Npln {
                 .flat_map(|d| d.into_values())
                 .flatten()
                 .collect();
-            let _ = self.apply(&mut state, &member.gsid, &deferred);
+            let _ = self.apply(&mut state, ("", &member.gsid, uss), &deferred);
             if let Some(docs) = state.gamesync.docs.get_mut(&member.gsid) {
                 docs.retain(|name, _| {
                     member_of_name(name) != Some(uss) || name.contains("/__stu/")
@@ -1144,7 +1153,8 @@ mod tests {
                 )),
             },
         ];
-        npln.apply(&mut state, "g", &ops).unwrap();
+        npln.apply(&mut state, ("tenants/t", "g", "u1"), &ops)
+            .unwrap();
         let stored = &state.gamesync.docs["g"][name].fields.fields;
         assert_eq!(
             values::get_str(Some(&state.gamesync.docs["g"][name].fields), "uid"),
@@ -1157,5 +1167,64 @@ mod tests {
             assert!(read.fields.fields.contains_key(key), "{key} missing");
         }
         assert_eq!(read.fields.fields.get("ucsid"), Some(&int(1)));
+    }
+
+    #[test]
+    fn a_write_that_needs_a_served_document_finds_it() {
+        let npln = Npln::new(
+            0x0100A3D008C5C000,
+            ("10.13.0.1", 443),
+            ("10.13.0.1", 3478),
+            b"k",
+        );
+        let mut state = npln.state();
+        for (uss, rank) in [("aaaa-host", 1), ("bbbb-guest", 2)] {
+            state.gamesync.members.insert(
+                uss.into(),
+                Member {
+                    uid: format!("u-{uss}"),
+                    gsid: "g".into(),
+                    rank,
+                    team: String::new(),
+                    attributes: None,
+                },
+            );
+        }
+        let must_exist = Some(pb::Precondition {
+            condition_type: Some(precondition::ConditionType::Exists(true)),
+        });
+        let update = |name: &str| WriteOperation {
+            operation_type: Some(write_operation::OperationType::UpdateDocument(
+                pb::UpdateDocumentRequest {
+                    document: Some(Document {
+                        name: name.into(),
+                        fields: Some(values::fields([("pl", values::bytes(vec![1, 2, 3]))])),
+                        ..Default::default()
+                    }),
+                    update_mask: Some(prost_types::FieldMask {
+                        paths: vec!["pl".into()],
+                    }),
+                    current_document: must_exist,
+                },
+            )),
+        };
+        let mailbox = "docs/__pgn/All/__stu/aaaa-host";
+        npln.apply(
+            &mut state,
+            ("tenants/t", "g", "bbbb-guest"),
+            &[update(mailbox)],
+        )
+        .unwrap();
+        let stored = &state.gamesync.docs["g"][mailbox].fields.fields;
+        assert_eq!(stored.get("pl"), Some(&values::bytes(vec![1, 2, 3])));
+        assert_eq!(stored.get("susid"), Some(&values::string("aaaa-host")));
+        let missing = npln
+            .apply(
+                &mut state,
+                ("tenants/t", "g", "bbbb-guest"),
+                &[update("docs/nobody")],
+            )
+            .unwrap_err();
+        assert_eq!(missing.code(), tonic::Code::NotFound);
     }
 }
