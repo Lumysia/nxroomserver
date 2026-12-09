@@ -407,7 +407,7 @@ pub fn call(
     r: &mut Reader,
     w: &mut Writer,
 ) -> Handled {
-    let mut state = hub.state.lock().unwrap();
+    let mut state = crate::sync::lock(&hub.state);
     let state = &mut *state;
     let me = caller.pid;
     match (protocol, method) {

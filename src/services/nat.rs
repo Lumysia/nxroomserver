@@ -19,7 +19,7 @@ pub fn call(hub: &Hub, _caller: &Caller, method: u32, r: &mut Reader, w: &mut Wr
             };
             let mut body = Writer::new();
             body.string(&probe);
-            let state = hub.state.lock().unwrap();
+            let state = crate::sync::lock(&hub.state);
             for target in &targets {
                 let cid = target.number("RVCID") as u32;
                 if let Some(client) = state.clients.get(&cid) {

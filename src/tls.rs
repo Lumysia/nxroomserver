@@ -96,7 +96,7 @@ impl RoomCertificates {
 
     fn for_name(&self, name: &str) -> Option<Arc<CertifiedKey>> {
         let name = name.to_ascii_lowercase();
-        let mut cache = self.by_name.lock().ok()?;
+        let mut cache = crate::sync::lock(&self.by_name);
         if let Some(found) = cache.get(&name) {
             return Some(found.clone());
         }

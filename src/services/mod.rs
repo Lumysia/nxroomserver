@@ -115,7 +115,7 @@ pub fn call(
 }
 
 pub fn connected(hub: &Hub, cid: u32, pid: u64, push: mpsc::UnboundedSender<Push>) {
-    let mut state = hub.state.lock().unwrap();
+    let mut state = crate::sync::lock(&hub.state);
     let stale: Vec<u32> = state
         .clients
         .iter()
@@ -139,7 +139,7 @@ pub fn connected(hub: &Hub, cid: u32, pid: u64, push: mpsc::UnboundedSender<Push
 }
 
 pub fn disconnected(hub: &Hub, cid: u32) {
-    let mut state = hub.state.lock().unwrap();
+    let mut state = crate::sync::lock(&hub.state);
     if let Some(client) = state.clients.remove(&cid) {
         info!("player {:#x} disconnected", client.pid);
         matchmaking::leave_all(hub, &mut state, client.pid);
