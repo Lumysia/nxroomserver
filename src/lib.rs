@@ -26,33 +26,27 @@ impl Default for Endpoints {
     }
 }
 
-pub async fn start(
-    listen: SocketAddr,
-    title: &'static titles::Title,
-) -> std::io::Result<SocketAddr> {
-    start_with(listen, title, Endpoints::default()).await
+pub async fn start(listen: SocketAddr, title_id: u64) -> std::io::Result<SocketAddr> {
+    start_with(listen, title_id, Endpoints::default()).await
 }
 
 pub async fn start_with(
     listen: SocketAddr,
-    title: &'static titles::Title,
+    title_id: u64,
     endpoints: Endpoints,
 ) -> std::io::Result<SocketAddr> {
     let listener = tokio::net::TcpListener::bind(listen).await?;
     let local = listener.local_addr()?;
     let acceptor = tls::acceptor().map_err(std::io::Error::other)?;
     let npln = npln::Npln::new(
-        title.title_id,
+        title_id,
         (&endpoints.server.0, endpoints.server.1),
         (&endpoints.ice.0, endpoints.ice.1),
         stun::SECRET,
     );
     let npln_title = npln.title_for("").name.clone();
-    let hub = server::Hub::new(title, npln);
+    let hub = server::Hub::new(npln);
     tokio::spawn(server::serve(listener, hub, acceptor));
-    log::info!(
-        "serving {} (NEX) and {npln_title} (NPLN) on {local}",
-        title.name
-    );
+    log::info!("serving {title_id:016x} (NEX) and {npln_title} (NPLN) on {local}");
     Ok(local)
 }

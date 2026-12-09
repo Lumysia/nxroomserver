@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- **Breaking** (Rust API only): `start` and `start_with` take the title id (`u64`) instead of a `titles::Title`, and `titles::find`, `titles::ALL` and `titles::Title` are gone; every NEX game is served the same way. The C ABI and `RoomServerKit` are unchanged.
+
 ## 0.2.8
 
 - A panic while a lock was held no longer turns every later call on that lock into a panic inside the embedding app; the server takes the lock back and goes on. Nothing to do.

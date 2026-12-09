@@ -38,3 +38,4 @@
 - A call's tenant is its `npln-tenant-id`, else the `tid` in its token (`gamesync` or `npln` claims): the gamesync host is called without the header, and only a call with neither is refused.
 - Gamesync names are relative to the token's game session: the token's user session is `userSessions/<id>` (the game splits it and aborts on anything else), as documents are `docs/...`.
 - An update mask of `*` means the whole document (Scarlet sends it for its member document); any other mask copies only its paths.
+- No per-game NEX table: the server never needs a game's NEX version (the client sends it at login and nothing in the protocol answers with it), so the title id is only logged.
