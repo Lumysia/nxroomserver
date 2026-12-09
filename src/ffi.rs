@@ -63,11 +63,10 @@ pub unsafe extern "C" fn roomserver_start(
     else {
         return 0;
     };
-    let title = crate::titles::find(title_id);
     let port = runtime
         .block_on(crate::start(
             SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
-            title,
+            title_id,
         ))
         .map(|a| a.port());
     *crate::sync::lock(&RUNTIME) = Some(runtime);

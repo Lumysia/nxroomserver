@@ -11,7 +11,7 @@
 | `npln-proto/`, `build.rs` | The NPLN protobuf files and their build-time compilation |
 | `src/natcheck.rs` | The NAT check answers (UDP 10025 and 10125) |
 | `src/stun.rs` | STUN and TURN answers for NPLN games' ICE step, kept per device |
-| `src/titles/` | One small module per game that needs more than the core; unknown titles get generic settings. `scarlet_violet.rs` is Pokémon Scarlet and Violet's NPLN timber services |
+| `src/titles/` | One small module per game that needs more than the core; NEX games need none. `scarlet_violet.rs` is Pokémon Scarlet and Violet's NPLN timber services |
 | `src/ffi.rs`, `include/RoomServerFFI.h`, `RoomServerKit/` | The C ABI and the Swift package over it |
 
 ## How a room plays

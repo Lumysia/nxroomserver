@@ -15,7 +15,6 @@ use crate::nex::prudp::{self, Inbound, Outbound, Packet};
 use crate::nex::rmc::Message;
 use crate::nex::stream::{Reader, Writer};
 use crate::services::{self, Caller, State};
-use crate::titles::Title;
 use crate::websocket;
 
 pub const AUTH_PORT: u8 = 1;
@@ -23,7 +22,6 @@ pub const SECURE_PORT: u8 = 2;
 pub const SECURE_PID: u64 = 2;
 
 pub struct Hub {
-    pub title: &'static Title,
     pub npln: Arc<crate::npln::Npln>,
     pub secure_key: [u8; 16],
     pub state: Mutex<State>,
@@ -40,9 +38,8 @@ pub enum Push {
 }
 
 impl Hub {
-    pub fn new(title: &'static Title, npln: Arc<crate::npln::Npln>) -> Arc<Self> {
+    pub fn new(npln: Arc<crate::npln::Npln>) -> Arc<Self> {
         Arc::new(Self {
-            title,
             npln,
             secure_key: rand::random(),
             state: Mutex::new(State::default()),

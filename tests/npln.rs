@@ -84,13 +84,12 @@ async fn connect(port: u16) -> H2 {
 }
 
 async fn serve() -> u16 {
-    let title = nxroomserver::titles::find(0);
     let endpoints = nxroomserver::Endpoints {
         server: ("127.0.0.1".into(), 443),
         ice: ("127.0.0.1".into(), 3478),
     };
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
-    nxroomserver::start_with(addr, title, endpoints)
+    nxroomserver::start_with(addr, 0, endpoints)
         .await
         .unwrap()
         .port()

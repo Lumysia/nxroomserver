@@ -8,13 +8,11 @@ async fn main() {
         .unwrap_or_else(|| "127.0.0.1:0".into())
         .parse()
         .expect("listen address");
-    let title = nxroomserver::titles::find(
-        std::env::args()
-            .nth(2)
-            .and_then(|t| u64::from_str_radix(&t, 16).ok())
-            .unwrap_or(0x010047700D540000),
-    );
-    let local = nxroomserver::start(listen, title).await.expect("start");
+    let title_id = std::env::args()
+        .nth(2)
+        .and_then(|t| u64::from_str_radix(&t, 16).ok())
+        .unwrap_or(0);
+    let local = nxroomserver::start(listen, title_id).await.expect("start");
     println!("{}", local.port());
     tokio::signal::ctrl_c().await.ok();
 }
