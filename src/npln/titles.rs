@@ -4,15 +4,8 @@ pub struct Title {
     pub name: String,
     pub tenant: String,
     pub title_ids: Vec<u64>,
-    pub services: Vec<String>,
     pub config_name: Option<String>,
     pub evidence: String,
-}
-
-impl Title {
-    pub fn has(&self, service: &str) -> bool {
-        self.services.iter().any(|s| s == service)
-    }
 }
 
 pub struct Titles {
@@ -47,7 +40,6 @@ impl Titles {
                 name: text("name"),
                 tenant: text("tenant"),
                 title_ids,
-                services: strings("services"),
                 config_name: t["config"]["mcn"].as_str().map(str::to_string),
                 evidence: text("evidence"),
             });
@@ -58,7 +50,6 @@ impl Titles {
                 name: "an NPLN game".into(),
                 tenant: String::new(),
                 title_ids: Vec::new(),
-                services: Vec::new(),
                 config_name: None,
                 evidence: String::new(),
             },
@@ -85,7 +76,7 @@ mod tests {
         let scarlet = titles.for_tenant("tenants/t-50e39f8f-lp1", 0);
         let violet = titles.for_tenant("t-unknown", 0x0100_8F60_08C5_E000);
         assert!(std::ptr::eq(scarlet, violet));
-        assert!(scarlet.has("timber"));
+        assert_eq!(scarlet.name, "Pokémon Scarlet and Violet");
         assert_eq!(titles.for_tenant("t-x", 1).name, "an NPLN game");
         let tenants: std::collections::HashSet<_> = titles
             .all

@@ -555,15 +555,23 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
 
     let mut other_title =
         timber::v1::trade_box_service_client::TradeBoxServiceClient::new(scarlet.channel.clone());
-    let refused = other_title
-        .cancel_trade_box(call(
-            timber::v1::CancelTradeBoxRequest { name: "x".into() },
-            "t-9f607adf-lp1",
+    let served = other_title
+        .create_trade_box(call(
+            timber::v1::CreateTradeBoxRequest {
+                parent: String::new(),
+                trade_box: Some(timber::v1::TradeBox {
+                    payload: b"any tenant".to_vec(),
+                    ..Default::default()
+                }),
+                trade_box_id: String::new(),
+            },
+            "t-0000beef-lp1",
             Some(&scarlet.access),
         ))
         .await
-        .unwrap_err();
-    assert_eq!(refused.code(), tonic::Code::Unimplemented);
+        .unwrap()
+        .into_inner();
+    assert!(!served.name.is_empty());
 
     let mut inbox = messaging::v1::messaging_client::MessagingClient::new(violet.channel.clone());
     let mut messages = inbox

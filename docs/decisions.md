@@ -15,7 +15,7 @@
 - Every mutex is taken through `sync::lock`, which takes back a poisoned lock: each update leaves the shared state usable, and one panicking task must not bring down the room server inside the app.
 
 - NPLN and NEX share port 443, chosen by ALPN (`h2` is NPLN); HTTP/2 requests that are not gRPC get the same plain 503 as HTTP/1 ones, except UGC attachments under `/npln-ugc/`.
-- Every standard NPLN service is served for every title; a title's own services are a module in `src/titles/` switched on by `npln-titles.json`, and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
+- Every standard NPLN service is served for every title; a title's own services are a module in `src/titles/` served to any caller (only the games that define them call them, so a second tenant or a new build of one is not left out), and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
 - NPLN identities are minted by the server from the engine's id token (same `sub`/`di` rule as NEX), ES256 tokens signed by a key made at start; friends are the room's other players.
 - NPLN game sessions name `gamesync.lp1.npln.srv.nintendo.net:443` as their gamesync host: a Nintendo name, so the embedder's routing sends it to the server and its TLS trusts it, whichever name the game then sends as SNI.
 - NPLN matchmaking: tickets with the same configuration and agreeing attributes meet in one session; capacity comes from the request or the configuration name, else 4.
@@ -39,3 +39,4 @@
 - Gamesync names are relative to the token's game session: the token's user session is `userSessions/<id>` (the game splits it and aborts on anything else), as documents are `docs/...`.
 - An update mask of `*` means the whole document (Scarlet sends it for its member document); any other mask copies only its paths.
 - No per-game NEX table: the server never needs a game's NEX version (the client sends it at login and nothing in the protocol answers with it), so the title id is only logged.
+- Stardew Valley's gamesync `mcn` (`Farm4Player`) stays in the catalogue: the game stamps no `_BaseConfigName` and its joiners drop farms whose properties carry one (openpak/npln titles/stardew-valley), so the value cannot come from its own requests. Every other title gets its session's own config name.

@@ -32,14 +32,6 @@ pub struct Timber {
     pub version: u64,
 }
 
-fn enabled(npln: &Npln, caller: &Caller) -> Result<(), Status> {
-    if npln.title_for(&caller.tenant).has(SERVICE) {
-        Ok(())
-    } else {
-        Err(Status::unimplemented("this title has no timber services"))
-    }
-}
-
 fn competition_of(name: &str) -> &str {
     name.find("/participants/")
         .or_else(|| name.find("/invitations/"))
@@ -226,7 +218,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::GetCompetitionRequest>,
     ) -> Reply<Competition> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         self.0
             .state()
@@ -243,7 +234,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::CreateCompetitionRequest>,
     ) -> Reply<Competition> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let mut c = r.competition.unwrap_or_default();
         let id = if r.competition_id.is_empty() {
@@ -280,7 +270,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::UpdateCompetitionRequest>,
     ) -> Reply<Competition> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let input = r.competition.unwrap_or_default();
         let name = caller.resolve(&input.name);
@@ -328,7 +317,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::DeleteCompetitionRequest>,
     ) -> Reply<()> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         let mut state = self.0.state();
         state.timber.competitions.remove(&name);
@@ -345,7 +333,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::SearchCompetitionsRequest>,
     ) -> Reply<pb::SearchCompetitionsResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         for kind in &r.competition_types {
             let ranked = [
@@ -381,7 +368,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::HostCompetitionRequest>,
     ) -> Reply<pb::HostCompetitionResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let mut c = r.competition.unwrap_or_default();
         c.name = caller.named("competitions", &new_id());
@@ -433,7 +419,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::FinalizeCompetitionRequest>,
     ) -> Reply<Competition> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         let mut state = self.0.state();
         let c = state
@@ -459,7 +444,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::GetCompetitionAliasRequest>,
     ) -> Reply<CompetitionAlias> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = request.into_inner().name;
         let code = last(&name).to_string();
         let competition = self
@@ -481,7 +465,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::GetCompetitionInvitationRequest>,
     ) -> Reply<CompetitionInvitation> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         self.0
             .state()
@@ -498,7 +481,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::CreateCompetitionInvitationRequest>,
     ) -> Reply<CompetitionInvitation> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         ok(invite(
             &self.0,
@@ -514,7 +496,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::ListCompetitionInvitationsRequest>,
     ) -> Reply<pb::ListCompetitionInvitationsResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let parent = caller.resolve(&r.parent);
         let all: Vec<CompetitionInvitation> = self
@@ -538,7 +519,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::DeleteCompetitionInvitationRequest>,
     ) -> Reply<()> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         self.0
             .state()
             .timber
@@ -552,7 +532,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::BatchCreateCompetitionInvitationsRequest>,
     ) -> Reply<pb::BatchCreateCompetitionInvitationsResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let competition_invitations = r
             .requests
@@ -582,7 +561,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::GetCompetitionParticipantRequest>,
     ) -> Reply<CompetitionParticipant> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         self.0
             .state()
@@ -599,7 +577,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::CreateCompetitionParticipantRequest>,
     ) -> Reply<CompetitionParticipant> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let participant = self.0.add_participant(
             &caller,
@@ -615,7 +592,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::ParticipantChange>,
     ) -> Reply<CompetitionParticipant> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         ok(self.0.set_participation(
             &caller,
@@ -630,7 +606,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::ParticipantChange>,
     ) -> Reply<CompetitionParticipant> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         ok(self.0.set_participation(
             &caller,
@@ -645,7 +620,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::ParticipantChange>,
     ) -> Reply<CompetitionParticipant> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         ok(self.0.set_participation(
             &caller,
@@ -660,7 +634,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::GetCompetitionNotificationRequest>,
     ) -> Reply<CompetitionNotification> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         let participant = name.trim_end_matches("/notification").to_string();
         ok(self.0.state().timber.notification(&participant).clone())
@@ -671,7 +644,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::UpdateCompetitionNotificationRequest>,
     ) -> Reply<CompetitionNotification> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let input = request
             .into_inner()
             .competition_notification
@@ -700,7 +672,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::ReceiveCompetitionNotificationRequest>,
     ) -> Reply<Self::ReceiveCompetitionNotificationStream> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let participant = caller
             .resolve(&request.get_ref().name)
             .trim_end_matches("/notification")
@@ -745,7 +716,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::InvalidateCompetitionNotificationRequest>,
     ) -> Reply<CompetitionNotification> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let participant = caller
             .resolve(&r.name)
@@ -769,7 +739,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::GetCompetitionUserRequest>,
     ) -> Reply<CompetitionUser> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         self.0
             .state()
@@ -786,7 +755,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::CreateCompetitionUserRequest>,
     ) -> Reply<CompetitionUser> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let me = caller.user_id()?.to_string();
         let r = request.into_inner();
         let mut user = r.competition_user.unwrap_or_default();
@@ -809,7 +777,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::UpdateCompetitionUserRequest>,
     ) -> Reply<CompetitionUser> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let input = r.competition_user.unwrap_or_default();
         let name = caller.resolve(&input.name);
@@ -863,7 +830,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::GetCompetitionUserBattleRecordRequest>,
     ) -> Reply<CompetitionUserBattleRecord> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         self.0
             .state()
@@ -880,7 +846,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::CreateCompetitionUserBattleRecordRequest>,
     ) -> Reply<CompetitionUserBattleRecord> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let r = request.into_inner();
         let mut record = r.competition_user_battle_record.unwrap_or_default();
         record.name = format!(
@@ -901,7 +866,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::UpdateCompetitionUserBattleRecordRequest>,
     ) -> Reply<CompetitionUserBattleRecord> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let input = request
             .into_inner()
             .competition_user_battle_record
@@ -920,7 +884,6 @@ impl pb::competition_service_server::CompetitionService for CompetitionService {
         request: Request<pb::FinishCompetitionUserBattleRecordRequest>,
     ) -> Reply<CompetitionUserBattleRecord> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         let record = self
             .0
@@ -1028,7 +991,6 @@ impl pb::trade_box_service_server::TradeBoxService for TradeBoxService {
         request: Request<pb::CreateTradeBoxRequest>,
     ) -> Reply<TradeBox> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let me = caller.user_id()?.to_string();
         let r = request.into_inner();
         let mut b = r.trade_box.unwrap_or_default();
@@ -1067,7 +1029,6 @@ impl pb::trade_box_service_server::TradeBoxService for TradeBoxService {
 
     async fn delete_trade_box(&self, request: Request<pb::DeleteTradeBoxRequest>) -> Reply<()> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         self.0
             .state()
             .timber
@@ -1081,7 +1042,6 @@ impl pb::trade_box_service_server::TradeBoxService for TradeBoxService {
         request: Request<pb::CancelTradeBoxRequest>,
     ) -> Reply<pb::CancelTradeBoxResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         let mut state = self.0.state();
         match state.timber.boxes.get(&name) {
@@ -1103,7 +1063,6 @@ impl pb::trade_box_service_server::TradeBoxService for TradeBoxService {
         request: Request<pb::TrackTradeBoxRequest>,
     ) -> Reply<Self::TrackTradeBoxStream> {
         let caller = Caller::of(&self.0, &request)?;
-        enabled(&self.0, &caller)?;
         let name = caller.resolve(&request.get_ref().name);
         let npln = self.0.clone();
         let mut events = npln.subscribe();
