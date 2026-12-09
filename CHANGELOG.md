@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- A panic while a lock was held no longer turns every later call on that lock into a panic inside the embedding app; the server takes the lock back and goes on. Nothing to do.
+
 ## 0.2.7
 
 - A gamesync update whose mask is `*` replaces the document's fields; it wrote nothing before, so a game's own session document lost what it wrote and Scarlet's Union Circle could hang at "creating". A stored member document also reads with the member fields it did not write. The gamesync stream and writes are logged at debug level. Nothing to do.

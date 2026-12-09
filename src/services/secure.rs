@@ -17,7 +17,7 @@ pub fn call(hub: &Hub, caller: &Caller, method: u32, r: &mut Reader, w: &mut Wri
         3 => {
             let _cid = r.u32()?;
             let pid = r.pid()?;
-            let state = hub.state.lock().unwrap();
+            let state = crate::sync::lock(&hub.state);
             let urls = state
                 .cid_of(pid)
                 .and_then(|cid| state.clients.get(&cid))
@@ -35,7 +35,7 @@ pub fn call(hub: &Hub, caller: &Caller, method: u32, r: &mut Reader, w: &mut Wri
         7 => {
             let old = StationUrl::parse(&r.string()?);
             let new = StationUrl::parse(&r.string()?);
-            let mut state = hub.state.lock().unwrap();
+            let mut state = crate::sync::lock(&hub.state);
             if let Some(client) = state.clients.get_mut(&caller.cid) {
                 for url in client.urls.iter_mut().filter(|u| {
                     u.get("address") == old.get("address") && u.get("port") == old.get("port")
@@ -70,7 +70,7 @@ fn public_url(urls: &[StationUrl], caller: &Caller) -> StationUrl {
 }
 
 fn set_urls(hub: &Hub, caller: &Caller, mut urls: Vec<StationUrl>, public: Option<StationUrl>) {
-    let mut state = hub.state.lock().unwrap();
+    let mut state = crate::sync::lock(&hub.state);
     if let Some(client) = state.clients.get_mut(&caller.cid) {
         for url in &mut urls {
             url.set("PID", caller.pid);

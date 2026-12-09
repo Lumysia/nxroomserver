@@ -12,6 +12,8 @@
 
 ## Shape
 
+- Every mutex is taken through `sync::lock`, which takes back a poisoned lock: each update leaves the shared state usable, and one panicking task must not bring down the room server inside the app.
+
 - NPLN and NEX share port 443, chosen by ALPN (`h2` is NPLN); HTTP/2 requests that are not gRPC get the same plain 503 as HTTP/1 ones, except UGC attachments under `/npln-ugc/`.
 - Every standard NPLN service is served for every title; a title's own services are a module in `src/titles/` switched on by `npln-titles.json`, and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
 - NPLN identities are minted by the server from the engine's id token (same `sub`/`di` rule as NEX), ES256 tokens signed by a key made at start; friends are the room's other players.

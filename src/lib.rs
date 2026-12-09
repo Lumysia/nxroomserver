@@ -5,6 +5,7 @@ pub mod npln;
 pub mod server;
 pub mod services;
 pub mod stun;
+mod sync;
 pub mod titles;
 pub mod tls;
 mod websocket;

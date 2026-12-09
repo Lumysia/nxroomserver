@@ -41,7 +41,7 @@ pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
         4 => {
             let username = r.string()?;
             let account = username.parse::<u64>().ok();
-            let state = hub.state.lock().unwrap();
+            let state = crate::sync::lock(&hub.state);
             w.pid(
                 account
                     .and_then(|a| state.accounts.get(&a).copied())
@@ -50,7 +50,7 @@ pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
         }
         5 => {
             let pid = r.pid()?;
-            let state = hub.state.lock().unwrap();
+            let state = crate::sync::lock(&hub.state);
             let account = state
                 .accounts
                 .iter()
@@ -95,7 +95,7 @@ fn remember(hub: &Hub, username: &str, token: Option<&str>, pid: u64) {
         .ok()
         .or_else(|| token.and_then(token_account));
     if let Some(account) = account {
-        hub.state.lock().unwrap().accounts.insert(account, pid);
+        crate::sync::lock(&hub.state).accounts.insert(account, pid);
     }
 }
 

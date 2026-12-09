@@ -65,7 +65,7 @@ pub fn call(
     r: &mut Reader,
     w: &mut Writer,
 ) -> Handled {
-    let mut state = hub.state.lock().unwrap();
+    let mut state = crate::sync::lock(&hub.state);
     let records = &mut state.records;
     match (protocol, method) {
         (protocol::RANKING2, 1) => {

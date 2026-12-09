@@ -27,7 +27,7 @@ impl log::Log for Logger {
         if !self.enabled(record.metadata()) {
             return;
         }
-        if let Some(sink) = SINK.lock().unwrap().as_ref()
+        if let Some(sink) = crate::sync::lock(&SINK).as_ref()
             && let Ok(line) = CString::new(format!("room server: {}", record.args()))
         {
             (sink.log)(line.as_ptr(), sink.context as *mut c_void);
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn roomserver_start(
             log::set_max_level(log::LevelFilter::Info);
         }
     });
-    *SINK.lock().unwrap() = log.map(|log| Sink {
+    *crate::sync::lock(&SINK) = log.map(|log| Sink {
         log,
         context: context as usize,
     });
@@ -70,13 +70,13 @@ pub unsafe extern "C" fn roomserver_start(
             title,
         ))
         .map(|a| a.port());
-    *RUNTIME.lock().unwrap() = Some(runtime);
+    *crate::sync::lock(&RUNTIME) = Some(runtime);
     port.unwrap_or(0)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn roomserver_stop() {
-    if let Some(runtime) = RUNTIME.lock().unwrap().take() {
+    if let Some(runtime) = crate::sync::lock(&RUNTIME).take() {
         runtime.shutdown_background();
     }
 }
@@ -211,11 +211,7 @@ pub unsafe extern "C" fn roomserver_relay_from_engine(
 ) -> usize {
     let relay = unsafe { &*relay };
     let data = unsafe { std::slice::from_raw_parts(data, length) };
-    let output = relay
-        .0
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .from_engine(client_port, data);
+    let output = crate::sync::lock(&relay.0).from_engine(client_port, data);
     write_output(output, out, capacity, meta)
 }
 
@@ -236,11 +232,7 @@ pub unsafe extern "C" fn roomserver_relay_from_room(
     let relay = unsafe { &*relay };
     let data = unsafe { std::slice::from_raw_parts(data, length) };
     let from = SocketAddrV4::new(Ipv4Addr::from(from_address), from_port);
-    let output = relay
-        .0
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .from_room(from, to_port, data);
+    let output = crate::sync::lock(&relay.0).from_room(from, to_port, data);
     write_output(output, out, capacity, meta)
 }
 
@@ -249,9 +241,5 @@ pub unsafe extern "C" fn roomserver_relay_from_room(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn roomserver_relay_relays(relay: *const RelayHandle, port: u16) -> bool {
     let relay = unsafe { &*relay };
-    relay
-        .0
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .relays(port)
+    crate::sync::lock(&relay.0).relays(port)
 }
