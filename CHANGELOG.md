@@ -7,6 +7,7 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 ## 0.3.0
 
 - **Breaking** (Rust API only): `start` and `start_with` take the title id (`u64`) instead of a `titles::Title`, and `titles::find`, `titles::ALL` and `titles::Title` are gone; every NEX game is served the same way. The C ABI and `RoomServerKit` are unchanged.
+- Timber (competitions and trade boxes) is served to any NPLN tenant, not only the catalogue's Scarlet and Violet tenant, so a new build or another title that calls it is answered. `npln-titles.json` no longer lists services. Nothing to do.
 
 ## 0.2.8
 
