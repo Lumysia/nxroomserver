@@ -106,12 +106,28 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let r = request.into_inner();
         let input = r.holder.unwrap_or_default();
         let name = caller.resolve(&input.name);
+        if name.is_empty() {
+            return Err(Status::invalid_argument("a holder needs a name"));
+        }
+        let owner = caller
+            .user_id()
+            .map(|me| caller.user_name(me))
+            .unwrap_or_default();
         let mut state = self.0.state();
         let holder = state
             .leaderboards
             .holders
-            .get_mut(&name)
-            .ok_or_else(|| Status::not_found("holder not found"))?;
+            .entry(name.clone())
+            .or_insert_with(|| {
+                let created = Some(timestamp(now()));
+                Holder {
+                    name,
+                    owner,
+                    create_time: created,
+                    update_time: created,
+                    ..Holder::default()
+                }
+            });
         let paths = r.update_mask.map(|m| m.paths).unwrap_or_default();
         let wants = |f: &str| paths.is_empty() || paths.iter().any(|p| p == f);
         if wants("display_name") {

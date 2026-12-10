@@ -637,6 +637,24 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     let mut board = leaderboard::v1::leaderboard_service_client::LeaderboardServiceClient::new(
         scarlet.channel.clone(),
     );
+    let holder = board
+        .update_holder(call(
+            leaderboard::v1::UpdateHolderRequest {
+                holder: Some(leaderboard::v1::Holder {
+                    name: "tenants/current/holders/first-visit".into(),
+                    display_name: "Kawaii".into(),
+                    ..Default::default()
+                }),
+                update_mask: None,
+            },
+            SV,
+            Some(&scarlet.access),
+        ))
+        .await
+        .expect("a first update of a player's holder creates it")
+        .into_inner();
+    assert_eq!(holder.display_name, "Kawaii");
+    assert_eq!(holder.owner, scarlet.user);
     let season = "tenants/current/categories/rank/seasons/1";
     for (who, score) in [(&scarlet, 1500), (&violet, 1700)] {
         board
