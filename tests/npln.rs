@@ -8,7 +8,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hyper::client::conn::http2::SendRequest;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use nxroomserver::npln::proto::nn::npln::{
-    auth, common, gamesync, leaderboard, matchmaking, messaging, timber,
+    auth, common, gamesync, leaderboard, matchmaking, messaging, timber, ugcstore,
 };
 use tokio_rustls::rustls::pki_types::pem::PemObject;
 use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName};
@@ -181,6 +181,26 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     let port = serve().await;
     let scarlet = sign_in(port, 0x4e58_0000_0000_0001, 0xaa).await;
     let violet = sign_in(port, 0x4e58_0000_0000_0002, 0xbb).await;
+    let mut ugc = ugcstore::v1::ugcstore_client::UgcstoreClient::new(scarlet.channel.clone());
+    ugc.commit_documents(call(
+        ugcstore::v1::CommitDocumentsRequest {
+            write_operations: vec![ugcstore::v1::WriteOperation {
+                operation_type: Some(
+                    ugcstore::v1::write_operation::OperationType::UnsetAttachment(
+                        ugcstore::v1::UnsetAttachmentRequest {
+                            parent: "tenants/current/users/current/documents/profile".into(),
+                            force: false,
+                        },
+                    ),
+                ),
+            }],
+            ..Default::default()
+        },
+        SV,
+        Some(&scarlet.access),
+    ))
+    .await
+    .expect("unsetting an attachment that was never set is not an error");
 
     let mut no_tenant = auth::v1::auth_client::AuthClient::new(scarlet.channel.clone());
     let refused = no_tenant
