@@ -353,10 +353,7 @@ impl Npln {
                     );
                 }
                 Some(write_operation::OperationType::UnsetAttachment(a)) => {
-                    let name = caller.resolve(&a.parent);
-                    if store.attachments.remove(&name).is_none() && !a.force {
-                        return Err(Status::not_found("no attachment"));
-                    }
+                    store.attachments.remove(&caller.resolve(&a.parent));
                 }
                 Some(write_operation::OperationType::ImportAttachment(a)) => {
                     let token = a.uri.rsplit('/').next().unwrap_or_default().to_string();

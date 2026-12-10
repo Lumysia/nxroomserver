@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.3.3
+
+- Unsetting a UGC attachment that was never set succeeds, as deleting a missing document does. Super Mario Party Jamboree unsets one in its first profile commit and backed out of worldwide play when refused. Nothing to do.
+
 ## 0.3.2
 
 - A gamesync write whose precondition needs a document finds the documents the server serves for the session (a station's mailbox, member and settings documents), not only stored ones, and a first write to one starts from what was served. A guest joining a Scarlet or Violet Union Circle was refused "document does not exist" and dropped. Nothing to do.
