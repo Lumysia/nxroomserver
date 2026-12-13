@@ -2,45 +2,137 @@ syntax = "proto3";
 
 package nn.npln.friends.v1;
 
-import "proto/friends/v1/resources.proto";
-
 import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "proto/common/value.proto";
 
-option go_package = "github.com/openpak/npln/proto/friends/v1;friends";
+service Friends {
+  rpc ActivateUser (ActivateUserRequest) returns (ActivateUserResponse);
+  rpc ListBlockingUsers (ListBlockingUsersRequest) returns (ListBlockingUsersResponse);
+  rpc ListFriendUsers (ListFriendUsersRequest) returns (ListFriendUsersResponse);
+  rpc SubscribeFriendUsers (SubscribeFriendUsersRequest)
+      returns (stream SubscribeFriendUsersResponse);
+}
+
+service PresenceService {
+  rpc KeepAlive (stream KeepAliveRequest) returns (stream KeepAliveResponse);
+  rpc SubscribePresences (SubscribePresencesRequest) returns (stream SubscribePresencesResponse);
+}
+
+enum Range {
+  RANGE_UNSPECIFIED = 0;
+  PRIVATE = 1;
+  FAVORITE_FRIENDS = 2;
+  FRIENDS = 3;
+}
+
+enum State {
+  STATE_UNSPECIFIED = 0;
+  ONLINE = 1;
+  OFFLINE = 2;
+  INACTIVE = 3;
+}
+
+message Ack {
+  string user = 1;
+}
 
 message ActivateUserRequest {
   string name = 1;
 }
 
-message ActivateUserResponse {
+message ActivateUserResponse {}
+
+message BlockingNsa {
+  string name = 1;
+  string blocking_nsa = 2;
 }
 
-message ListFriendUsersRequest {
-  string parent = 1;
-
-  int32 page_size = 2;
-
-  string page_token = 3;
+message BlockingUser {
+  string name = 1;
+  string blocking_user = 2;
+  string nsa_id = 3;
 }
 
-message ListFriendUsersResponse {
-  repeated FriendUser friend_users = 1;
+message FriendNsa {
+  string name = 1;
+  string friend_nsa = 2;
+  bool favorite = 3;
+}
 
-  string next_page_token = 2;
+message FriendUser {
+  message Relationship {
+    bool favorite = 1;
+    bool presence_deliverable = 2;
+    bool presence_receivable = 3;
+  }
+
+  string name = 1;
+  string friend_user = 2;
+  string nsa_id = 3;
+  FriendUser.Relationship relationship = 4;
+}
+
+message Heartbeat {
+  .google.protobuf.Duration interval = 1;
+  .google.protobuf.Duration deadline = 2;
+}
+
+message KeepAliveRequest {
+  message UpdatePresence {
+    Presence presence = 1;
+    .google.protobuf.FieldMask update_mask = 2;
+  }
+
+  oneof request {
+    KeepAliveRequest.UpdatePresence update_presence = 1;
+    Ack ack = 2;
+  }
+}
+
+message KeepAliveResponse {
+  Heartbeat heartbeat = 1;
 }
 
 message ListBlockingUsersRequest {
   string parent = 1;
-
   int32 page_size = 2;
-
   string page_token = 3;
 }
 
 message ListBlockingUsersResponse {
   repeated BlockingUser blocking_users = 1;
-
   string next_page_token = 2;
+}
+
+message ListFriendUsersRequest {
+  string parent = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListFriendUsersResponse {
+  repeated FriendUser friend_users = 1;
+  string next_page_token = 2;
+}
+
+message NsaSettings {
+  string name = 1;
+  Range presence_open_range = 2;
+}
+
+message Presence {
+  message DebugInfo {
+    bool debug = 1;
+  }
+
+  string name = 1;
+  State state = 2;
+  map<string, .nn.npln.common.Value> attributes = 3;
+  .google.protobuf.Timestamp last_online_time = 4;
+  bool unsubscribed = 5;
+  Presence.DebugInfo debug_info = 6;
 }
 
 message SubscribeFriendUsersRequest {
@@ -48,31 +140,40 @@ message SubscribeFriendUsersRequest {
 }
 
 message SubscribeFriendUsersResponse {
-  repeated FriendAccount friend_accounts = 1;
-
-  repeated BlockingAccount blocking_accounts = 2;
-
-  google.protobuf.Duration keep_alive_interval = 3;
+  message BlockingAccount {
+    string nsa_id = 1;
+    repeated BlockingUser users = 2;
+  }
 
   message FriendAccount {
     string nsa_id = 1;
-
     repeated FriendUser users = 2;
   }
 
-  message BlockingAccount {
-    string nsa_id = 1;
-
-    repeated BlockingUser users = 2;
-  }
+  repeated SubscribeFriendUsersResponse.FriendAccount friend_accounts = 1;
+  repeated SubscribeFriendUsersResponse.BlockingAccount blocking_accounts = 2;
+  .google.protobuf.Duration keep_alive_interval = 3;
 }
 
-service Friends {
-  rpc ActivateUser ( ActivateUserRequest ) returns ( ActivateUserResponse );
+message SubscribePresencesRequest {
+  string user = 1;
+  repeated string presences = 2;
+  .google.protobuf.FieldMask read_mask = 3;
+  int32 max_presence_count = 4;
+  string resume_token = 5;
+}
 
-  rpc ListFriendUsers ( ListFriendUsersRequest ) returns ( ListFriendUsersResponse );
+message SubscribePresencesResponse {
+  message PresenceEnumerationDone {}
 
-  rpc ListBlockingUsers ( ListBlockingUsersRequest ) returns ( ListBlockingUsersResponse );
+  message Presences {
+    repeated Presence presences = 1;
+    string resume_token = 2;
+  }
 
-  rpc SubscribeFriendUsers ( SubscribeFriendUsersRequest ) returns ( stream SubscribeFriendUsersResponse );
+  oneof response {
+    SubscribePresencesResponse.Presences presences = 1;
+    SubscribePresencesResponse.PresenceEnumerationDone enumeration_done = 2;
+    Heartbeat heartbeat = 3;
+  }
 }

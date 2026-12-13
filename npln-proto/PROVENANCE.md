@@ -1,7 +1,9 @@
 # NPLN protobuf files
 
-`proto/` and `third_party/` are copied unchanged (apart from deleting the generated Go files) from [openpak/npln](https://github.com/openpak/npln), folder `proto`, commit 9a3fdc0fc1ffe4983efedfd629202b223d3281c6 (2026-12-06). They are licensed AGPL-3.0-only. This crate is AGPL-3.0-or-later, so a build that contains them can only be conveyed under AGPL-3.0.
+`proto/` is written for this crate and shares its AGPL-3.0-or-later licence. It describes the NPLN services openpak's protocol notes cover, one file per package. It was written clean-room: one contributor extracted only the interoperability facts (package, service, method, message, field and enum names, numbers, types and options) from [openpak/npln](https://github.com/openpak/npln) commit 9a3fdc0fc1ffe4983efedfd629202b223d3281c6 into tables; a second contributor, who never saw those files, wrote `proto/` from the tables alone. The compiled descriptors match the originals', and the first contributor reviewed the result for anything carried over beyond those facts.
 
 `room/` is written for this crate: the services openpak's set does not cover (`nn.npln.timber.v1` of Pokémon Scarlet and Violet, `nn.npln.leaderboard.v1`, `nn.npln.globalcounter.v1`). Each file states only what interoperating with the games needs (service and method names, field numbers and types), in its own structure. Those facts were learned from public reverse-engineering notes on NPLN (Kinnay's NintendoClients wiki and his NPLN-Protocols notes) and are to be confirmed against our own traffic captures.
+
+`third_party/google/rpc/status.proto` is Google's file from [googleapis](https://github.com/googleapis/googleapis), unchanged, under the Apache License 2.0 stated in its header.
 
 `build.rs` compiles every file into Rust (prost and tonic) at build time with protox, so no `protoc` is needed.

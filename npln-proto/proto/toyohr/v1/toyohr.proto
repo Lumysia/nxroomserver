@@ -1,0 +1,553 @@
+syntax = "proto3";
+
+package nn.npln.toyohr.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "proto/common/value.proto";
+import "proto/ugcstore/v1/ugcstore.proto";
+
+service Canola {
+  rpc IkasuDocument (IkasuDocumentRequest) returns (IkasuDocumentResponse);
+  rpc RegisterDocument (CanolaRegisterDocumentRequest) returns (CanolaRegisterDocumentResponse);
+  rpc SelectDocuments (SelectDocumentsRequest) returns (SelectDocumentsResponse);
+}
+
+service CloudSave {
+  rpc ChangeUserName (ChangeUserNameRequest) returns (ChangeUserNameResponse);
+  rpc CreateSaveRecord (CreateSaveRecordRequest) returns (SaveRecord);
+  rpc DeleteSaveRecord (DeleteSaveRecordRequest) returns (DeleteSaveRecordResponse);
+  rpc GetSaveRecord (GetSaveRecordRequest) returns (SaveRecord);
+  rpc ValidateSaveRecord (ValidateSaveRecordRequest) returns (ValidateSaveRecordResponse);
+  rpc WriteSaveRecord (WriteSaveRecordRequest) returns (WriteSaveRecordResponse);
+}
+
+service FestService {
+  rpc CreateFestEntry (CreateFestEntryRequest) returns (FestEntry);
+  rpc GetFestDecryptionKey (GetFestDecryptionKeyRequest) returns (FestDecryptionKey);
+  rpc GetFestEntry (GetFestEntryRequest) returns (FestEntry);
+  rpc GetFestResult (GetFestResultRequest) returns (FestResult);
+  rpc SelectFestSchedule (SelectFestScheduleRequest) returns (SelectFestScheduleResponse);
+}
+
+service GameRecord {
+  rpc InitializeAttributes (InitializeAttributesRequest) returns (InitializeAttributesResponse);
+}
+
+service LobbyMessaging {
+  rpc RecvMessage (RecvMessageRequest) returns (stream RecvMessageResponse);
+  rpc SendLobbyMessage (SendLobbyMessageRequest) returns (.google.protobuf.Empty);
+  rpc SendMessage (SendMessageRequest) returns (.google.protobuf.Empty);
+}
+
+service Locker {
+  rpc IkasuDocument (IkasuDocumentRequest) returns (IkasuDocumentResponse);
+  rpc RegisterDocument (LockerRegisterDocumentRequest) returns (LockerRegisterDocumentResponse);
+  rpc SelectDocuments (SelectDocumentsRequest) returns (SelectDocumentsResponse);
+}
+
+service Schedule {
+  rpc SelectCoopSchedules (SelectCoopSchedulesRequest) returns (SelectCoopSchedulesResponse);
+  rpc SelectLeagueSchedules (SelectLeagueSchedulesRequest) returns (SelectLeagueSchedulesResponse);
+  rpc SelectSeasonSchedules (SelectSeasonSchedulesRequest) returns (SelectSeasonSchedulesResponse);
+  rpc SelectVsParams (SelectVsParamsRequest) returns (SelectVsParamsResponse);
+  rpc SelectVsSchedules (SelectVsSchedulesRequest) returns (SelectVsSchedulesResponse);
+}
+
+service UserScreening {
+  rpc CreateReport (CreateReportRequest) returns (Report);
+  rpc GetViolation (GetViolationRequest) returns (GetViolationResponse);
+  rpc SelectSnapshot (SelectSnapshotRequest) returns (SelectSnapshotResponse);
+}
+
+message BankaraSettings {
+  int32 rule = 1;
+  repeated int32 stages = 2 [packed = true];
+  .nn.npln.common.MapValue attributes = 3;
+}
+
+message CanolaRegisterDocumentRequest {
+  string name = 1;
+  string tweet_id = 2;
+}
+
+message CanolaRegisterDocumentResponse {}
+
+message ChangeUserNameRequest {
+  string save_record = 1;
+  string user_name = 2;
+  .google.protobuf.Timestamp update_time = 3;
+  bytes language_code = 4;
+}
+
+message ChangeUserNameResponse {
+  string identifier = 1;
+  .google.protobuf.Timestamp timestamp1 = 2;
+  .google.protobuf.Timestamp timestamp2 = 3;
+}
+
+message CoopSchedule {
+  message Normal {
+    int32 stage = 1;
+    string boss = 2;
+    repeated int64 main_weapons = 3 [packed = true];
+    int32 kuma_weapon = 4;
+    string reward_type = 5;
+    int32 reward_gear_id = 6;
+    .nn.npln.common.MapValue attributes = 7;
+  }
+
+  string name = 1;
+  int32 field_2 = 2;
+  string schedule_set_id = 3;
+  .google.protobuf.Timestamp start_time = 4;
+  .google.protobuf.Timestamp end_time = 5;
+  CoopSchedule.Normal normal = 6;
+  string shift_id = 9;
+  .google.protobuf.Timestamp timestamp = 10;
+}
+
+message CreateFestEntryRequest {
+  string parent = 1;
+  FestEntry fest_entry = 2;
+}
+
+message CreateReportRequest {
+  string parent = 1;
+  Report report = 2;
+}
+
+message CreateSaveRecordRequest {
+  string parent = 1;
+  string save_record_id = 2;
+  SaveRecord save_record = 3;
+}
+
+message DeleteSaveRecordRequest {
+  string name = 1;
+}
+
+message DeleteSaveRecordResponse {}
+
+message FestDecryptionKey {
+  string name = 1;
+  string notice_key = 2;
+  string start_key = 3;
+  string result_winning_team_key = 4;
+  string team_alpha_key = 5;
+  string team_bravo_key = 6;
+  string team_charlie_key = 7;
+  string winning_team = 8;
+}
+
+message FestEntry {
+  string name = 1;
+  string fest_team = 2;
+  string fest_region = 3;
+}
+
+message FestPublishment {
+  .google.protobuf.Timestamp start_time = 1;
+  .google.protobuf.Timestamp end_time = 2;
+}
+
+message FestResult {
+  string name = 1;
+  YobisaiResult yobisai = 2;
+  HonsaiMidtermResult honsai_midterm = 3;
+  HonsaiFinalResult honsai_final = 4;
+  OverallResult overall = 5;
+  int32 unk = 6;
+}
+
+message FestSchedule {
+  string name = 1;
+  string fest = 2;
+  repeated string fest_regions = 3;
+  string target = 4;
+  string fest_game_data = 5;
+  string fest_game_data_revision = 6;
+  FestTimetable timetable = 7;
+  map<string, FestPublishment> fest_publishments = 8;
+  .nn.npln.common.MapValue attributes = 9;
+}
+
+message FestTeamPoint {
+  string fest_team = 1;
+  int64 points = 2;
+}
+
+message FestTeamRatio {
+  string fest_team = 1;
+  double ratio = 2;
+}
+
+message FestTimetable {
+  .google.protobuf.Timestamp open_time = 1;
+  .google.protobuf.Timestamp start_time = 2;
+  .google.protobuf.Timestamp mid_time = 3;
+  .google.protobuf.Timestamp end_time = 4;
+  .google.protobuf.Timestamp close_time = 5;
+}
+
+message GetFestDecryptionKeyRequest {
+  string name = 1;
+  bool show_all_keys = 2;
+}
+
+message GetFestEntryRequest {
+  string name = 1;
+}
+
+message GetFestResultRequest {
+  string name = 1;
+}
+
+message GetSaveRecordRequest {
+  string name = 1;
+}
+
+message GetViolationRequest {
+  string name = 1;
+}
+
+message GetViolationResponse {}
+
+message HonsaiFinalResult {
+  bool is_valid = 1;
+  repeated FestTeamRatio team_ratios1 = 2;
+  repeated FestTeamRatio team_ratios2 = 3;
+  repeated FestTeamRatio team_ratios3 = 4;
+}
+
+message HonsaiMidtermResult {
+  bool is_valid = 1;
+  repeated FestTeamRatio team_ratios = 2;
+}
+
+message IkasuDocumentRequest {
+  string name = 1;
+}
+
+message IkasuDocumentResponse {}
+
+message InitializeAttributesRequest {
+  message Area {}
+
+  message Clam {}
+
+  message CoopGrade {
+    int32 total_grade_point = 1;
+  }
+
+  message CoopShift {
+    string shift_id = 1;
+    string job_type = 2;
+  }
+
+  message Goal {}
+
+  message InitialCoop {}
+
+  message InitialVs {
+    int32 season_id = 1;
+    double initial_rate = 2;
+    bool transferred = 3;
+  }
+
+  message Lift {}
+
+  message NewSeason {
+    int32 season_id = 1;
+  }
+
+  message XPowerArea {}
+
+  message XPowerClam {}
+
+  message XPowerGoal {}
+
+  message XPowerLift {}
+
+  string user = 1;
+  string initialize_type = 2;
+  int32 field_3 = 3;
+  int32 field_4 = 4;
+  string season = 5;
+  InitializeAttributesRequest.InitialVs initial_vs = 6;
+  InitializeAttributesRequest.Area area = 7;
+  InitializeAttributesRequest.Lift lift = 8;
+  InitializeAttributesRequest.Goal goal = 9;
+  InitializeAttributesRequest.Clam clam = 10;
+  InitializeAttributesRequest.XPowerArea x_power_area = 11;
+  InitializeAttributesRequest.XPowerLift x_power_lift = 12;
+  InitializeAttributesRequest.XPowerGoal x_power_goal = 13;
+  InitializeAttributesRequest.XPowerClam x_power_clam = 14;
+  InitializeAttributesRequest.InitialCoop initial_coop = 15;
+  InitializeAttributesRequest.CoopShift coop_shift = 16;
+  InitializeAttributesRequest.CoopGrade coop_grade = 17;
+  InitializeAttributesRequest.NewSeason new_season = 18;
+}
+
+message InitializeAttributesResponse {
+  .nn.npln.common.MapValue attributes = 1;
+  string document = 2;
+}
+
+message KeepAlive {
+  .google.protobuf.Duration idle_timeout = 1;
+  string message_resume_token = 2;
+}
+
+message LeagueSchedule {
+  message Slot {
+    string name = 1;
+    .google.protobuf.Timestamp start_time = 2;
+    .google.protobuf.Timestamp end_time = 3;
+  }
+
+  string name = 1;
+  int32 rule = 2;
+  repeated int32 stages = 3 [packed = true];
+  .nn.npln.common.MapValue attributes = 4;
+  string schedule_set_id = 5;
+  .google.protobuf.Timestamp timestamp = 6;
+  repeated LeagueSchedule.Slot slots = 7;
+  .google.protobuf.Timestamp start_time = 8;
+  .google.protobuf.Timestamp end_time = 9;
+}
+
+message LeagueSettings {
+  int32 field_1 = 1;
+  int32 rule = 2;
+  repeated int32 stages = 3 [packed = true];
+  .nn.npln.common.MapValue field_4 = 4;
+  .nn.npln.common.MapValue field_5 = 5;
+}
+
+message LockerRegisterDocumentRequest {
+  string name = 1;
+}
+
+message LockerRegisterDocumentResponse {}
+
+message MessageBody {
+  string message_request_id = 1;
+  .nn.npln.common.MapValue fields = 2;
+  string message_type = 3;
+}
+
+message OverallResult {
+  bool is_valid = 1;
+  repeated FestTeamPoint points = 2;
+  .nn.npln.common.MapValue weights = 3;
+}
+
+message ReceivedMessage {
+  MessageBody message_body = 1;
+  string sender_user = 2;
+  string message_resume_token = 4;
+  .google.protobuf.Timestamp send_time = 5;
+}
+
+message RecvMessageRequest {
+  string user = 1;
+  string lobby = 2;
+  string message_resume_token = 3;
+  string lang = 4;
+}
+
+message RecvMessageResponse {
+  oneof payload {
+    ReceivedMessage message = 1;
+    KeepAlive keep_alive = 2;
+  }
+}
+
+message RegularSettings {
+  repeated int32 stages = 1 [packed = true];
+  .nn.npln.common.MapValue attributes = 2;
+}
+
+message Report {
+  string name = 1;
+  string category = 2;
+  string reason = 3;
+  string language_code = 4;
+  .google.protobuf.Timestamp create_time = 5;
+  string screening_target = 6;
+  double weight = 7;
+  .nn.npln.common.MapValue context = 8;
+  string screening_target_type = 9;
+}
+
+message SaveRecord {
+  string name = 1;
+  .nn.npln.common.MapValue save_data = 2;
+  .google.protobuf.Timestamp create_time = 3;
+  .google.protobuf.Timestamp update_time = 4;
+}
+
+message SeasonSchedule {
+  string name = 1;
+  int32 field_2 = 2;
+  int32 field_3 = 3;
+  .google.protobuf.Timestamp start_time = 4;
+  .google.protobuf.Timestamp end_time = 5;
+  .nn.npln.common.MapValue attributes = 6;
+  string schedule_set_id = 7;
+}
+
+message SelectCoopSchedulesRequest {
+  string target = 1;
+  string etag = 2;
+  .google.protobuf.Timestamp current_time = 3;
+}
+
+message SelectCoopSchedulesResponse {
+  bool field_1 = 1;
+  repeated CoopSchedule schedules = 2;
+  string etag = 3;
+}
+
+message SelectDocumentsRequest {
+  string tenant = 1;
+  string type = 2;
+  .nn.npln.common.MapValue params = 3;
+}
+
+message SelectDocumentsResponse {
+  repeated .nn.npln.ugcstore.v1.Document documents = 1;
+}
+
+message SelectFestScheduleRequest {
+  string tenant = 1;
+  string region = 2;
+  string target = 3;
+}
+
+message SelectFestScheduleResponse {
+  FestSchedule schedule = 1;
+}
+
+message SelectLeagueSchedulesRequest {
+  string target = 1;
+  .google.protobuf.Timestamp current_time = 2;
+}
+
+message SelectLeagueSchedulesResponse {
+  repeated LeagueSchedule schedules = 1;
+}
+
+message SelectSeasonSchedulesRequest {
+  string tenant = 1;
+  string etag = 2;
+  .google.protobuf.Timestamp current_time = 3;
+  int32 season_schedule_count = 4;
+  string target = 5;
+}
+
+message SelectSeasonSchedulesResponse {
+  bool field_1 = 1;
+  repeated SeasonSchedule schedules = 2;
+  string etag = 3;
+}
+
+message SelectSnapshotRequest {
+  string user = 1;
+  string string_value = 2;
+}
+
+message SelectSnapshotResponse {
+  string name = 1;
+  string string_value = 2;
+  string language = 3;
+}
+
+message SelectVsParamsRequest {
+  string target = 1;
+  string etag = 2;
+  .google.protobuf.Timestamp current_time = 3;
+  int32 vs_params_count = 4;
+}
+
+message SelectVsParamsResponse {
+  bool field_1 = 1;
+  VsParams params = 2;
+  string etag = 3;
+}
+
+message SelectVsSchedulesRequest {
+  string target = 1;
+  string etag = 2;
+  .google.protobuf.Timestamp current_time = 3;
+  .google.protobuf.Duration select_duration = 4;
+}
+
+message SelectVsSchedulesResponse {
+  bool field_1 = 1;
+  repeated VsSchedule schedules = 2;
+  string etag = 3;
+}
+
+message SendLobbyMessageRequest {
+  string user = 1;
+  string lobby = 2;
+  MessageBody message_body = 3;
+}
+
+message SendMessageRequest {
+  string user = 1;
+  repeated string receiver_users = 2;
+  MessageBody message_body = 3;
+}
+
+message ValidateSaveRecordRequest {
+  string name = 1;
+  .google.protobuf.Timestamp update_time = 2;
+}
+
+message ValidateSaveRecordResponse {}
+
+message VsParams {
+  string name = 1;
+  .google.protobuf.Timestamp timestamp_1 = 2;
+  .google.protobuf.Timestamp timestamp_2 = 3;
+  .nn.npln.common.MapValue attributes = 4;
+  string params_set_id = 5;
+}
+
+message VsSchedule {
+  string name = 1;
+  .google.protobuf.Timestamp start_time = 2;
+  .google.protobuf.Timestamp end_time = 3;
+  RegularSettings regular_settings = 4;
+  repeated BankaraSettings bankara_settings = 5;
+  XSettings x_settings = 6;
+  LeagueSettings league_settings = 7;
+  string schedule_set_id = 8;
+}
+
+message WriteSaveRecordRequest {
+  string name = 1;
+  .google.protobuf.Timestamp update_time = 2;
+  string save_event_type = 3;
+  .nn.npln.common.MapValue event_param = 4;
+  SaveRecord save_record = 5;
+}
+
+message WriteSaveRecordResponse {
+  .google.protobuf.Timestamp timestamp = 1;
+}
+
+message XSettings {
+  int32 rule = 1;
+  repeated int32 stages = 2 [packed = true];
+  .nn.npln.common.MapValue attributes = 3;
+}
+
+message YobisaiResult {
+  bool is_valid = 1;
+  repeated FestTeamRatio team_ratios = 2;
+}

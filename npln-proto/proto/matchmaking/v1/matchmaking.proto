@@ -1,0 +1,400 @@
+syntax = "proto3";
+
+package nn.npln.matchmaking.v1;
+
+import "google/protobuf/descriptor.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "proto/common/value.proto";
+
+extend .google.protobuf.FileOptions {
+  bool imported = 50005;
+}
+
+service GameSessionService {
+  rpc AllocateIceServerSet (AllocateIceServerSetRequest) returns (IceServerSet);
+  rpc BatchGetGameSessions (BatchGetGameSessionsRequest) returns (BatchGetGameSessionsResponse);
+  rpc CancelGameSessionCreationTicket (CancelGameSessionCreationTicketRequest)
+      returns (.google.protobuf.Empty);
+  rpc CreateGameSessionCreationTicket (CreateGameSessionCreationTicketRequest)
+      returns (GameSessionCreationTicket);
+  rpc CreateGameSessionShortAlias (CreateGameSessionShortAliasRequest)
+      returns (GameSessionShortAlias);
+  rpc GetGameSession (GetGameSessionRequest) returns (GameSession);
+  rpc GetGameSessionShortAlias (GetGameSessionShortAliasRequest) returns (GameSessionShortAlias);
+  rpc GetUserSession (GetUserSessionRequest) returns (UserSession);
+  rpc IssueMatchmakingIdToken (IssueMatchmakingIdTokenRequest)
+      returns (IssueMatchmakingIdTokenResponse);
+  rpc IssuePublicKey (IssuePublicKeyRequest) returns (IssuePublicKeyResponse);
+  rpc IssueUserDelegationToken (IssueUserDelegationTokenRequest)
+      returns (IssueUserDelegationTokenResponse);
+  rpc JoinGameSession (JoinGameSessionRequest) returns (JoinGameSessionResponse);
+  rpc ListLatencyMeasurementServers (ListLatencyMeasurementServersRequest)
+      returns (ListLatencyMeasurementServersResponse);
+  rpc ListUserSessions (ListUserSessionsRequest) returns (ListUserSessionsResponse);
+  rpc QueryGameSessions (QueryGameSessionsRequest) returns (QueryGameSessionsResponse);
+  rpc SyncGameSession (SyncGameSessionRequest) returns (SyncGameSessionResponse);
+  rpc TrackGameSessionCreationTicket (TrackGameSessionCreationTicketRequest)
+      returns (stream GameSessionCreationTicket);
+}
+
+service Matchmaker {
+  rpc CancelMatchmakingTicket (CancelMatchmakingTicketRequest) returns (.google.protobuf.Empty);
+  rpc CreateAcceptance (CreateAcceptanceRequest) returns (Acceptance);
+  rpc CreateMatchmakingTicket (CreateMatchmakingTicketRequest) returns (MatchmakingTicket);
+  rpc TrackMatchmakingTicket (TrackMatchmakingTicketRequest) returns (stream MatchmakingTicket);
+}
+
+enum DelegationAction {
+  DELEGATION_ACTION_UNSPECIFIED = 0;
+  ANY_PARTICIPATION = 1;
+  ACCEPTANCE = 2;
+  INCLUDE_ID_TOKEN_FOR_SAME_CLIENT = 3;
+}
+
+enum GameSessionView {
+  GAME_SESSION_VIEW_UNSPECIFIED = 0;
+  BASIC = 1;
+  FULL = 2;
+  USER_SESSION_BASIC = 3;
+}
+
+message Acceptance {
+  string name = 1;
+  repeated string users = 2;
+  bool accepted = 3;
+  repeated string user_delegation_tokens = 4;
+}
+
+message AllocateIceServerSetRequest {
+  string tenant = 1;
+  string user = 2;
+}
+
+message Backfill {
+  string game_session = 1;
+  string host = 2;
+  int32 port = 3;
+}
+
+message BatchGetGameSessionsRequest {
+  string parent = 1;
+  repeated string names = 2;
+  GameSessionView view = 3;
+}
+
+message BatchGetGameSessionsResponse {
+  repeated GameSession game_sessions = 1;
+}
+
+message CancelGameSessionCreationTicketRequest {
+  string name = 1;
+}
+
+message CancelMatchmakingTicketRequest {
+  string name = 1;
+}
+
+message CreateAcceptanceRequest {
+  string parent = 1;
+  Acceptance acceptance = 2;
+}
+
+message CreateGameSessionCreationTicketRequest {
+  string parent = 1;
+  GameSessionCreationTicket game_session_creation_ticket = 2;
+  repeated string user_delegation_tokens = 3;
+}
+
+message CreateGameSessionShortAliasRequest {
+  string parent = 1;
+  GameSessionShortAlias game_session_short_alias = 2;
+}
+
+message CreateMatchmakingTicketRequest {
+  string parent = 1;
+  MatchmakingTicket matchmaking_ticket = 2;
+  repeated string user_delegation_tokens = 3;
+}
+
+message GameSession {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    CREATING = 1;
+    ACTIVE = 2;
+    TERMINATING = 3;
+    TERMINATED = 4;
+  }
+
+  string name = 1;
+  int32 max_participant_count = 2;
+  int32 current_participant_count = 3;
+  bool can_participate = 4;
+  bool is_public = 5;
+  string password = 6;
+  GameSession.State state = 7;
+  string host = 8;
+  int32 port = 9;
+  .google.protobuf.Timestamp create_time = 10;
+  .nn.npln.common.MapValue properties = 11;
+  repeated UserSession user_sessions = 12;
+}
+
+message GameSessionCreationTicket {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    PENDING = 1;
+    SUCCEEDED = 2;
+    CANCELLED = 3;
+    TIMED_OUT = 4;
+    FAILED = 5;
+  }
+
+  string name = 1;
+  string matchmaking_config = 2;
+  repeated UserDefinition user_definitions = 3;
+  GameSessionCreationTicket.State state = 4;
+  repeated MatchedUserSession matched_user_sessions = 5;
+  GameSession game_session = 6;
+}
+
+message GameSessionShortAlias {
+  string name = 1;
+  string game_session = 2;
+  .google.protobuf.Timestamp expire_time = 3;
+}
+
+message GetGameSessionRequest {
+  string name = 1;
+  GameSessionView view = 2;
+}
+
+message GetGameSessionShortAliasRequest {
+  string name = 1;
+}
+
+message GetUserSessionRequest {
+  string name = 1;
+}
+
+message IceServerSet {
+  string name = 1;
+  StunServer stun_server = 2;
+  repeated TurnServer turn_servers = 3;
+  .google.protobuf.Duration ttl = 4;
+  .google.protobuf.Timestamp update_time = 5;
+  .google.protobuf.Duration client_cache_duration = 6;
+}
+
+message IssueMatchmakingIdTokenRequest {
+  string game_session = 1;
+  repeated string users = 2;
+  repeated string user_delegation_tokens = 3;
+  repeated string include_id_token_users = 4;
+}
+
+message IssueMatchmakingIdTokenResponse {
+  repeated MatchedUserSession matched_user_sessions = 1;
+  GameSession game_session = 2;
+}
+
+message IssuePublicKeyRequest {
+  string parent = 1;
+}
+
+message IssuePublicKeyResponse {
+  string key = 1;
+}
+
+message IssueUserDelegationTokenRequest {
+  string parent = 1;
+  string delegator_user = 2;
+  string mandatary_user = 3;
+  .nn.npln.common.MapValue attributes = 4;
+  repeated DelegationAction delegation_actions = 5;
+}
+
+message IssueUserDelegationTokenResponse {
+  UserDelegationDetail user_delegation_detail = 1;
+}
+
+message JoinGameSessionRequest {
+  string name = 1;
+  string password = 2;
+  repeated UserDefinition user_definitions = 3;
+  repeated string user_delegation_tokens = 4;
+  repeated string include_id_token_users = 5;
+}
+
+message JoinGameSessionResponse {
+  repeated MatchedUserSession matched_user_sessions = 1;
+  GameSession game_session = 2;
+}
+
+message LatencyData {
+  map<string, .google.protobuf.Duration> latencies = 1;
+}
+
+message LatencyMeasurementServer {
+  enum Protocol {
+    PROTOCOL_UNSPECIFIED = 0;
+    UDP = 1;
+    TCP = 2;
+    HTTP = 3;
+  }
+
+  string name = 1;
+  string region = 2;
+  string host = 3;
+  int32 port = 4;
+  LatencyMeasurementServer.Protocol protocol = 5;
+}
+
+message ListLatencyMeasurementServersRequest {
+  string parent = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListLatencyMeasurementServersResponse {
+  repeated LatencyMeasurementServer latency_measurement_servers = 1;
+  string next_page_token = 2;
+}
+
+message ListUserSessionsRequest {
+  string parent = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListUserSessionsResponse {
+  repeated UserSession user_sessions = 1;
+  string next_page_token = 2;
+}
+
+message MatchedUserSession {
+  UserDefinition user_definition = 1;
+  string user_session = 2;
+  string matchmaking_id_token = 3;
+}
+
+message MatchmakingTicket {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    SEARCHING = 1;
+    PLACING = 2;
+    SUCCEEDED = 3;
+    TIMED_OUT = 4;
+    FAILED = 5;
+    CANCELLED = 6;
+    REQUIRING_ACCEPTANCE = 7;
+    DECLINED = 8;
+  }
+
+  string name = 1;
+  string matchmaking_config = 2;
+  Backfill backfill = 3;
+  repeated UserDefinition user_definitions = 4;
+  MatchmakingTicket.State state = 5;
+  repeated MatchedUserSession matched_user_sessions = 6;
+  GameSession game_session = 7;
+}
+
+message QueryGameSessionsRequest {
+  string tenant = 1;
+  GameSessionView view = 2;
+  string game_session_search_config = 3;
+  int32 min_vacancy_count = 4;
+  int32 min_participant_count = 5 [deprecated = true];
+  .nn.npln.common.MapValue properties = 6;
+  repeated string users = 7;
+  int32 page_size = 8;
+  string page_token = 9;
+}
+
+message QueryGameSessionsResponse {
+  repeated GameSession game_sessions = 1;
+  string next_page_token = 2;
+}
+
+message StunServer {
+  enum Protocol {
+    PROTOCOL_UNSPECIFIED = 0;
+    UDP = 1;
+    TCP = 2;
+    TLS = 3;
+  }
+
+  string host = 1;
+  int32 port = 2;
+  StunServer.Protocol protocol = 3;
+}
+
+message SyncGameSessionRequest {
+  GameSession game_session = 1;
+  bool keep_alive_only = 2;
+}
+
+message SyncGameSessionResponse {
+  repeated UserSession user_sessions = 1;
+}
+
+message TrackGameSessionCreationTicketRequest {
+  string name = 1;
+  repeated string user_delegation_tokens = 2;
+  repeated string include_id_token_users = 3;
+}
+
+message TrackMatchmakingTicketRequest {
+  string name = 1;
+  repeated string include_id_token_users = 2;
+  repeated string user_delegation_tokens = 3;
+}
+
+message TurnServer {
+  enum Protocol {
+    PROTOCOL_UNSPECIFIED = 0;
+    UDP = 1;
+    TCP = 2;
+    TLS = 3;
+  }
+
+  string host = 1;
+  int32 port = 2;
+  TurnServer.Protocol protocol = 3;
+  string username = 4;
+  string password = 5;
+}
+
+message UserDefinition {
+  string user = 1;
+  .nn.npln.common.MapValue attributes = 2;
+  LatencyData latency_data = 3;
+  string team = 4;
+}
+
+message UserDelegationDetail {
+  string delegator_user = 1;
+  string mandatary_user = 2;
+  .nn.npln.common.MapValue attributes = 3;
+  repeated DelegationAction delegation_actions = 4;
+  string user_delegation_token = 5;
+  .google.protobuf.Duration ttl = 6;
+}
+
+message UserSession {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    RESERVED = 1;
+    ACTIVE = 2;
+  }
+
+  string name = 1;
+  string user = 2;
+  LatencyData latency_data = 3;
+  .google.protobuf.Timestamp create_time = 4;
+  UserSession.State state = 5;
+  string team = 6;
+  .nn.npln.common.MapValue attributes = 7;
+}

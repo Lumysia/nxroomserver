@@ -31,4 +31,4 @@ python3 tests/client.py <port>
 
 ## Licence
 
-AGPL-3.0-or-later. The protocol code is written from the [NintendoClients wiki](https://github.com/kinnay/NintendoClients/wiki); nothing from Nintendo is included. The NPLN protobuf files in `npln-proto/proto` come from [openpak/npln](https://github.com/openpak/npln) under AGPL-3.0-only, so builds that include them are conveyed under AGPL-3.0 ([provenance](npln-proto/PROVENANCE.md)). Nintendo Switch is a trademark of Nintendo; this project is not affiliated with Nintendo.
+AGPL-3.0-or-later. The protocol code is written from the [NintendoClients wiki](https://github.com/kinnay/NintendoClients/wiki); nothing from Nintendo is included. The NPLN protobuf files are written for this project ([provenance](npln-proto/PROVENANCE.md)). Nintendo Switch is a trademark of Nintendo; this project is not affiliated with Nintendo.

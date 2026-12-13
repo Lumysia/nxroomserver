@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package nn.npln.errdetails;
+
+message NError {
+  enum AbortedDetailCode {
+    ABORTED_GENERIC = 0;
+    ABORTED_GAME_SESSION_EXPIRED = 1;
+  }
+
+  enum AlreadyExistsDetailCode {
+    ALREADY_EXISTS_GENERIC = 0;
+  }
+
+  enum CancelledDetailCode {
+    CANCELLED_GENERIC = 0;
+  }
+
+  enum DataLossDetailCode {
+    DATA_LOSS_GENERIC = 0;
+  }
+
+  enum DeadlineExceededDetailCode {
+    DEADLINE_EXCEEDED_GENERIC = 0;
+  }
+
+  enum FailedPreconditionDetailCode {
+    FAILED_PRECONDITION_GENERIC = 0;
+    FAILED_PRECONDITION_USER_CREATION_LIMIT_EXCEEDED = 1;
+    FAILED_PRECONDITION_GAME_SESSION_IS_FULL = 2;
+  }
+
+  enum InternalDetailCode {
+    INTERNAL_GENERIC = 0;
+  }
+
+  enum InvalidArgumentDetailCode {
+    INVALID_ARGUMENT_GENERIC = 0;
+  }
+
+  enum NotFoundDetailCode {
+    NOT_FOUND_GENERIC = 0;
+    NOT_FOUND_USER_NOT_FOUND = 1;
+    NOT_FOUND_USER_MISMATCH = 2;
+  }
+
+  enum OutOfRangeDetailCode {
+    OUT_OF_RANGE_GENERIC = 0;
+  }
+
+  enum PermissionDeniedDetailCode {
+    PERMISSION_DENIED_GENERIC = 0;
+    PERMISSION_DENIED_GAME_SESSION_WRONG_PASSWORD = 1;
+  }
+
+  enum ResourceExhaustedDetailCode {
+    RESOURCE_EXHAUSTED_GENERIC = 0;
+    RESOURCE_EXHAUSTED_OUT_OF_MEMORY_SERVER = 1;
+  }
+
+  enum UnauthenticatedDetailCode {
+    UNAUTHENTICATED_GENERIC = 0;
+    UNAUTHENTICATED_UPDATE_REQUIRED = 1;
+    UNAUTHENTICATED_TOKEN_EXPIRED = 2;
+    UNAUTHENTICATED_UNAUTHENTICATED_DEVICE = 3;
+    UNAUTHENTICATED_TOKEN_INVALID = 4;
+    UNAUTHENTICATED_NEED_SUBSCRIPTION = 5;
+    UNAUTHENTICATED_INVALID_ACCOUNT = 6;
+    UNAUTHENTICATED_APPLICATION_NOT_PERMITTED = 7;
+  }
+
+  enum UnavailableDetailCode {
+    UNAVAILABLE_GENERIC = 0;
+    UNAVAILABLE_UNDER_MAINTENANCE = 1;
+    UNAVAILABLE_OUT_OF_SERVICE_PERIOD = 2;
+    UNAVAILABLE_SERVICE_CLOSED = 3;
+  }
+
+  enum UnimplementedDetailCode {
+    UNIMPLEMENTED_GENERIC = 0;
+  }
+
+  enum UnknownDetailCode {
+    UNKNOWN_GENERIC = 0;
+  }
+
+  string trace_id = 1;
+  oneof detail_code_type {
+    NError.CancelledDetailCode cancelled_detail_code = 2;
+    NError.UnknownDetailCode unknown_detail_code = 3;
+    NError.InvalidArgumentDetailCode invalid_argument_detail_code = 4;
+    NError.DeadlineExceededDetailCode deadline_exceeded_detail_code = 5;
+    NError.NotFoundDetailCode not_found_detail_code = 6;
+    NError.AlreadyExistsDetailCode already_exists_detail_code = 7;
+    NError.PermissionDeniedDetailCode permission_denied_detail_code = 8;
+    NError.ResourceExhaustedDetailCode resource_exhausted_detail_code = 9;
+    NError.FailedPreconditionDetailCode failed_precondition_detail_code = 10;
+    NError.AbortedDetailCode aborted_detail_code = 11;
+    NError.OutOfRangeDetailCode out_of_range_detail_code = 12;
+    NError.UnimplementedDetailCode unimplemented_detail_code = 13;
+    NError.InternalDetailCode internal_detail_code = 14;
+    NError.UnavailableDetailCode unavailable_detail_code = 15;
+    NError.DataLossDetailCode data_loss_detail_code = 16;
+    NError.UnauthenticatedDetailCode unauthenticated_detail_code = 17;
+  }
+}
