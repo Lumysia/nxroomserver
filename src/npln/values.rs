@@ -70,9 +70,26 @@ pub fn get_int(map: Option<&MapValue>, key: &str) -> Option<i64> {
 
 pub fn wanted(have: Option<&MapValue>, want: Option<&MapValue>) -> bool {
     let Some(want) = want else { return true };
-    want.fields.iter().all(|(k, v)| {
-        v.value_type.is_none() || have.and_then(|h| h.fields.get(k)).is_some_and(|h| h == v)
-    })
+    want.fields.iter().all(
+        |(k, v)| match (&v.value_type, have.and_then(|h| h.fields.get(k))) {
+            (None, _) => true,
+            (Some(_), Some(h)) => h == v,
+            (Some(w), None) => is_zero(w),
+        },
+    )
+}
+
+fn is_zero(v: &ValueType) -> bool {
+    match v {
+        ValueType::NullValue(_) => true,
+        ValueType::BooleanValue(b) => !b,
+        ValueType::IntegerValue(n) => *n == 0,
+        ValueType::FloatValue(f) => *f == 0.0,
+        ValueType::DoubleValue(d) => *d == 0.0,
+        ValueType::StringValue(s) => s.is_empty(),
+        ValueType::BytesValue(b) => b.is_empty(),
+        _ => false,
+    }
 }
 
 pub fn agree(a: Option<&MapValue>, b: Option<&MapValue>) -> bool {
@@ -162,6 +179,19 @@ mod tests {
         ));
         assert!(!wanted(Some(&have), Some(&fields([("code", integer(1))]))));
         assert!(!wanted(None, Some(&fields([("code", integer(1))]))));
+    }
+
+    #[test]
+    fn a_property_the_session_never_set_reads_as_its_zero_value() {
+        let session = fields([("gameMode", integer(1279))]);
+        let all_words = fields([("gameMode", integer(1279)), ("searchWord", string(""))]);
+        assert!(wanted(Some(&session), Some(&all_words)));
+        let one_word = fields([("gameMode", integer(1279)), ("searchWord", string("kart"))]);
+        assert!(!wanted(Some(&session), Some(&one_word)));
+        assert!(!wanted(
+            Some(&session),
+            Some(&fields([("gameMode", integer(1))]))
+        ));
     }
 
     #[test]
