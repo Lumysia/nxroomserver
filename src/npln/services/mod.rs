@@ -61,7 +61,8 @@ pub async fn next_event(events: &mut broadcast::Receiver<Event>, wait: Duration)
     }
 }
 
-pub fn ok<T>(value: T) -> Reply<T> {
+pub fn ok<T: super::rpc::Summary>(value: T) -> Reply<T> {
+    super::rpc::response(&value);
     Ok(tonic::Response::new(value))
 }
 

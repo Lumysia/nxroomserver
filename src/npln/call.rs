@@ -17,8 +17,17 @@ pub struct Caller {
 }
 
 impl Caller {
-    pub fn of<T>(npln: &Npln, request: &Request<T>) -> Result<Self, Status> {
-        Self::from_metadata(npln, request.metadata())
+    pub fn of<T: super::rpc::Summary>(npln: &Npln, request: &Request<T>) -> Result<Self, Status> {
+        let caller = Self::from_metadata(npln, request.metadata());
+        super::rpc::request(
+            caller
+                .as_ref()
+                .ok()
+                .and_then(|c| c.user_id().ok())
+                .unwrap_or("-"),
+            request.get_ref(),
+        );
+        caller
     }
 
     pub fn from_metadata(npln: &Npln, metadata: &MetadataMap) -> Result<Self, Status> {
@@ -204,26 +213,14 @@ where
             let npln = self.npln.clone();
             return Box::pin(async move { Ok(plain_request(&npln, request).await) });
         }
+        let started = std::time::Instant::now();
+        let npln = self.npln.clone();
         let future = self.inner.call(request);
-        Box::pin(async move {
+        Box::pin(super::rpc::CALL.scope(Default::default(), async move {
             let response = future.await?;
-            match response
-                .headers()
-                .get("grpc-status")
-                .and_then(|v| v.to_str().ok())
-            {
-                Some("0") | None => info!("NPLN {path} -> ok"),
-                Some(code) => {
-                    let message = response
-                        .headers()
-                        .get("grpc-message")
-                        .and_then(|v| v.to_str().ok())
-                        .unwrap_or("");
-                    info!("NPLN {path} -> status {code} {message}")
-                }
-            }
+            npln.rpc_log.finish(path, response.headers(), started);
             Ok(response)
-        })
+        }))
     }
 }
 

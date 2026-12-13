@@ -1,5 +1,6 @@
 pub mod call;
 pub mod proto;
+mod rpc;
 pub mod services;
 pub mod titles;
 pub mod token;
@@ -38,6 +39,7 @@ pub struct Npln {
     pub port: u16,
     pub ice: (String, u16),
     pub ice_secret: Vec<u8>,
+    rpc_log: rpc::Log,
     state: Mutex<State>,
     events: broadcast::Sender<Event>,
 }
@@ -57,6 +59,7 @@ impl Npln {
             port: server.1,
             ice: (ice.0.to_string(), ice.1),
             ice_secret: ice_secret.to_vec(),
+            rpc_log: rpc::Log::default(),
             state: Mutex::new(State::default()),
             events: broadcast::channel(4096).0,
         })

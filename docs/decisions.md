@@ -34,6 +34,10 @@
 - Leaf keys are ECDSA P-256: Switch titles' OpenSSL 1.1.1 offers only the P-256 group and rejects a server certificate on any other curve ("wrong curve"), and rcgen's default on aws-lc is P-384.
 - A leaf per SNI name, signed on first use and cached (at most 256 names): routed names are any depth under Nintendo's domains, which wildcards cannot cover, and the leaf alone is sent so a verifier always finds the anchor in its own store.
 
+## NPLN logging
+
+- The Tower service logs each RPC at response headers, so stream latency measures opening. Generate summaries from tonic's schema to cover new scalar fields and repeated counts without decoding the body twice. Omit bytes, credentials and personal profile fields. Separate polling limits by method, caller and outcome so a busy caller cannot hide a peer's failure.
+
 ## NPLN tenants
 
 - A call's tenant is its `npln-tenant-id`, else the `tid` in its token (`gamesync` or `npln` claims): the gamesync host is called without the header, and only a call with neither is refused.
