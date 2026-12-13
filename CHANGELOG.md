@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.3.5
+
+- A session query's log line names the search config, the query's properties and one rejected session's properties, so a property mismatch shows which property. Nothing to do.
+
 ## 0.3.4
 
 - Game session queries find sessions by player, not by one of the player's sign-in ids, and signed-in room peers find private sessions in their tenant. A Super Mario Party Jamboree guest found nothing because the host hosted under its prearranged id. Nothing to do.
