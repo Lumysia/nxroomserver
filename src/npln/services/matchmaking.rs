@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 mod query;
 
-use log::info;
 use serde_json::json;
 use tonic::{Request, Status};
 
@@ -59,7 +58,6 @@ pub struct Ticket {
 
 #[derive(Default)]
 pub struct Sessions {
-    last_query_log: Option<Instant>,
     pub rooms: BTreeMap<String, Room>,
     pub creations: HashMap<String, GameSessionCreationTicket>,
     pub tickets: BTreeMap<String, Ticket>,
@@ -394,10 +392,12 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
             matched_user_sessions: matched,
             game_session: Some(room.view()),
         };
-        info!(
-            "NPLN {me} hosts game session {gsid} ({config}, {} places)",
-            room.session.max_participant_count
-        );
+        crate::npln::rpc::detail(|| {
+            format!(
+                "session={gsid} capacity={}",
+                room.session.max_participant_count
+            )
+        });
         let pending = GameSessionCreationTicket {
             state: creation::State::Pending as i32,
             matched_user_sessions: Vec::new(),
@@ -574,7 +574,6 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
                 game_session: Some(room.view()),
             }
         };
-        info!("NPLN {me} joins game session {gsid}");
         self.0.emit(Event::Session(gsid));
         ok(reply)
     }
@@ -886,7 +885,6 @@ impl pb::matchmaker_server::Matchmaker for MatchmakerService {
         input.matched_user_sessions.clear();
         input.game_session = None;
         let reply = input.clone();
-        info!("NPLN {me} searches {}", input.matchmaking_config);
         self.0.state().sessions.tickets.insert(
             last(&input.name).to_string(),
             Ticket {

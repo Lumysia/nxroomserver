@@ -8,6 +8,87 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     files.sort();
     println!("cargo:rerun-if-changed=npln-proto");
     let descriptors = protox::compile(&files, [root, &root.join("third_party")])?;
+    let methods = descriptors
+        .file
+        .iter()
+        .flat_map(|f| &f.service)
+        .flat_map(|s| &s.method);
+    let types: std::collections::BTreeSet<_> = methods
+        .flat_map(|m| {
+            [
+                (!m.client_streaming()).then_some(m.input_type()),
+                (!m.server_streaming()).then_some(m.output_type()),
+            ]
+        })
+        .flatten()
+        .collect();
+    let mut summaries = String::new();
+    for file in &descriptors.file {
+        let package = file.package();
+        for message in &file.message_type {
+            let name = format!(".{package}.{}", message.name());
+            if !package.starts_with("nn.npln.") || !types.contains(name.as_str()) {
+                continue;
+            }
+            let rust = name.replace('.', "::");
+            summaries.push_str(&format!(
+                "impl Summary for super::proto{rust} {{ #[allow(deprecated)] fn summary(&self) -> String {{\n"
+            ));
+            let mut fields = Vec::new();
+            let mut args = Vec::new();
+            for field in &message.field {
+                let key = field.name();
+                let kind = field.r#type().as_str_name();
+                let lower = key.to_ascii_lowercase();
+                if kind == "TYPE_BYTES"
+                    || [
+                        "token",
+                        "secret",
+                        "key",
+                        "password",
+                        "credential",
+                        "signature",
+                        "authorization",
+                        "birthmonth",
+                        "device_id",
+                        "display_name",
+                        "user_name",
+                    ]
+                    .iter()
+                    .any(|word| lower.contains(word))
+                    || matches!(key, "uri" | "account")
+                    || (field.oneof_index.is_some() && !field.proto3_optional())
+                {
+                    continue;
+                }
+                let arg = match (field.label().as_str_name(), kind) {
+                    ("LABEL_REPEATED", _) => format!("self.r#{key}.len()"),
+                    (_, "TYPE_MESSAGE" | "TYPE_GROUP") => continue,
+                    (_, "TYPE_STRING") if field.proto3_optional() => {
+                        format!("self.r#{key}.as_deref().map(short)")
+                    }
+                    (_, "TYPE_STRING") => format!("short(&self.r#{key})"),
+                    _ => format!("self.r#{key}"),
+                };
+                fields.push(format!("{key}={{:?}}"));
+                args.push(arg);
+            }
+            if fields.is_empty() {
+                summaries.push_str("String::new()");
+            } else {
+                summaries.push_str(&format!(
+                    "format!(\"{}\", {})",
+                    fields.join(" "),
+                    args.join(",")
+                ));
+            }
+            summaries.push_str("} }\n");
+        }
+    }
+    std::fs::write(
+        Path::new(&std::env::var("OUT_DIR")?).join("summary.rs"),
+        summaries,
+    )?;
     tonic_prost_build::configure()
         .build_client(true)
         .build_server(true)

@@ -733,7 +733,8 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
                     attributes,
                 },
             );
-            info!("NPLN {uid} is station {rank} of game session {gsid}");
+            crate::npln::rpc::request(&uid, r);
+            crate::npln::rpc::detail(|| format!("station={rank} session={gsid}"));
         }
         self.0.emit(Event::Document(gsid));
         let mut claims = claims;
@@ -815,6 +816,23 @@ impl pb::gamesync_server::Gamesync for GamesyncService {
             })
             .collect();
         let (documents, next_page_token) = page(&all, r.page_size, &r.page_token);
+        crate::npln::rpc::detail(|| {
+            let station = state.gamesync.members.get(&uss).map_or(0, |m| m.rank);
+            let participants = state
+                .sessions
+                .rooms
+                .get(&gsid)
+                .map_or(0, |room| room.members.len());
+            let ranks: Vec<_> = documents
+                .iter()
+                .take(16)
+                .filter_map(|doc| values::get_int(doc.fields.as_ref(), "upcsid"))
+                .collect();
+            format!(
+                "station={station} participants={participants} total={} upcsid={ranks:?}",
+                all.len()
+            )
+        });
         ok(pb::ListDocumentsResponse {
             documents,
             next_page_token,
