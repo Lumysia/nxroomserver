@@ -3,58 +3,75 @@ syntax = "proto3";
 package nn.npln.auth.v1;
 
 import "google/protobuf/duration.proto";
-
 import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
 
-import "proto/auth/v1/resources.proto";
+service Auth {
+  rpc CreateUser (CreateUserRequest) returns (User);
+  rpc DeleteUser (DeleteUserRequest) returns (.google.protobuf.Empty);
+  rpc IssueAnonymousUserToken (IssueAnonymousUserTokenRequest)
+      returns (IssueAnonymousUserTokenResponse);
+  rpc IssuePrearrangedUserToken (IssuePrearrangedUserTokenRequest)
+      returns (IssuePrearrangedUserTokenResponse);
+  rpc IssueToken (IssueTokenRequest) returns (IssueTokenResponse);
+  rpc ListUsers (ListUsersRequest) returns (ListUsersResponse);
+  rpc RefreshAnonymousUserToken (RefreshAnonymousTokenRequest)
+      returns (RefreshAnonymousTokenResponse);
+  rpc RefreshToken (RefreshTokenRequest) returns (RefreshTokenResponse);
+  rpc ValidateToken (.google.protobuf.Empty) returns (.google.protobuf.Empty);
+}
 
-option go_package = "github.com/openpak/npln/proto/auth/v1;auth";
+service UserService {
+  rpc GetUser (GetUserRequest) returns (User);
+  rpc QueryUserExternalIds (QueryUserExternalIdsRequest) returns (QueryUserExternalIdsResponse);
+  rpc QueryUserShortIds (QueryUserShortIdsRequest) returns (QueryUserShortIdsResponse);
+}
+
+enum ExternalIdType {
+  EXTERNAL_ID_TYPE_UNSPECIFIED = 0;
+  NSA_ID = 1;
+  DUMMY_EXT_ID = 2;
+}
+
+message Account {
+  string name = 1;
+  bool banned = 2;
+  .google.protobuf.Timestamp update_time = 3;
+}
+
+message AccountExternalId {
+  string name = 1;
+  ExternalId external_id = 2;
+}
 
 message CreateUserRequest {
   string parent = 1;
-
   User user = 2;
-
   ExternalIdToken external_id_token = 3;
 }
 
-message IssueTokenRequest {
-  string user = 1;
-
-  ExternalIdToken external_id_token = 2;
+message DeleteUserRequest {
+  string name = 1;
 }
 
-message IssueTokenResponse {
-  Token token = 1;
+message ExternalId {
+  ExternalIdType type = 1;
+  string id = 2;
 }
 
-message RefreshTokenRequest {
-  string user = 1;
-
-  string refresh_token = 2;
+message ExternalIdToken {
+  oneof token {
+    string nsa_id_token = 1;
+    string dummy_ext_id_token = 2;
+  }
 }
 
-message RefreshTokenResponse {
-  Token token = 1;
-}
-
-message IssuePrearrangedUserTokenRequest {
-  string tenant = 1;
-
-  int32 user_index = 2;
-
-  ExternalIdToken external_id_token = 3;
-}
-
-message IssuePrearrangedUserTokenResponse {
-  User user = 1;
-
-  Token token = 2;
+message GetUserRequest {
+  string name = 1;
 }
 
 message IssueAnonymousUserTokenRequest {
   string tenant = 1;
-
   ExternalIdToken external_id_token = 2;
 }
 
@@ -62,13 +79,23 @@ message IssueAnonymousUserTokenResponse {
   Token token = 1;
 }
 
-message RefreshAnonymousTokenRequest {
+message IssuePrearrangedUserTokenRequest {
   string tenant = 1;
-
-  string refresh_token = 2;
+  int32 user_index = 2;
+  ExternalIdToken external_id_token = 3;
 }
 
-message RefreshAnonymousTokenResponse {
+message IssuePrearrangedUserTokenResponse {
+  User user = 1;
+  Token token = 2;
+}
+
+message IssueTokenRequest {
+  string user = 1;
+  ExternalIdToken external_id_token = 2;
+}
+
+message IssueTokenResponse {
   Token token = 1;
 }
 
@@ -80,44 +107,91 @@ message ListUsersResponse {
   repeated User users = 1;
 }
 
-message DeleteUserRequest {
-  string name = 1;
+message QueryUserExternalIdsRequest {
+  message ExternalIdCondition {
+    repeated string users = 1;
+    repeated ExternalIdType external_id_types = 2 [packed = true];
+  }
+
+  message UserCondition {
+    repeated ExternalId external_ids = 1;
+  }
+
+  string tenant = 1;
+  oneof condition {
+    QueryUserExternalIdsRequest.UserCondition user_condition = 2;
+    QueryUserExternalIdsRequest.ExternalIdCondition external_id_condition = 3;
+  }
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message QueryUserExternalIdsResponse {
+  repeated UserExternalId user_external_ids = 1;
+  string next_page_token = 2;
+}
+
+message QueryUserShortIdsRequest {
+  message ShortIds {
+    repeated int64 ids = 1 [packed = true];
+  }
+
+  message UserIds {
+    repeated string ids = 1;
+  }
+
+  string tenant = 1;
+  oneof condition {
+    QueryUserShortIdsRequest.UserIds user_ids = 2;
+    QueryUserShortIdsRequest.ShortIds short_ids = 3;
+  }
+}
+
+message QueryUserShortIdsResponse {
+  message UserShortId {
+    string user_id = 1;
+    int64 short_id = 2;
+  }
+
+  repeated QueryUserShortIdsResponse.UserShortId user_short_ids = 1;
+}
+
+message RefreshAnonymousTokenRequest {
+  string tenant = 1;
+  string refresh_token = 2;
+}
+
+message RefreshAnonymousTokenResponse {
+  Token token = 1;
+}
+
+message RefreshTokenRequest {
+  string user = 1;
+  string refresh_token = 2;
+}
+
+message RefreshTokenResponse {
+  Token token = 1;
 }
 
 message Token {
   string user = 1;
-
   string access_token = 2;
-
   string refresh_token = 3;
-
-  google.protobuf.Duration ttl = 4;
+  .google.protobuf.Duration ttl = 4;
 }
 
-message ExternalIdToken {
-  oneof token {
-    string nsa_id_token = 1;
-
-    string dummy_ext_id_token = 2;
-  }
+message User {
+  string name = 1;
+  string account = 2;
+  .google.protobuf.Timestamp create_time = 3;
+  .google.protobuf.Timestamp last_login_time = 4;
+  int64 short_id = 5;
 }
 
-service Auth {
-  rpc CreateUser ( CreateUserRequest ) returns ( User );
-
-  rpc IssueToken ( IssueTokenRequest ) returns ( IssueTokenResponse );
-
-  rpc RefreshToken ( RefreshTokenRequest ) returns ( RefreshTokenResponse );
-
-  rpc IssuePrearrangedUserToken ( IssuePrearrangedUserTokenRequest ) returns ( IssuePrearrangedUserTokenResponse );
-
-  rpc IssueAnonymousUserToken ( IssueAnonymousUserTokenRequest ) returns ( IssueAnonymousUserTokenResponse );
-
-  rpc RefreshAnonymousUserToken ( RefreshAnonymousTokenRequest ) returns ( RefreshAnonymousTokenResponse );
-
-  rpc ValidateToken ( google.protobuf.Empty ) returns ( google.protobuf.Empty );
-
-  rpc ListUsers ( ListUsersRequest ) returns ( ListUsersResponse );
-
-  rpc DeleteUser ( DeleteUserRequest ) returns ( google.protobuf.Empty );
+message UserExternalId {
+  string name = 1;
+  string user = 2;
+  ExternalId external_id = 3;
+  .google.protobuf.Timestamp token_last_issue_time = 4;
 }

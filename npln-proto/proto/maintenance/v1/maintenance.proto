@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package nn.npln.maintenance.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service MaintenanceScheduleService {
+  rpc SubscribeMaintenanceSchedules (SubscribeMaintenanceSchedulesRequest)
+      returns (stream SubscribeMaintenanceSchedulesResponse);
+}
+
+message KeepAlive {}
+
+message MaintenanceSchedule {
+  string name = 1;
+  string service_account = 2;
+  .google.protobuf.Timestamp start_time = 3;
+  .google.protobuf.Timestamp end_time = 4;
+  .google.protobuf.Timestamp update_time = 5;
+  oneof updater {
+    string updater_service_account = 6;
+    string updater_user = 7;
+    string updater_application_schedule = 8;
+  }
+}
+
+message SubscribeMaintenanceSchedulesRequest {
+  string tenant = 1;
+}
+
+message SubscribeMaintenanceSchedulesResponse {
+  oneof response {
+    SubscribeMaintenanceSchedulesResponseMessage message = 1;
+    KeepAlive keep_alive = 2;
+  }
+}
+
+message SubscribeMaintenanceSchedulesResponseMessage {
+  .google.protobuf.Timestamp timestamp = 1;
+  MaintenanceSchedule schedule = 2;
+}

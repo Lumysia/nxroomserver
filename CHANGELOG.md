@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- The NPLN protobuf files in `npln-proto/proto` are a clean-room rewrite under this crate's AGPL-3.0-or-later licence, replacing openpak's AGPL-3.0-only copies; the generated Rust is unchanged. Nothing to do.
+
 ## 0.3.7
 
 - Every NPLN call is logged once with its method, caller, request and response summary, status and latency, rate-limited per method, caller and outcome. Nothing to do.
