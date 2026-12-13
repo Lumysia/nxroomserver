@@ -179,7 +179,8 @@ fn integer(value: Option<&common::Value>) -> Option<i64> {
 #[tokio::test]
 async fn scarlet_and_violet_meet_trade_and_sync() {
     let port = serve().await;
-    let scarlet = sign_in(port, 0x4e58_0000_0000_0001, 0xaa).await;
+    let account = 0x4e58_0000_0000_0001;
+    let scarlet = sign_in(port, account, 0xaa).await;
     let violet = sign_in(port, 0x4e58_0000_0000_0002, 0xbb).await;
     let mut ugc = ugcstore::v1::ugcstore_client::UgcstoreClient::new(scarlet.channel.clone());
     ugc.commit_documents(call(
@@ -218,6 +219,7 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
                 parent: "tenants/current".into(),
                 game_session_creation_ticket: Some(matchmaking::v1::GameSessionCreationTicket {
                     matchmaking_config: "UnionCircle".into(),
+                    game_session: Some(matchmaking::v1::GameSession::default()),
                     ..Default::default()
                 }),
                 user_delegation_tokens: Vec::new(),
@@ -275,6 +277,49 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     let mut guest = matchmaking::v1::game_session_service_client::GameSessionServiceClient::new(
         violet.channel.clone(),
     );
+    let alternate = no_tenant
+        .issue_prearranged_user_token(call(
+            auth::v1::IssuePrearrangedUserTokenRequest {
+                tenant: "tenants/current".into(),
+                user_index: 1,
+                external_id_token: Some(auth::v1::ExternalIdToken {
+                    token: Some(auth::v1::external_id_token::Token::NsaIdToken(id_token(
+                        account, 0xaa,
+                    ))),
+                }),
+            },
+            SV,
+            None,
+        ))
+        .await
+        .unwrap()
+        .into_inner()
+        .token
+        .unwrap();
+    assert_ne!(alternate.user, scarlet.user);
+    assert!(!session.is_public);
+    let access = Some(violet.access.as_str());
+    for (users, token, expected) in [
+        (vec![alternate.user], access, vec![session.clone()]),
+        (vec![], access, vec![session.clone()]),
+        (vec![violet.user.clone()], access, vec![]),
+        (vec![scarlet.user.clone()], None, vec![]),
+    ] {
+        let result = guest
+            .query_game_sessions(call(
+                matchmaking::v1::QueryGameSessionsRequest {
+                    users,
+                    min_vacancy_count: 1,
+                    ..Default::default()
+                },
+                SV,
+                token,
+            ))
+            .await
+            .unwrap()
+            .into_inner();
+        assert_eq!(result.game_sessions, expected);
+    }
     let code = alias.name.rsplit('/').next().unwrap().to_ascii_lowercase();
     let found = guest
         .get_game_session_short_alias(call(

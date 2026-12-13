@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
+
+mod query;
 
 use log::info;
 use serde_json::json;
@@ -57,6 +59,7 @@ pub struct Ticket {
 
 #[derive(Default)]
 pub struct Sessions {
+    last_query_log: Option<Instant>,
     pub rooms: BTreeMap<String, Room>,
     pub creations: HashMap<String, GameSessionCreationTicket>,
     pub tickets: BTreeMap<String, Ticket>,
@@ -521,34 +524,7 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
         request: Request<pb::QueryGameSessionsRequest>,
     ) -> Reply<pb::QueryGameSessionsResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        let me = caller.user_id().unwrap_or_default().to_string();
-        let r = request.into_inner();
-        let users: Vec<String> = r
-            .users
-            .iter()
-            .map(|u| user_id_of(&caller.resolve(u)).to_string())
-            .collect();
-        let state = self.0.state();
-        let found: Vec<GameSession> = state
-            .sessions
-            .rooms
-            .values()
-            .filter(|room| {
-                room.session.state == game_session::State::Active as i32
-                    && room.session.can_participate
-            })
-            .filter(|room| room.vacancy() >= r.min_vacancy_count.max(0))
-            .filter(|room| values::wanted(room.session.properties.as_ref(), r.properties.as_ref()))
-            .filter(|room| users.is_empty() || users.iter().any(|u| room.has(u)))
-            .filter(|room| room.session.is_public || !users.is_empty() || room.has(&me))
-            .map(Room::view)
-            .collect();
-        drop(state);
-        let (game_sessions, next_page_token) = page(&found, r.page_size, &r.page_token);
-        ok(pb::QueryGameSessionsResponse {
-            game_sessions,
-            next_page_token,
-        })
+        ok(self.0.query_sessions(&caller, request.into_inner()))
     }
 
     async fn join_game_session(

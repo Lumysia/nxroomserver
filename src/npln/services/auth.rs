@@ -43,8 +43,14 @@ impl Users {
         self.by_id.get(id)
     }
 
+    pub fn same_player(&self, a: &str, b: &str) -> bool {
+        a == b || matches!((self.get(a), self.get(b)), (Some(x), Some(y)) if x.pid == y.pid)
+    }
+
     pub fn others(&self, id: &str) -> impl Iterator<Item = &Player> {
-        self.by_id.values().filter(move |p| p.id != id)
+        self.by_id
+            .values()
+            .filter(move |p| !self.same_player(&p.id, id))
     }
 }
 
