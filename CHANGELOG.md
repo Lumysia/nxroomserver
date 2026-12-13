@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.3.7
+
+- Every NPLN call is logged once with its method, caller, request and response summary, status and latency, rate-limited per method, caller and outcome. Nothing to do.
+
 ## 0.3.6
 
 - A session query's property that the session never set matches when the query asks for that type's zero value. Super Mario Party Jamboree asks friends' sessions for an empty search word its hosts never set, so join-friend found nothing. Nothing to do.
