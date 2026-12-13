@@ -23,7 +23,6 @@ impl Npln {
         let mut found = Vec::new();
         let mut joinable = 0;
         let mut user_matches = 0;
-        let mut alternate = 0;
         let mut private = 0;
         for room in state.sessions.rooms.values() {
             let session = &room.session;
@@ -38,15 +37,13 @@ impl Npln {
             if !session.is_public && !signed_in {
                 continue;
             }
-            if !users.is_empty() && !users.iter().any(|u| room.has(u)) {
-                let matches_player = room.members.iter().any(|member| {
+            if !users.is_empty()
+                && !room.members.iter().any(|member| {
                     let id = user_id_of(&member.user);
                     users.iter().any(|u| state.users.same_player(u, id))
-                });
-                if !matches_player {
-                    continue;
-                }
-                alternate += 1;
+                })
+            {
+                continue;
             }
             user_matches += 1;
             if !values::wanted(session.properties.as_ref(), query.properties.as_ref()) {
@@ -64,7 +61,7 @@ impl Npln {
         let (game_sessions, next_page_token) = page(&found, query.page_size, &query.page_token);
         if log {
             info!(
-                "NPLN QueryGameSessions users={} min_vacancy={} joinable={joinable} user_matches={user_matches} alternate={alternate} property_matches={} private={private} returned={}",
+                "NPLN QueryGameSessions users={} min_vacancy={} joinable={joinable} user_matches={user_matches} property_matches={} private={private} returned={}",
                 users.len(),
                 query.min_vacancy_count,
                 found.len(),
