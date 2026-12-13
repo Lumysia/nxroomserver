@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.3.4
+
+- Game session queries find sessions by player, not by one of the player's sign-in ids, and signed-in room peers find private sessions in their tenant. A Super Mario Party Jamboree guest found nothing because the host hosted under its prearranged id. Nothing to do.
+
 ## 0.3.3
 
 - Unsetting a UGC attachment that was never set succeeds, as deleting a missing document does. Super Mario Party Jamboree unsets one in its first profile commit and backed out of worldwide play when refused. Nothing to do.
