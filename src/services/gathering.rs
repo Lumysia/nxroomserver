@@ -54,6 +54,18 @@ pub struct Session {
     pub user_password_enabled: bool,
     pub system_password: String,
     pub codeword: String,
+    pub awaiting_open: bool,
+}
+
+impl Session {
+    pub fn open_to_automatch(&self) -> bool {
+        self.open_participation || self.awaiting_open
+    }
+
+    pub fn set_participation(&mut self, open: bool) {
+        self.open_participation = open;
+        self.awaiting_open = false;
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -239,6 +251,7 @@ pub struct SearchCriteria {
     pub matchmake_system: String,
     pub vacant_only: bool,
     pub exclude_locked: bool,
+    pub automatch: bool,
     pub exclude_non_host: bool,
     pub selection_method: u32,
     pub vacant_participants: u16,
@@ -277,7 +290,8 @@ impl SearchCriteria {
 
     pub fn auto(mut self) -> Self {
         self.vacant_only = true;
-        self.exclude_locked = true;
+        self.exclude_locked = false;
+        self.automatch = true;
         self.exclude_non_host = true;
         self.exclude_user_password = true;
         self.exclude_system_password = true;
@@ -306,6 +320,7 @@ impl SearchCriteria {
                 || g.max_participants == 0
                 || g.participants.len() + vacancy <= g.max_participants as usize)
             && (!self.exclude_locked || s.open_participation)
+            && (!self.automatch || s.open_to_automatch())
             && (!self.exclude_non_host || g.host != 0)
             && (!self.exclude_user_password || !s.user_password_enabled)
             && (!self.exclude_system_password || s.system_password.is_empty())
