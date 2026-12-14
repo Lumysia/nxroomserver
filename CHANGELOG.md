@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- `roomserver_matched` (Swift `RoomServer.matched()`) returns the accounts of players who share a game session with another player. Nothing to do.
+- The Swift package moved to the repository root, and each release carries `RoomServerFFI.xcframework.zip`: depend on `https://github.com/Lumysia/nxroomserver` at a release tag (product `RoomServerKit`) instead of a local `RoomServerKit/` path. **Breaking** for Swift embedders.
+- `nxroomserver::start` and `start_with` return a `Server` (its `address` and `matched()`) instead of the bare address. **Breaking** for Rust embedders: read `.address`.
+
 ## 0.3.8
 
 - The NPLN protobuf files in `npln-proto/proto` are a clean-room rewrite under this crate's AGPL-3.0-or-later licence, replacing openpak's AGPL-3.0-only copies; the generated Rust is unchanged. Nothing to do.

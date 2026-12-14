@@ -3,7 +3,6 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*']
     paths-ignore: ['**.md']
   pull_request:
     paths-ignore: ['**.md']
@@ -21,8 +20,8 @@ jobs:
     permissions:
       pull-requests: read
     outputs:
-      rust: ${{ github.ref_type == 'tag' || steps.filter.outputs.rust == 'true' }}
-      apple: ${{ github.ref_type == 'tag' || steps.filter.outputs.apple == 'true' }}
+      rust: ${{ steps.filter.outputs.rust }}
+      apple: ${{ steps.filter.outputs.apple }}
     steps:
       - uses: actions/checkout@v7
       - id: filter
@@ -45,6 +44,7 @@ jobs:
               - 'include/**'
               - 'RoomServerKit/**'
               - apple.sh
+              - Package.swift
 
   rust:
     name: cargo test, NEX client
@@ -91,4 +91,4 @@ jobs:
             target
           key: apple-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
       - run: ./apple.sh
-      - run: swift build --package-path RoomServerKit
+      - run: swift build

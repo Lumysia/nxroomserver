@@ -6,7 +6,8 @@ The server is one process-wide instance: start it when a room opens on the host,
 
 - `roomserver_start(title_id, log, context)` starts the server for a game and returns the local TCP port it listens on (0 on failure). It listens on 127.0.0.1 only; the host forwards to it every room connection to the server's room address on port 443. `log` receives one line per event, from server threads, until `roomserver_stop` returns.
 - `roomserver_stop()` ends the server and drops every connection.
-- In Swift: `RoomServer.start(titleID:log:)`, `RoomServer.stop()`, `RoomServer.gamePort` (443).
+- `roomserver_matched(accounts, capacity)` tells which players found each other: the accounts (the id token's `sub`) of every player who shares a NEX session or an NPLN game session with another player. A host can show it as "matched" in its room diagnostics.
+- In Swift: `RoomServer.start(titleID:log:)`, `RoomServer.stop()`, `RoomServer.matched()`, `RoomServer.gamePort` (443).
 
 ## Every player's device
 

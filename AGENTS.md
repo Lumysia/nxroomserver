@@ -6,14 +6,14 @@ nxroomserver is the game server a room's host runs for the other players in the 
 
 - `src/nex/`: the NEX protocol core (PRUDP Lite, RMC, Kerberos tickets, wire types). `src/services/`: the NEX protocols games call. `src/titles/`: one small module per game that needs more than the core.
 - `src/server.rs`, `src/tls.rs`, `src/websocket.rs`: the listener (WebSocket over TLS, a certificate per asked name signed by the room CA in `ca/room-ca.pem`) and the connections on it. `src/natcheck.rs`: the NAT check answers.
-- `src/ffi.rs` and `include/RoomServerFFI.h`: the C ABI, the only API embedders outside Rust see. `RoomServerKit/`: the Swift package over it. `apple.sh` builds `RoomServerFFI.xcframework` into it (macOS and iOS, device and simulator); `APPLE_PLATFORMS` (any of `macos ios ios-sim`, all when empty) limits the slices; it needs macOS with Xcode and rustup, the devcontainer covers the Rust side only.
+- `src/ffi.rs` and `include/RoomServerFFI.h`: the C ABI, the only API embedders outside Rust see. `RoomServerKit/` holds the Swift sources over it, and the root `Package.swift` is the Swift package: it uses the framework `apple.sh` built when one is there and the current release's otherwise. `apple.sh` builds `RoomServerFFI.xcframework` into `RoomServerKit/` (macOS and iOS, device and simulator); `APPLE_PLATFORMS` (any of `macos ios ios-sim`, all when empty) limits the slices; it needs macOS with Xcode and rustup, the devcontainer covers the Rust side only.
 - `examples/serve.rs` runs a server on a local port; `tests/client.py` drives it with the NintendoClients library.
 - `docs/architecture.md`: how it is built and why. `docs/embedding.md`: what a host must do around it. `docs/decisions.md`: implementation choices. `docs/queue.md`: known gaps. `CHANGELOG.md`: every change embedders must know about.
 
 ## Checks
 
 - `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`.
-- On a Mac: `./apple.sh && swift build --package-path RoomServerKit`.
+- On a Mac: `./apple.sh && swift build`.
 - A real login: `cargo run --example serve`, then `python3 tests/client.py <port>` with NintendoClients installed.
 - CI runs the cargo job when Rust code or the build files change and the Apple job when the C ABI, the Swift package or the build files change; Markdown-only changes run nothing.
 
@@ -78,5 +78,5 @@ Do the work yourself by default: design, code, fixes and review. A subagent star
 - PR titles are Conventional Commit subjects (`feat: ...`, `fix(nex): ...`), because a squash merge makes the title the commit on `main`; CI checks it (`.github/workflows/pr-title.yml`).
 - Squash merges by default. Whoever merges a branch deletes it, local and remote, in the same step (`gh pr merge --squash --delete-branch`) and runs `git fetch --prune`.
 - In GitHub Actions, reference actions by major tag (`@v7`), not by commit SHA.
-- Releases: move the `Unreleased` part of `CHANGELOG.md` under the new version's heading, bump `version` in `Cargo.toml`, squash-merge to `main` as `chore: release vX.Y.Z`, then push the tag `vX.Y.Z` (`git push origin refs/tags/vX.Y.Z`) and create the GitHub release with that changelog section as its notes. Embedders pin the tag and its commit.
-- Versions follow semver, and the bump comes from the commit types since the last tag: below 1.0, `feat` or a breaking change (`!` / `BREAKING CHANGE`) is a minor bump and `fix`/`perf` a patch; from 1.0, breaking is major, `feat` minor, `fix` patch; docs/ci/chore/test alone need no release. The release check (`.github/workflows/release-check.yml`, `.github/scripts/release-bump-check.py`) fails a tag whose bump is too small; run the script with the new version before tagging.
+- Releases: move the `Unreleased` part of `CHANGELOG.md` under the new version's heading, bump `version` in `Cargo.toml`, squash-merge to `main` as `chore: release vX.Y.Z`, then run the Release workflow (`gh workflow run release.yml`): it checks the bump, builds the framework, commits the package's pin to it, tags `vX.Y.Z` and publishes the release with the framework and that changelog section. Embedders pin the tag and its commit. Never tag by hand: the tag's `Package.swift` must name its own framework.
+- Versions follow semver, and the bump comes from the commit types since the last tag: below 1.0, `feat` or a breaking change (`!` / `BREAKING CHANGE`) is a minor bump and `fix`/`perf` a patch; from 1.0, breaking is major, `feat` minor, `fix` patch; docs/ci/chore/test alone need no release. The Release workflow runs `.github/scripts/release-bump-check.py`, which fails a bump too small for the commits; run it with the new version before the release PR.

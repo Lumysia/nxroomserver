@@ -69,6 +69,13 @@ fn dedup(pids: &[u64]) -> Vec<u64> {
 }
 
 impl Gatherings {
+    pub fn sessions(&self) -> impl Iterator<Item = &[u64]> {
+        self.store
+            .values()
+            .filter(|g| g.session().is_some())
+            .map(|g| g.participants.as_slice())
+    }
+
     fn register(&mut self, mut g: Gathering, owner: u64) -> u32 {
         self.next_id += 1;
         g.id = self.next_id;
@@ -943,4 +950,34 @@ fn host_urls(state: &State, gid: u32) -> Result<Vec<String>, u32> {
         .find(|c| c.pid == g.host)
         .map(|c| c.urls.iter().map(ToString::to_string).collect())
         .unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::gathering::Community;
+
+    #[test]
+    fn players_sharing_a_session_are_matched_by_account() {
+        let mut state = State::default();
+        state.accounts.extend([(0xa1, 11), (0xb2, 22), (0xc3, 33)]);
+        let community = state.gatherings.register(
+            Gathering {
+                kind: Kind::Community(Community::default()),
+                ..Default::default()
+            },
+            11,
+        );
+        let session = state.gatherings.register(Gathering::default(), 11);
+        let alone = state.gatherings.register(Gathering::default(), 33);
+        for (gid, pid) in [(community, 11), (community, 33), (session, 11), (alone, 33)] {
+            join(&mut state, gid, pid, &[], "").unwrap();
+        }
+        assert!(state.matched_accounts().is_empty());
+        join(&mut state, session, 22, &[], "").unwrap();
+        assert_eq!(
+            state.matched_accounts().into_iter().collect::<Vec<_>>(),
+            [0xa1, 0xb2]
+        );
+    }
 }
