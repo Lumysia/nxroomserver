@@ -83,16 +83,13 @@ async fn connect(port: u16) -> H2 {
     H2(send)
 }
 
-async fn serve() -> u16 {
+async fn serve() -> nxroomserver::Server {
     let endpoints = nxroomserver::Endpoints {
         server: ("127.0.0.1".into(), 443),
         ice: ("127.0.0.1".into(), 3478),
     };
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
-    nxroomserver::start_with(addr, 0, endpoints)
-        .await
-        .unwrap()
-        .port()
+    nxroomserver::start_with(addr, 0, endpoints).await.unwrap()
 }
 
 fn id_token(nsa: u64, device: u64) -> String {
@@ -178,7 +175,8 @@ fn integer(value: Option<&common::Value>) -> Option<i64> {
 
 #[tokio::test]
 async fn scarlet_and_violet_meet_trade_and_sync() {
-    let port = serve().await;
+    let server = serve().await;
+    let port = server.address.port();
     let account = 0x4e58_0000_0000_0001;
     let scarlet = sign_in(port, account, 0xaa).await;
     let violet = sign_in(port, 0x4e58_0000_0000_0002, 0xbb).await;
@@ -333,6 +331,7 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
         .unwrap()
         .into_inner();
     assert_eq!(found.game_session, session.name);
+    assert!(server.matched().is_empty());
     let joined = guest
         .join_game_session(call(
             matchmaking::v1::JoinGameSessionRequest {
@@ -346,6 +345,10 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
         .unwrap()
         .into_inner();
     assert_eq!(joined.game_session.unwrap().current_participant_count, 2);
+    assert_eq!(
+        server.matched().into_iter().collect::<Vec<_>>(),
+        [account, 0x4e58_0000_0000_0002]
+    );
     let guest_token = joined.matched_user_sessions[0].matchmaking_id_token.clone();
 
     let gs_token = |channel: H2, token: String| async move {
@@ -726,7 +729,7 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
 
 #[tokio::test]
 async fn plain_http_over_h2_is_not_grpc() {
-    let port = serve().await;
+    let port = serve().await.address.port();
     let mut channel = connect(port).await;
     let request = http::Request::get("https://api-lp1.znc.srv.nintendo.net/v1/Game")
         .body(tonic::body::Body::empty())
@@ -737,7 +740,7 @@ async fn plain_http_over_h2_is_not_grpc() {
 
 #[tokio::test]
 async fn every_routed_name_verifies_against_the_room_ca() {
-    let port = serve().await;
+    let port = serve().await.address.port();
     let mut config = ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::aws_lc_rs::default_provider(),
     ))
@@ -767,7 +770,7 @@ async fn every_routed_name_verifies_against_the_room_ca() {
 
 #[tokio::test]
 async fn a_switch_tls_client_with_only_p256_completes_the_handshake() {
-    let port = serve().await;
+    let port = serve().await.address.port();
     let mut provider = rustls::crypto::aws_lc_rs::default_provider();
     provider.kx_groups = vec![rustls::crypto::aws_lc_rs::kx_group::SECP256R1];
     let algorithms = provider.signature_verification_algorithms;

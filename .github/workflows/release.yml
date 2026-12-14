@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    name: Tag, build RoomServerFFI.xcframework, publish
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Version
+        run: echo "VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_ENV"
+      - run: python3 .github/scripts/release-bump-check.py "v$VERSION"
+      - run: ./apple.sh
+      - name: Point the package at this release's framework
+        run: |
+          (cd RoomServerKit && zip -qry ../RoomServerFFI.xcframework.zip RoomServerFFI.xcframework)
+          checksum=$(shasum -a 256 RoomServerFFI.xcframework.zip | cut -d' ' -f1)
+          sed -i '' "s/^let release = .*/let release = (version: \"$VERSION\", checksum: \"$checksum\")/" Package.swift
+          rm -rf RoomServerKit/RoomServerFFI.xcframework
+          swift package dump-package > /dev/null
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "chore: RoomServerFFI.xcframework for v$VERSION" Package.swift
+          git tag "v$VERSION"
+          git push origin HEAD:main "refs/tags/v$VERSION"
+          awk -v head="## $VERSION" '$0 == head {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" RoomServerFFI.xcframework.zip --title "v$VERSION" --notes-file notes.md

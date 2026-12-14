@@ -6,7 +6,7 @@ mod records;
 mod secure;
 mod utility;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use log::info;
@@ -63,6 +63,16 @@ impl State {
             .iter()
             .find(|(_, c)| c.pid == pid)
             .map(|(cid, _)| *cid)
+    }
+
+    pub fn matched_accounts(&self) -> BTreeSet<u64> {
+        let account_of: HashMap<u64, u64> = self.accounts.iter().map(|(a, p)| (*p, *a)).collect();
+        self.gatherings
+            .sessions()
+            .filter(|players| players.len() > 1)
+            .flatten()
+            .filter_map(|pid| account_of.get(pid).copied())
+            .collect()
     }
 }
 

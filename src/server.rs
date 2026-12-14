@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -45,6 +45,12 @@ impl Hub {
             state: Mutex::new(State::default()),
             next_cid: AtomicU32::new(1),
         })
+    }
+
+    pub fn matched(&self) -> BTreeSet<u64> {
+        let mut accounts = crate::sync::lock(&self.state).matched_accounts();
+        accounts.extend(self.npln.state().matched_accounts());
+        accounts
     }
 
     pub fn issue_ticket(&self, source: u64, source_key: &[u8], target: u64) -> Vec<u8> {

@@ -10,6 +10,7 @@ pub mod messaging;
 pub mod presence;
 pub mod ugcstore;
 
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -40,6 +41,24 @@ pub struct State {
     pub leaderboards: leaderboard::Boards,
     pub counters: globalcounter::Counters,
     pub timber: crate::titles::scarlet_violet::Timber,
+}
+
+impl State {
+    pub fn matched_accounts(&self) -> BTreeSet<u64> {
+        self.sessions
+            .rooms
+            .values()
+            .map(|room| {
+                room.members
+                    .iter()
+                    .filter_map(|m| self.users.get(super::call::user_id_of(&m.user)))
+                    .collect::<Vec<_>>()
+            })
+            .filter(|players| players.iter().map(|p| p.pid).collect::<BTreeSet<_>>().len() > 1)
+            .flatten()
+            .filter_map(|p| u64::from_str_radix(&p.nsa, 16).ok())
+            .collect()
+    }
 }
 
 pub fn stream<T, F, Fut>(produce: F) -> Stream<T>

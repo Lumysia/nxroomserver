@@ -12,7 +12,7 @@ async fn main() {
         .nth(2)
         .and_then(|t| u64::from_str_radix(&t, 16).ok())
         .unwrap_or(0);
-    let local = nxroomserver::start(listen, title_id).await.expect("start");
-    println!("{}", local.port());
+    let server = nxroomserver::start(listen, title_id).await.expect("start");
+    println!("{}", server.address.port());
     tokio::signal::ctrl_c().await.ok();
 }

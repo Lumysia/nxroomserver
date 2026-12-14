@@ -15,7 +15,7 @@ Games known to work: Clubhouse Games: 51 Worldwide Classics.
 
 ## Using it
 
-From Rust, add it as a git dependency pinned to a release tag and call `nxroomserver::start(addr, title)`. From C or another language, link the `cdylib` and use [`include/RoomServerFFI.h`](include/RoomServerFFI.h). On Apple platforms, run `./apple.sh` on a Mac (Xcode and rustup) to build `RoomServerFFI.xcframework`, then depend on the Swift package in [`RoomServerKit/`](RoomServerKit).
+From Rust, add it as a git dependency pinned to a release tag and call `nxroomserver::start(addr, title)`. From C or another language, link the `cdylib` and use [`include/RoomServerFFI.h`](include/RoomServerFFI.h). On Apple platforms, add this repository as a Swift package pinned to a release and use the `RoomServerKit` product: each release carries the prebuilt `RoomServerFFI.xcframework` (macOS, iOS and the simulator). To build the framework yourself, run `./apple.sh` on a Mac (Xcode and rustup); the package then uses the local build.
 
 What the host and every player's emulator must do around it (name resolution, TLS, routing, the id token) is in [docs/embedding.md](docs/embedding.md). How it is built is in [docs/architecture.md](docs/architecture.md).
 

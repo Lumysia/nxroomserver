@@ -22,6 +22,7 @@
 - NPLN matchmaking: tickets with the same configuration and agreeing attributes meet in one session; capacity comes from the request or the configuration name, else 4.
 - ICE: the game is told STUN and TURN live at the NAT check's first address, port 3478, and each device answers its own game with `stun::Relay`; TURN data goes straight to the other member, so no relay runs on the host.
 
+- The Swift package lives at the repository root with a URL-and-checksum binary target per release, since SwiftPM can't depend on a subfolder of a repository or on a gitignored framework; the manifest takes a local `apple.sh` build when present, so one manifest serves development and releases. The Release workflow builds the framework once and pins the tag to that exact zip, because rebuilding gives different bytes and a different checksum.
 - The Swift package keeps the names `RoomServerKit` and `RoomServerFFI` and the C symbols keep the `roomserver_` prefix: they name the component, and the crate name carries the project name.
 
 ## Plain HTTP calls

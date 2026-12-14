@@ -12,7 +12,7 @@ struct Sink {
 }
 
 static SINK: Mutex<Option<Sink>> = Mutex::new(None);
-static RUNTIME: Mutex<Option<tokio::runtime::Runtime>> = Mutex::new(None);
+static RUNNING: Mutex<Option<(tokio::runtime::Runtime, crate::Server)>> = Mutex::new(None);
 static LOGGER: Once = Once::new();
 
 struct Logger;
@@ -63,21 +63,40 @@ pub unsafe extern "C" fn roomserver_start(
     else {
         return 0;
     };
-    let port = runtime
-        .block_on(crate::start(
-            SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
-            title_id,
-        ))
-        .map(|a| a.port());
-    *crate::sync::lock(&RUNTIME) = Some(runtime);
-    port.unwrap_or(0)
+    let Ok(server) = runtime.block_on(crate::start(
+        SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+        title_id,
+    )) else {
+        runtime.shutdown_background();
+        return 0;
+    };
+    let port = server.address.port();
+    *crate::sync::lock(&RUNNING) = Some((runtime, server));
+    port
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn roomserver_stop() {
-    if let Some(runtime) = crate::sync::lock(&RUNTIME).take() {
+    if let Some((runtime, _)) = crate::sync::lock(&RUNNING).take() {
         runtime.shutdown_background();
     }
+}
+
+/// Writes up to `capacity` accounts (the id token's `sub`) of players who share a game
+/// session with another player and returns how many there are; 0 when no server runs.
+///
+/// # Safety
+/// `accounts` points to `capacity` writable values (it may be null when `capacity` is 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn roomserver_matched(accounts: *mut u64, capacity: usize) -> usize {
+    let matched = match crate::sync::lock(&RUNNING).as_ref() {
+        Some((_, server)) => server.matched(),
+        None => return 0,
+    };
+    for (index, account) in matched.iter().take(capacity).enumerate() {
+        unsafe { *accounts.add(index) = *account };
+    }
+    matched.len()
 }
 
 /// # Safety

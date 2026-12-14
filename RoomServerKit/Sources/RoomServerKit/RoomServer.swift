@@ -29,6 +29,15 @@ public enum RoomServer {
         locked { sink = nil }
     }
 
+    public static func matched() -> Set<UInt64> {
+        var accounts = [UInt64](repeating: 0, count: 16)
+        while true {
+            let count = roomserver_matched(&accounts, accounts.count)
+            if count <= accounts.count { return Set(accounts.prefix(count)) }
+            accounts = [UInt64](repeating: 0, count: count)
+        }
+    }
+
     public static func natCheck(_ request: [UInt8], from: (address: UInt32, port: UInt16), to: (address: UInt32, port: UInt16),
                                 servers: (primary: UInt32, secondary: UInt32)) -> (reply: [UInt8], address: UInt32, port: UInt16)? {
         var reply = [UInt8](repeating: 0, count: 64)

@@ -10,7 +10,9 @@ pub mod titles;
 pub mod tls;
 mod websocket;
 
+use std::collections::BTreeSet;
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 pub struct Endpoints {
     pub server: (String, u16),
@@ -26,7 +28,20 @@ impl Default for Endpoints {
     }
 }
 
-pub async fn start(listen: SocketAddr, title_id: u64) -> std::io::Result<SocketAddr> {
+pub struct Server {
+    pub address: SocketAddr,
+    hub: Arc<server::Hub>,
+}
+
+impl Server {
+    /// The accounts (the id token's `sub`) of players who share a NEX session or an NPLN game
+    /// session with another player.
+    pub fn matched(&self) -> BTreeSet<u64> {
+        self.hub.matched()
+    }
+}
+
+pub async fn start(listen: SocketAddr, title_id: u64) -> std::io::Result<Server> {
     start_with(listen, title_id, Endpoints::default()).await
 }
 
@@ -34,7 +49,7 @@ pub async fn start_with(
     listen: SocketAddr,
     title_id: u64,
     endpoints: Endpoints,
-) -> std::io::Result<SocketAddr> {
+) -> std::io::Result<Server> {
     let listener = tokio::net::TcpListener::bind(listen).await?;
     let local = listener.local_addr()?;
     let acceptor = tls::acceptor().map_err(std::io::Error::other)?;
@@ -46,7 +61,10 @@ pub async fn start_with(
     );
     let npln_title = npln.title_for("").name.clone();
     let hub = server::Hub::new(npln);
-    tokio::spawn(server::serve(listener, hub, acceptor));
+    tokio::spawn(server::serve(listener, hub.clone(), acceptor));
     log::info!("serving {title_id:016x} (NEX) and {npln_title} (NPLN) on {local}");
-    Ok(local)
+    Ok(Server {
+        address: local,
+        hub,
+    })
 }
