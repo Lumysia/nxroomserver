@@ -2,7 +2,7 @@
 import Foundation
 import PackageDescription
 
-let release = (version: "0.4.0", checksum: "")
+let release = (version: "0.4.0", checksum: "c924c1c237b1eccfb35188f1b58182271d5572493cc745a644f9fdeb9a205e52")
 let built = "RoomServerKit/RoomServerFFI.xcframework"
 
 let package = Package(
