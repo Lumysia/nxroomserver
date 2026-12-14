@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.4.1
+
 - Two players who search at the same moment meet in one session: a session an automatch just made takes other automatch searches until its owner opens or closes participation. Nothing to do.
 
 ## 0.4.0
