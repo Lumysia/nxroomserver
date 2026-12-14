@@ -318,7 +318,7 @@ fn find_or_create(
             g.session().is_some_and(|s| {
                 s.game_mode == template.game_mode
                     && s.matchmake_system == template.matchmake_system
-                    && s.open_participation
+                    && s.open_to_automatch()
                     && s.system_password.is_empty()
                     && !s.user_password_enabled
             })
@@ -328,7 +328,13 @@ fn find_or_create(
     });
     let gid = match found {
         Some(g) => g.id,
-        None => state.gatherings.register(wanted, caller),
+        None => {
+            let mut wanted = wanted;
+            if let Some(s) = wanted.session_mut() {
+                s.awaiting_open = !s.open_participation;
+            }
+            state.gatherings.register(wanted, caller)
+        }
     };
     join(state, gid, caller, extra, message)?;
     Ok(gid)
@@ -422,7 +428,7 @@ pub fn call(
             let gid = r.u32()?;
             let g = owned_mut(state, gid, me)?;
             if let Some(s) = g.session_mut() {
-                s.open_participation = method == 2;
+                s.set_participation(method == 2);
             }
         }
         (protocol::MATCHMAKE_EXTENSION, 3) => {
@@ -749,7 +755,7 @@ pub fn call(
                     s.attribs = attribs;
                 }
                 if flags & 0x2 != 0 {
-                    s.open_participation = open;
+                    s.set_participation(open);
                 }
                 if flags & 0x4 != 0 {
                     s.application_buffer = buffer;
@@ -979,5 +985,33 @@ mod tests {
             state.matched_accounts().into_iter().collect::<Vec<_>>(),
             [0xa1, 0xb2]
         );
+    }
+
+    #[test]
+    fn a_search_finds_a_session_another_search_made_before_its_owner_opens_it() {
+        let mut state = State::default();
+        let search = || Gathering {
+            max_participants: 2,
+            ..Gathering::default()
+        };
+        let criteria = [SearchCriteria::default()];
+        let first = find_or_create(&mut state, 11, search(), &criteria, "", &[]).unwrap();
+        let browse = SearchCriteria {
+            exclude_locked: true,
+            ..SearchCriteria::default()
+        };
+        assert!(!browse.matches(get(&state, first).unwrap()));
+        let second = find_or_create(&mut state, 22, search(), &criteria, "", &[]).unwrap();
+        assert_eq!(first, second);
+
+        let third = find_or_create(&mut state, 33, search(), &[], "", &[]).unwrap();
+        assert_ne!(third, first);
+        owned_mut(&mut state, third, 33)
+            .unwrap()
+            .session_mut()
+            .unwrap()
+            .set_participation(false);
+        let fourth = find_or_create(&mut state, 44, search(), &[], "", &[]).unwrap();
+        assert_ne!(fourth, third);
     }
 }
