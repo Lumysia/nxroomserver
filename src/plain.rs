@@ -6,6 +6,7 @@ pub const BODY_LIMIT: usize = 64 << 20;
 pub struct Request {
     pub method: String,
     pub path: String,
+    pub headers: Vec<(String, String)>,
     pub content_type: String,
     pub body: Vec<u8>,
 }
@@ -125,7 +126,31 @@ fn files(files: &Files, request: Request, token: &str) -> Reply {
     }
 }
 
+fn describe(request: &Request) {
+    if !log::log_enabled!(log::Level::Debug) {
+        return;
+    }
+    let headers: Vec<String> = request
+        .headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {}", value.chars().take(48).collect::<String>()))
+        .collect();
+    let shown = &request.body[..request.body.len().min(2048)];
+    let body = match std::str::from_utf8(shown) {
+        Ok(text) => text.to_string(),
+        Err(_) => shown.iter().map(|b| format!("{b:02x}")).collect(),
+    };
+    log::debug!(
+        "{} {} [{}] {} bytes: {body}",
+        request.method,
+        request.path,
+        headers.join("; "),
+        request.body.len()
+    );
+}
+
 pub fn answer(npln: &crate::npln::Npln, request: Request) -> Option<Reply> {
+    describe(&request);
     use crate::npln::services::ugcstore::ATTACHMENT_PATH;
     use crate::services::OBJECT_PATH;
     if let Some(token) = request.path.strip_prefix(OBJECT_PATH) {
@@ -167,6 +192,7 @@ mod tests {
         let request = |method: &str| Request {
             method: method.into(),
             path: String::new(),
+            headers: Vec::new(),
             content_type: "multipart/form-data; boundary=XX".into(),
             body: body.to_vec(),
         };

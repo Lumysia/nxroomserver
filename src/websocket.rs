@@ -39,9 +39,16 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
         if length <= crate::plain::BODY_LIMIT {
             stream.read_exact(&mut body).await?;
         }
+        let headers = text
+            .lines()
+            .skip(1)
+            .filter_map(|line| line.split_once(':'))
+            .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_string()))
+            .collect();
         let request = crate::plain::Request {
             method: method.to_string(),
             path: path.to_string(),
+            headers,
             content_type: header("Content-Type").unwrap_or_default(),
             body,
         };

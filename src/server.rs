@@ -17,6 +17,8 @@ use crate::nex::stream::{Reader, Writer};
 use crate::services::{self, Caller, State};
 use crate::websocket;
 
+const HTTP2_PREFACE: &[u8] = b"PRI ";
+
 pub const AUTH_PORT: u8 = 1;
 pub const SECURE_PORT: u8 = 2;
 pub const SECURE_PID: u64 = 2;
@@ -128,8 +130,14 @@ async fn session(
         .accept(socket)
         .await
         .inspect_err(|e| info!("TLS with {peer} failed: {e}"))?;
-    if stream.get_ref().1.alpn_protocol() == Some(b"h2") {
-        crate::npln::serve(stream, peer, hub.npln.clone()).await;
+    let stream = crate::replay::Replay::after(stream, HTTP2_PREFACE.len()).await?;
+    if stream.seen() == HTTP2_PREFACE {
+        crate::npln::serve(
+            crate::placeholder::Filled::new(stream),
+            peer,
+            hub.npln.clone(),
+        )
+        .await;
         return Ok(());
     }
     let ws = match websocket::accept(stream, &hub.npln)

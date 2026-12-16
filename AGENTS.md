@@ -22,7 +22,7 @@ nxroomserver is the game server a room's host runs for the other players in the 
 - The C ABI and `RoomServerKit` are what embedders pin: every change to either adds a line to `CHANGELOG.md` in the same pull request, breaking ones marked **Breaking** with what to do.
 - Protocol code is written from licensed definitions and from facts (`nex-proto/PROVENANCE.md`, `npln-proto/PROVENANCE.md`): no code, keys, certificates or assets from Nintendo, nothing copied from unlicensed sources (the NintendoClients wiki, NPLN-Protocols), and no copied code under licences incompatible with AGPL-3.0-or-later. A NEX method's wire shape is never written by hand: it comes from `nex-proto/`.
 - The server trusts the room, not the game: whoever reaches it is already a room member, so logins accept any well-formed token and the player id comes from it. Nothing here talks to the internet.
-- One listener for everything a game reaches by name (port 443, NEX over WebSocket and NPLN over HTTP/2 chosen by ALPN), so the embedder routes one address.
+- One listener for everything a game reaches by name (port 443, NEX over WebSocket and NPLN over HTTP/2, told apart by the first bytes the client sends after TLS), so the embedder routes one address.
 - Records (rankings, DataStore and the like) live behind one module, `src/services/records.rs`, so a different backend replaces it without touching protocol code.
 - Per-title behaviour lives in `src/titles/` as a description over `src/blocks/`, never as title checks inside the protocol core or the blocks; a rule the blocks cannot say becomes a new block with its own test.
 - No dependency on any app, emulator or network library of an embedder: the host hands connections and NAT-check datagrams in through the ABI.

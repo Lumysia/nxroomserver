@@ -239,6 +239,17 @@ where
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default()
         .to_string();
+    let headers = request
+        .headers()
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.to_string(),
+                value.to_str().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
+    log::debug!("plain HTTP/2 {method} {path} for {host}: headers received, reading the body");
     let body = match request.into_body().collect().await {
         Ok(body) => body.to_bytes().to_vec(),
         Err(e) => {
@@ -249,6 +260,7 @@ where
     let asked = crate::plain::Request {
         method: method.to_string(),
         path: path.clone(),
+        headers,
         content_type,
         body,
     };

@@ -109,6 +109,7 @@ fn a_stored_object_is_found_rated_and_there_in_the_next_room() {
     let upload = crate::plain::Request {
         method: "POST".into(),
         path: path.clone(),
+        headers: Vec::new(),
         content_type: "application/octet-stream".into(),
         body: vec![9; 40],
     };
@@ -205,6 +206,7 @@ fn a_stored_object_is_found_rated_and_there_in_the_next_room() {
     let download = crate::plain::Request {
         method: "GET".into(),
         path: got.url.split_once(".net").unwrap().1.to_string(),
+        headers: Vec::new(),
         content_type: String::new(),
         body: Vec::new(),
     };

@@ -43,6 +43,7 @@ tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
 prost-reflect = "0.16.5"
 toml = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
+loona-hpack = "0.4"
 
 [build-dependencies]
 prost = "0.14.6"
