@@ -7,11 +7,12 @@
 | `src/nex/` | Protocol core: PRUDP Lite packets, RMC messages, Kerberos tickets, the wire types |
 | `src/server.rs`, `src/tls.rs`, `src/websocket.rs` | The listener: WebSocket over TLS with a certificate for the name each client asks for, signed by the room CA (`ca/room-ca.pem`), the virtual connections, the secure login |
 | `src/services/` | The protocols a game calls: ticket granting, secure connection, matchmaking and its notifications, NAT traversal, utility, records |
-| `src/npln/` | NPLN: gRPC over HTTP/2 on the same listener. `call.rs` reads the tenant and token of a request and logs every call, `token.rs` signs ES256 tokens, `services/` holds one file per standard service, `titles.rs` reads `npln-titles.json` |
+| `src/npln/` | NPLN: gRPC over HTTP/2 on the same listener. `call.rs` reads the tenant and token of a request and logs every call, `described.rs` serves the described services of `src/titles/` from their descriptors, `token.rs` signs ES256 tokens, `services/` holds one file per standard service, `titles.rs` reads `npln-titles.json` |
 | `npln-proto/`, `build.rs` | The NPLN protobuf files and their build-time compilation |
 | `src/natcheck.rs` | The NAT check answers (UDP 10025 and 10125) |
 | `src/stun.rs` | STUN and TURN answers for NPLN games' ICE step, kept per device |
-| `src/titles/` | One small module per game that needs more than the core; NEX games need none. `scarlet_violet.rs` is Pokémon Scarlet and Violet's NPLN timber services |
+| `src/blocks/` | What a game's own services are built from, knowing no game: named records, short codes, pairing, exchange, tallies and watches, run from a description |
+| `src/titles/` | One description per game that has services of its own (`docs/titles.md`); most games need none. `scarlet_violet.toml` is Pokémon Scarlet and Violet's timber services |
 | `src/ffi.rs`, `include/RoomServerFFI.h`, `RoomServerKit/` | The C ABI and the Swift package over it |
 
 ## How a room plays
