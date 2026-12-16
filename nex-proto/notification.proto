@@ -1,0 +1,24 @@
+
+struct NotificationEvent {
+	pid pid;
+	uint32 type;
+	pid param1 = 0;
+	pid param2 = 0;
+	string text = "";
+	
+	nex 30500 {
+		pid param3 = 0;
+	}
+	
+	nex 40000 {
+		revision 1 {
+			map<string, variant> map = {};
+		}
+	}
+}
+
+protocol Notification : 14 {
+	set noresponse;
+	
+	method process_notification_event(NotificationEvent event) {}
+}

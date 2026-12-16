@@ -1,0 +1,89 @@
+
+import matchmaking;
+
+enum SimpleSearchConditionOperator {
+	ANY = 0,
+	EQUAL = 1,
+	GREATER_THAN = 2,
+	LESS_THAN = 3,
+	GREATER_THAN_OR_EQUAL  = 4,
+	LESS_THAN_OR_EQUAL = 5
+}
+
+struct SimpleSearchObject {
+	uint32 id;
+	pid owner;
+	list<uint32> attributes;
+	qbuffer metadata;
+	uint32 community_id;
+	string community_code;
+	SimpleSearchDateTimeAttribute datetime;
+	
+	nex 40000 {
+		revision 1 {
+			uint32 liveliness_rate;
+			datetime liveliness_update_time;
+		}
+	}
+}
+
+struct SimpleSearchDateTimeAttribute {
+	uint32 start_daytime;
+	uint32 end_daytime;
+	uint32 start_time;
+	uint32 end_time;
+	datetime start_datetime;
+	datetime end_datetime;
+}
+
+struct SimpleSearchParam {
+	uint32 id = 0;
+	pid owner = 0;
+	list<SimpleSearchCondition> conditions = [];
+	string community_code = "";
+	ResultRange range;
+	datetime datetime = never;
+}
+
+struct SimpleSearchCondition {
+	uint32 value;
+	uint32 operator;
+}
+
+protocol MatchmakeExtension_MK8D : MatchmakeExtension {
+	method(54) create_simple_search_object(SimpleSearchObject object) {
+		uint32 id;
+	}
+	
+	method update_simple_search_object(uint32 id, SimpleSearchObject object) {}
+	method delete_simple_search_object(uint32 id) {}
+	
+	method search_simple_search_object(SimpleSearchParam param) {
+		list<SimpleSearchObject> objects;
+	}
+	
+	method search_simple_search_object_by_object_ids(list<uint32> ids) {
+		list<SimpleSearchObject> objects;
+	}
+	
+	method join_matchmake_session_with_extra_participants(uint32 gid, string join_message, bool ignore_blacklist, uint16 participation_count, uint32 extra_participants) {
+		buffer session_key;
+	}
+
+	method custom_get_simple_playing_session;
+	
+	method create_competition(SimpleSearchObject competition) {
+		SimpleSearchObject competition;
+	}
+	
+	method delete_competition(uint32 id) {}
+	method register_favorite_competition(uint32 id) {}
+	method unregister_favorite_competition(uint32 id) {}
+	
+	method get_favorite_competition() {
+		list<SimpleSearchObject> competitions;
+	}
+	
+	method get_team_participants;
+	method find_community_by_owner;
+}
