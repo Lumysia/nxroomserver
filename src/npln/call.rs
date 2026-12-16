@@ -249,6 +249,8 @@ where
             )
         })
         .collect();
+    // Said before the body is read: a request whose body never ends would otherwise leave no trace.
+    log::debug!("plain HTTP/2 {method} {path} for {host}: headers received, reading the body");
     let body = match request.into_body().collect().await {
         Ok(body) => body.to_bytes().to_vec(),
         Err(e) => {
