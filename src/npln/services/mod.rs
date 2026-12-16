@@ -40,7 +40,7 @@ pub struct State {
     pub ugc: ugcstore::Store,
     pub leaderboards: leaderboard::Boards,
     pub counters: globalcounter::Counters,
-    pub timber: crate::titles::scarlet_violet::Timber,
+    pub described: std::collections::BTreeMap<String, crate::blocks::Store>,
 }
 
 impl State {
@@ -101,8 +101,6 @@ pub fn routes(npln: &Arc<Npln>) -> Routes {
         .add_service(npln::matchmaking::v1::matchmaker_server::MatchmakerServer::new(matchmaking::MatchmakerService(npln.clone())))
         .add_service(npln::messaging::v1::messaging_server::MessagingServer::new(messaging::MessagingService(npln.clone())))
         .add_service(npln::ugcstore::v1::ugcstore_server::UgcstoreServer::new(ugcstore::UgcstoreService(npln.clone())))
-        .add_service(npln::ugcstore::v1::screening_server::ScreeningServer::new(ugcstore::ScreeningService(npln.clone())))
-        .add_service(npln::timber::v1::competition_service_server::CompetitionServiceServer::new(crate::titles::scarlet_violet::CompetitionService(npln.clone())))
-        .add_service(npln::timber::v1::trade_box_service_server::TradeBoxServiceServer::new(crate::titles::scarlet_violet::TradeBoxService(npln.clone())));
+        .add_service(npln::ugcstore::v1::screening_server::ScreeningServer::new(ugcstore::ScreeningService(npln.clone())));
     routes.routes()
 }

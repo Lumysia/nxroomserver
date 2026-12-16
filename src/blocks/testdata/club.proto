@@ -1,0 +1,189 @@
+syntax = "proto3";
+
+package made.club.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+service ClubService {
+  rpc GetClub(Named) returns (Club);
+  rpc CreateClub(CreateClubRequest) returns (Club);
+  rpc UpdateClub(UpdateClubRequest) returns (Club);
+  rpc DeleteClub(Named) returns (google.protobuf.Empty);
+  rpc ListClubs(ListClubsRequest) returns (ListClubsResponse);
+  rpc FindClub(Named) returns (Found);
+  rpc OpenClub(OpenClubRequest) returns (Opened);
+  rpc CloseClub(Named) returns (Club);
+  rpc JoinClub(JoinClubRequest) returns (Member);
+  rpc BatchJoinClub(BatchJoinClubRequest) returns (BatchJoinClubResponse);
+  rpc Ready(ReadyRequest) returns (Member);
+  rpc Rest(Named) returns (Member);
+  rpc GetSeat(Named) returns (Seat);
+  rpc PutSeat(PutSeatRequest) returns (Seat);
+  rpc WatchSeat(Named) returns (stream Tick);
+  rpc Offer(OfferRequest) returns (Gift);
+  rpc Withdraw(Named) returns (google.protobuf.Empty);
+  rpc WatchGift(Named) returns (stream GiftNews);
+  rpc CreateCard(CreateCardRequest) returns (Card);
+  rpc StartRound(StartRoundRequest) returns (Round);
+  rpc EndRound(Named) returns (Round);
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  CASUAL = 1;
+  LEAGUE = 2;
+}
+
+message Club {
+  string name = 1;
+  string code = 2;
+  Level level = 3;
+  bool open = 4;
+  int32 members = 5;
+  string motto = 6;
+  string founder = 7;
+  google.protobuf.Timestamp create_time = 8;
+  google.protobuf.Timestamp update_time = 9;
+  google.protobuf.Timestamp close_time = 10;
+  int32 seats = 11;
+}
+
+message Member {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    IDLE = 1;
+    READY = 2;
+  }
+  string name = 1;
+  State state = 2;
+  bytes deck = 3;
+  bool closed = 4;
+}
+
+message Seat {
+  message Empty {}
+  string name = 1;
+  string etag = 2;
+  google.protobuf.Timestamp update_time = 3;
+  oneof told {
+    string table = 4;
+    Empty none = 5;
+  }
+}
+
+message Gift {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    OFFERED = 1;
+    GIVEN = 2;
+  }
+  string name = 1;
+  State state = 2;
+  bytes item = 3;
+}
+
+message Card {
+  message Totals {
+    int32 rounds = 1;
+    int32 forfeits = 2;
+  }
+  string name = 1;
+  Totals totals = 2;
+}
+
+message Round {
+  string name = 1;
+  bool forfeit = 2;
+}
+
+message Named {
+  string name = 1;
+  string etag = 2;
+}
+
+message CreateClubRequest {
+  string parent = 1;
+  Club club = 2;
+  string club_id = 3;
+}
+
+message UpdateClubRequest {
+  Club club = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message ListClubsRequest {
+  repeated Level levels = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListClubsResponse {
+  repeated Club clubs = 1;
+  string next_page_token = 2;
+}
+
+message Found {
+  string name = 1;
+  string club = 2;
+}
+
+message OpenClubRequest {
+  Club club = 1;
+  Member member = 2;
+}
+
+message Opened {
+  Club club = 1;
+  Member member = 2;
+}
+
+message JoinClubRequest {
+  string parent = 1;
+  Member member = 2;
+}
+
+message BatchJoinClubRequest {
+  string parent = 1;
+  repeated JoinClubRequest requests = 2;
+}
+
+message BatchJoinClubResponse {
+  repeated Member members = 1;
+}
+
+message Deck {
+  bytes value = 1;
+}
+
+message ReadyRequest {
+  string name = 1;
+  Deck deck = 2;
+}
+
+message PutSeatRequest {
+  Seat seat = 1;
+}
+
+message Tick {}
+
+message OfferRequest {
+  Gift gift = 1;
+}
+
+message GiftNews {
+  Gift gift = 1;
+  bool given = 2;
+  Tick waiting = 3;
+}
+
+message CreateCardRequest {
+  Card card = 1;
+}
+
+message StartRoundRequest {
+  string parent = 1;
+  Round round = 2;
+}

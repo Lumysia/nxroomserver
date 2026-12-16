@@ -15,7 +15,7 @@
 - Every mutex is taken through `sync::lock`, which takes back a poisoned lock: each update leaves the shared state usable, and one panicking task must not bring down the room server inside the app.
 
 - NPLN and NEX share port 443, chosen by ALPN (`h2` is NPLN); HTTP/2 requests that are not gRPC get the same plain 503 as HTTP/1 ones, except UGC attachments under `/npln-ugc/`.
-- Every standard NPLN service is served for every title; a title's own services are a module in `src/titles/` served to any caller (only the games that define them call them, so a second tenant or a new build of one is not left out), and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
+- Every standard NPLN service is served for every title; a title's own services are a description in `src/titles/` served to any caller (only the games that define them call them, so a second tenant or a new build of one is not left out), and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
 - NPLN identities are minted by the server from the engine's id token (same `sub`/`di` rule as NEX), ES256 tokens signed by a key made at start; friends are the room's other players.
 - Signed-in room players can discover non-public sessions in their tenant because the room is their friend group. Friend lists and session searches identify a player by PID across ordinary and prearranged users. Joining and managing a session still use the individual user ID.
 - NPLN game sessions name `gamesync.lp1.npln.srv.nintendo.net:443` as their gamesync host: a Nintendo name, so the embedder's routing sends it to the server and its TLS trusts it, whichever name the game then sends as SNI.
@@ -32,6 +32,16 @@
 - A kept record is the service's own bytes under the game's own names (NPLN resource names, NEX principal ids), unread by the embedder: the ids a game stored inside its data stay valid in the next room because a player's ids come from the account and device alone.
 - A record belongs to the account it was first told under: the player its name or holder names when that player is signed in, else whoever wrote it; a record given back keeps the owner it came with, so a friend's record is never told as someone else's.
 - Changes queue from the server's start and one task hands them to the embedder's callback, so the callback never runs under a server lock.
+
+## A game's own services
+
+- A game's own services are data, not code: a description maps each call onto shared blocks (`docs/titles.md`). NPLN services follow Google's resource-oriented API rules (standard methods on named resources, field masks, etags, page tokens), so most calls are the same few moves and only the rules differ per game.
+- Looked at first: Pretendo splits protocol definitions, shared handlers and a per-game server that wires them with hook functions, and openpak/npln has a Go module per title; both keep code per game. GripMock serves gRPC from descriptors and stub files but has no records. Taken from them: the split, with the per-game part as a description.
+- Described services are served from the compiled descriptors with prost-reflect's dynamic messages (Apache-2.0, already in the build through protox) behind a tonic codec, so a new game adds no generated handlers. The generated types stay for the tests' clients.
+- A description has no conditions or expressions: a rule that needs one becomes a named block with its own test. A small vocabulary can be checked whole against the descriptors when a description is read.
+- Descriptions are TOML: one call per line reads as a table, and the file is checked at start, so a mistake fails the tests and not a game.
+- Every change to a versioned record wakes its watchers except the one a rule marks silent (a pairing key taken back): a watcher compares versions, so a wake-up without a new version tells it nothing.
+- Records of described services belong to the room: kept records stay with the standard services until a real game shows what a game expects to find again.
 
 ## Plain HTTP calls
 

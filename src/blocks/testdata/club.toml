@@ -1,0 +1,84 @@
+package = "made.club.v1"
+
+[records.club]
+message = "Club"
+collection = "clubs"
+parent = "tenant"
+stamp = { create = ["create_time", "update_time"], update = ["update_time"] }
+fixed = ["create_time", "code"]
+mutable = ["motto", "open"]
+code = { field = "code", digits = 4 }
+
+[records.club.standing]
+field = "level"
+values = ["LEAGUE"]
+set = { open = true, motto = "the league", seats = 100 }
+
+[records.member]
+message = "Member"
+collection = "members"
+parent = "club"
+count = "members"
+id = "caller"
+defaults = { state = "IDLE" }
+
+[records.member.pair]
+when = { state = "READY" }
+size = 2
+key = { record = "seat", field = "table" }
+
+[records.seat]
+message = "Seat"
+singleton = "seat"
+parent = "member"
+on_demand = true
+version = "etag"
+stamp = { update = ["update_time"] }
+
+[records.gift]
+message = "Gift"
+collection = "gifts"
+parent = "user"
+
+[records.gift.exchange]
+when = { state = "OFFERED" }
+swap = ["item"]
+set = { state = "GIVEN" }
+
+[records.card]
+message = "Card"
+singleton = "card"
+parent = "user"
+given_name = true
+
+[records.round]
+message = "Round"
+collection = "rounds"
+
+[records.round.finish]
+tally = "card"
+count = "totals.rounds"
+flags = { forfeit = "totals.forfeits" }
+
+[calls.ClubService]
+GetClub = { do = "get", record = "club" }
+CreateClub = { do = "create", record = "club", from = "club", id = "club_id" }
+UpdateClub = { do = "update", record = "club", from = "club", mask = "update_mask" }
+DeleteClub = { do = "delete", record = "club", with = ["member"], unless = { open = true }, strict = true }
+ListClubs = { do = "list", record = "club", where = { level = "request.levels" }, reply = { clubs = "records", next_page_token = "next" } }
+FindClub = { do = "code", record = "club", reply = { name = "request.name", club = "record.name" } }
+OpenClub = { do = "host", record = "club", from = "club", set = { open = true }, member = "member", member_from = "member", owner = "founder", reply = { club = "record", member = "member" } }
+CloseClub = { do = "set", record = "club", set = { open = false, close_time = "now" }, children = { member = { closed = true } } }
+JoinClub = { do = "create", record = "member", from = "member" }
+BatchJoinClub = { do = "create", record = "member", each = "requests", from = "member", reply = { members = "records" } }
+Ready = { do = "set", record = "member", set = { state = "READY", deck = "request.deck.value" } }
+Rest = { do = "set", record = "member", set = { state = "IDLE" } }
+GetSeat = { do = "get", record = "seat" }
+PutSeat = { do = "update", record = "seat", from = "seat" }
+WatchSeat = { do = "watch", record = "seat", change = {} }
+Offer = { do = "create", record = "gift", from = "gift", set = { state = "OFFERED" } }
+Withdraw = { do = "set", record = "seat", etag = "etag", set = { none = {} } }
+WatchGift = { do = "watch", record = "gift", until = { state = "GIVEN" }, done = { gift = "record", given = true }, idle = { waiting = {} } }
+CreateCard = { do = "create", record = "card", from = "card" }
+StartRound = { do = "create", record = "round", from = "round" }
+EndRound = { do = "finish", record = "round" }

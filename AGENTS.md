@@ -4,11 +4,11 @@ nxroomserver is the game server a room's host runs for the other players in the 
 
 ## Layout
 
-- `src/nex/`: the NEX protocol core (PRUDP Lite, RMC, Kerberos tickets, wire types). `src/services/`: the NEX protocols games call. `src/titles/`: one small module per game that needs more than the core.
+- `src/nex/`: the NEX protocol core (PRUDP Lite, RMC, Kerberos tickets, wire types). `src/services/`: the NEX protocols games call. `src/blocks/`: what a game's own services are built from (records, codes, pairing, exchange, watches), knowing no game. `src/titles/`: one description per game that has services of its own, no code (`docs/titles.md`).
 - `src/server.rs`, `src/tls.rs`, `src/websocket.rs`: the listener (WebSocket over TLS, a certificate per asked name signed by the room CA in `ca/room-ca.pem`) and the connections on it. `src/natcheck.rs`: the NAT check answers.
 - `src/ffi.rs` and `include/RoomServerFFI.h`: the C ABI, the only API embedders outside Rust see. `RoomServerKit/` holds the Swift sources over it, and the root `Package.swift` is the Swift package: it uses the framework `apple.sh` built when one is there and the current release's otherwise. `apple.sh` builds `RoomServerFFI.xcframework` into `RoomServerKit/` (macOS and iOS, device and simulator); `APPLE_PLATFORMS` (any of `macos ios ios-sim`, all when empty) limits the slices; it needs macOS with Xcode and rustup, the devcontainer covers the Rust side only.
 - `examples/serve.rs` runs a server on a local port; `tests/client.py` drives it with the NintendoClients library.
-- `docs/architecture.md`: how it is built and why. `docs/embedding.md`: what a host must do around it. `docs/decisions.md`: implementation choices. `docs/queue.md`: known gaps. `CHANGELOG.md`: every change embedders must know about.
+- `docs/architecture.md`: how it is built and why. `docs/embedding.md`: what a host must do around it. `docs/titles.md`: how a game's own services are described. `docs/decisions.md`: implementation choices. `docs/queue.md`: known gaps. `CHANGELOG.md`: every change embedders must know about.
 
 ## Checks
 
@@ -24,7 +24,7 @@ nxroomserver is the game server a room's host runs for the other players in the 
 - The server trusts the room, not the game: whoever reaches it is already a room member, so logins accept any well-formed token and the player id comes from it. Nothing here talks to the internet.
 - One listener for everything a game reaches by name (port 443, NEX over WebSocket and NPLN over HTTP/2 chosen by ALPN), so the embedder routes one address.
 - Records (rankings, DataStore and the like) live behind one module, `src/services/records.rs`, so a different backend replaces it without touching protocol code.
-- Per-title behaviour lives in `src/titles/`, never as title checks inside the protocol core.
+- Per-title behaviour lives in `src/titles/` as a description over `src/blocks/`, never as title checks inside the protocol core or the blocks; a rule the blocks cannot say becomes a new block with its own test.
 - No dependency on any app, emulator or network library of an embedder: the host hands connections and NAT-check datagrams in through the ABI.
 
 ## Working on the project
