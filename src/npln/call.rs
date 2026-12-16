@@ -233,42 +233,36 @@ where
     let path = request.uri().path().to_string();
     let method = request.method().clone();
     let host = request.uri().host().unwrap_or_default().to_string();
-    let Some(token) = path.strip_prefix(super::services::ugcstore::ATTACHMENT_PATH) else {
-        info!("plain HTTP/2 {method} {path} for {host}, answered 503");
-        return plain(503, "", Vec::new());
-    };
-    let token = token.to_string();
-    let mime = request
+    let content_type = request
         .headers()
         .get("content-type")
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default()
         .to_string();
-    let code = match (method.as_str(), token.strip_prefix("upload/")) {
-        ("PUT" | "POST", Some(upload)) => match request.into_body().collect().await {
-            Ok(body) => {
-                if npln.upload(upload, &mime, body.to_bytes().to_vec()) {
-                    200
-                } else {
-                    404
-                }
-            }
-            Err(e) => {
-                info!("NPLN upload {path} failed: {e}");
-                400
-            }
-        },
-        ("GET", None) => match npln.attachment(&token) {
-            Some((mime, body)) => {
-                info!("NPLN attachment GET {path} -> 200");
-                return plain(200, &mime, body);
-            }
-            None => 404,
-        },
-        _ => 405,
+    let body = match request.into_body().collect().await {
+        Ok(body) => body.to_bytes().to_vec(),
+        Err(e) => {
+            info!("plain HTTP/2 {method} {path} failed: {e}");
+            return plain(400, "", Vec::new());
+        }
     };
-    info!("NPLN attachment {method} {path} -> {code}");
-    plain(code, "", Vec::new())
+    let asked = crate::plain::Request {
+        method: method.to_string(),
+        path: path.clone(),
+        content_type,
+        body,
+    };
+    match crate::plain::answer(npln, asked) {
+        Some(reply) => {
+            info!("plain HTTP/2 {method} {path} -> {}", reply.code);
+            let mime = reply.mime().to_string();
+            plain(reply.code, &mime, reply.body)
+        }
+        None => {
+            info!("plain HTTP/2 {method} {path} for {host}, answered 503");
+            plain(503, "", Vec::new())
+        }
+    }
 }
 
 #[cfg(test)]

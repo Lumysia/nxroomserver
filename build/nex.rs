@@ -480,7 +480,11 @@ fn default_expr(field: &Field) -> String {
 
 fn structure(out: &mut String, s: &Structure) {
     let name = &s.name;
-    writeln!(out, "#[derive(Debug, Clone, PartialEq)]\npub struct {name} {{").unwrap();
+    writeln!(
+        out,
+        "#[derive(Debug, Clone, PartialEq)]\npub struct {name} {{"
+    )
+    .unwrap();
     writeln!(out, "    pub revision: u8,").unwrap();
     if let Some(parent) = &s.parent {
         writeln!(out, "    pub base: {parent},").unwrap();
@@ -488,7 +492,11 @@ fn structure(out: &mut String, s: &Structure) {
     for f in &s.fields {
         writeln!(out, "    pub {}: {},", ident(&f.name), rust_type(&f.kind)).unwrap();
     }
-    writeln!(out, "}}\nimpl Default for {name} {{\n    fn default() -> Self {{\n        Self {{").unwrap();
+    writeln!(
+        out,
+        "}}\nimpl Default for {name} {{\n    fn default() -> Self {{\n        Self {{"
+    )
+    .unwrap();
     writeln!(out, "            revision: 0,").unwrap();
     if s.parent.is_some() {
         writeln!(out, "            base: Default::default(),").unwrap();
@@ -497,40 +505,60 @@ fn structure(out: &mut String, s: &Structure) {
         writeln!(out, "            {}: {},", ident(&f.name), default_expr(f)).unwrap();
     }
     writeln!(out, "        }}\n    }}\n}}").unwrap();
-    writeln!(out, "impl Structure for {name} {{\n    const NAME: &'static str = {name:?};").unwrap();
+    writeln!(
+        out,
+        "impl Structure for {name} {{\n    const NAME: &'static str = {name:?};"
+    )
+    .unwrap();
     writeln!(out, "    fn read(r: &mut Reader) -> Decoded<Self> {{").unwrap();
     if s.parent.is_some() {
         writeln!(out, "        let base = Structure::read(r)?;").unwrap();
     }
-    writeln!(out, "        r.structure(|r, revision| {{\n            let _ = &r;").unwrap();
-    writeln!(out, "            let mut v = Self {{ revision, ..Default::default() }};").unwrap();
+    writeln!(
+        out,
+        "        r.structure(|r, revision| {{\n            let _ = &r;"
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "            let mut v = Self {{ revision, ..Default::default() }};"
+    )
+    .unwrap();
     if s.parent.is_some() {
         writeln!(out, "            v.base = base;").unwrap();
     }
     for f in &s.fields {
         let read = read_expr(&f.kind);
-        if f.revision > 0 {
-            writeln!(
-                out,
-                "            if revision >= {} {{ v.{} = {read}; }}",
-                f.revision,
-                ident(&f.name)
-            )
-            .unwrap();
-        } else {
-            writeln!(out, "            v.{} = {read};", ident(&f.name)).unwrap();
-        }
+        let since = match f.revision {
+            0 => String::new(),
+            wanted => format!("revision >= {wanted} && "),
+        };
+        writeln!(
+            out,
+            "            if {since}!r.is_empty() {{ v.{} = {read}; }}",
+            ident(&f.name)
+        )
+        .unwrap();
     }
     writeln!(out, "            Ok(v)\n        }})\n    }}").unwrap();
     writeln!(out, "    fn write(&self, w: &mut Writer) {{").unwrap();
     if s.parent.is_some() {
         writeln!(out, "        self.base.write(w);").unwrap();
     }
-    writeln!(out, "        w.structure(self.revision, |w| {{\n            let _ = &w;").unwrap();
+    writeln!(
+        out,
+        "        w.structure(self.revision, |w| {{\n            let _ = &w;"
+    )
+    .unwrap();
     for f in &s.fields {
         let write = write_stmt(&f.kind, &format!("(&self.{})", ident(&f.name)));
         if f.revision > 0 {
-            writeln!(out, "            if self.revision >= {} {{ {write} }}", f.revision).unwrap();
+            writeln!(
+                out,
+                "            if self.revision >= {} {{ {write} }}",
+                f.revision
+            )
+            .unwrap();
         } else {
             writeln!(out, "            {write}").unwrap();
         }
@@ -581,14 +609,33 @@ fn write_all(fields: &[Field], value: &str) -> String {
 
 fn protocol(out: &mut String, p: &Protocol, id: u16) {
     let module = snake(&p.name);
-    writeln!(out, "pub mod {module} {{\n    #![allow(unused_imports)]\n    use super::*;").unwrap();
-    writeln!(out, "    pub const ID: u16 = {id};\n    pub const NAME: &str = {:?};", p.name).unwrap();
+    writeln!(
+        out,
+        "pub mod {module} {{\n    #![allow(unused_imports)]\n    use super::*;"
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "    pub const ID: u16 = {id};\n    pub const NAME: &str = {:?};",
+        p.name
+    )
+    .unwrap();
     writeln!(out, "    pub mod method {{").unwrap();
     for m in &p.methods {
-        writeln!(out, "        pub const {}: u32 = {};", m.name.to_ascii_uppercase(), m.id).unwrap();
+        writeln!(
+            out,
+            "        pub const {}: u32 = {};",
+            m.name.to_ascii_uppercase(),
+            m.id
+        )
+        .unwrap();
     }
     writeln!(out, "    }}").unwrap();
-    writeln!(out, "    pub fn method_name(id: u32) -> Option<&'static str> {{\n        Some(match id {{").unwrap();
+    writeln!(
+        out,
+        "    pub fn method_name(id: u32) -> Option<&'static str> {{\n        Some(match id {{"
+    )
+    .unwrap();
     for m in &p.methods {
         writeln!(out, "            {} => {:?},", m.id, m.name).unwrap();
     }
@@ -614,22 +661,43 @@ fn protocol(out: &mut String, p: &Protocol, id: u16) {
     writeln!(out, "    }}").unwrap();
 
     writeln!(out, "    pub fn dispatch(h: &mut impl Handler, method: u32, r: &mut Reader, w: &mut Writer) -> Option<Result<(), u32>> {{").unwrap();
-    writeln!(out, "        let _ = (&h, &r, &w);\n        Some(match method {{").unwrap();
+    writeln!(
+        out,
+        "        let _ = (&h, &r, &w);\n        Some(match method {{"
+    )
+    .unwrap();
     for m in &p.methods {
         match &m.shape {
             None => writeln!(out, "            {} => Err(NOT_IMPLEMENTED),", m.id).unwrap(),
             Some((request, response)) => {
                 writeln!(out, "            {} => (|| {{", m.id).unwrap();
                 for f in request {
-                    writeln!(out, "                let a_{} = {};", f.name, read_expr(&f.kind)).unwrap();
+                    writeln!(
+                        out,
+                        "                let a_{}: {} = if r.is_empty() {{ Default::default() }} else {{ {} }};",
+                        f.name,
+                        rust_type(&f.kind),
+                        read_expr(&f.kind)
+                    )
+                    .unwrap();
                 }
                 let args = request
                     .iter()
                     .map(|f| format!("a_{}", f.name))
                     .collect::<Vec<_>>()
                     .join(", ");
-                writeln!(out, "                let out = h.{}({args})?;", ident(&m.name)).unwrap();
-                writeln!(out, "                let _ = &out;\n                {}", write_all(response, "out")).unwrap();
+                writeln!(
+                    out,
+                    "                let out = h.{}({args})?;",
+                    ident(&m.name)
+                )
+                .unwrap();
+                writeln!(
+                    out,
+                    "                let _ = &out;\n                {}",
+                    write_all(response, "out")
+                )
+                .unwrap();
                 writeln!(out, "                Ok(())\n            }})(),").unwrap();
             }
         }
@@ -687,7 +755,10 @@ pub fn generate(source: &Path, target: &Path) -> Result<(), Box<dyn std::error::
         };
         let mut definitions = Definitions::default();
         parser.file(&mut definitions);
-        let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        let name = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
         files.push((name.to_string(), definitions));
     }
     let ids: BTreeMap<String, u16> = files
@@ -697,7 +768,11 @@ pub fn generate(source: &Path, target: &Path) -> Result<(), Box<dyn std::error::
         .collect();
     let mut out = String::new();
     for (file, definitions) in &files {
-        writeln!(out, "pub mod {file} {{\n    #![allow(unused_imports)]\n    use crate::nex::wire::*;").unwrap();
+        writeln!(
+            out,
+            "pub mod {file} {{\n    #![allow(unused_imports)]\n    use crate::nex::wire::*;"
+        )
+        .unwrap();
         for import in &definitions.imports {
             writeln!(out, "    pub use super::{import}::*;").unwrap();
         }
@@ -712,9 +787,12 @@ pub fn generate(source: &Path, target: &Path) -> Result<(), Box<dyn std::error::
             structure(&mut out, s);
         }
         for p in &definitions.protocols {
-            let id = p
-                .id
-                .or_else(|| p.parent.as_ref().and_then(|parent| ids.get(parent).copied()))
+            let id =
+                p.id.or_else(|| {
+                    p.parent
+                        .as_ref()
+                        .and_then(|parent| ids.get(parent).copied())
+                })
                 .ok_or_else(|| format!("protocol {} has no id", p.name))?;
             protocol(&mut out, p, id);
         }

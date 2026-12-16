@@ -57,6 +57,17 @@ fn room_ca_params() -> Result<CertificateParams, Error> {
     Ok(params)
 }
 
+pub fn room_ca_der() -> Option<Vec<u8>> {
+    use base64::Engine;
+    let encoded: String = ROOM_CA_PEM
+        .lines()
+        .filter(|line| !line.starts_with("-----"))
+        .collect();
+    base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .ok()
+}
+
 pub fn room_ca_pem() -> Result<String, Error> {
     Ok(room_ca_params()?.self_signed(&room_ca_key()?)?.pem())
 }

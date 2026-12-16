@@ -31,52 +31,44 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
         let line = text.lines().next().unwrap_or("").to_string();
         let mut parts = line.split(' ');
         let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-        if let Some(token) = path.strip_prefix(crate::npln::services::ugcstore::ATTACHMENT_PATH) {
-            let length = header("Content-Length")
-                .and_then(|l| l.parse::<usize>().ok())
-                .unwrap_or(0);
-            let reply = match (method, token.strip_prefix("upload/")) {
-                ("PUT" | "POST", Some(upload)) if length <= 64 << 20 => {
-                    let mut body = vec![0; length];
-                    stream.read_exact(&mut body).await?;
-                    let mime = header("Content-Type").unwrap_or_default();
-                    if npln.upload(upload, &mime, body) {
-                        (200, String::new(), Vec::new())
-                    } else {
-                        (404, String::new(), Vec::new())
-                    }
-                }
-                ("GET", None) => match npln.attachment(token) {
-                    Some((mime, body)) => (200, mime, body),
-                    None => (404, String::new(), Vec::new()),
-                },
-                _ => (405, String::new(), Vec::new()),
-            };
-            let (code, mime, body) = reply;
-            let mime = if mime.is_empty() {
-                "application/octet-stream".to_string()
-            } else {
-                mime
-            };
-            let head = format!(
-                "HTTP/1.1 {code} {}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                if code == 200 { "OK" } else { "Error" },
-                body.len()
-            );
-            stream.write_all(head.as_bytes()).await?;
-            stream.write_all(&body).await?;
-            stream.shutdown().await.ok();
-            log::info!("NPLN attachment {method} {path} -> {code}");
-            return Ok(None);
-        }
         let host = header("Host").unwrap_or_default();
-        stream
-            .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-            .await?;
+        let length = header("Content-Length")
+            .and_then(|l| l.parse::<usize>().ok())
+            .unwrap_or(0);
+        let mut body = vec![0; length.min(crate::plain::BODY_LIMIT)];
+        if length <= crate::plain::BODY_LIMIT {
+            stream.read_exact(&mut body).await?;
+        }
+        let request = crate::plain::Request {
+            method: method.to_string(),
+            path: path.to_string(),
+            content_type: header("Content-Type").unwrap_or_default(),
+            body,
+        };
+        let reply = (length <= crate::plain::BODY_LIMIT)
+            .then(|| crate::plain::answer(npln, request))
+            .flatten();
+        let Some(reply) = reply else {
+            stream
+                .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .await?;
+            stream.shutdown().await.ok();
+            return Err(std::io::Error::other(format!(
+                "plain HTTP \"{line}\" for {host}, answered 503"
+            )));
+        };
+        let head = format!(
+            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            reply.code,
+            if reply.code == 200 { "OK" } else { "Error" },
+            reply.mime(),
+            reply.body.len()
+        );
+        stream.write_all(head.as_bytes()).await?;
+        stream.write_all(&reply.body).await?;
         stream.shutdown().await.ok();
-        return Err(std::io::Error::other(format!(
-            "plain HTTP \"{line}\" for {host}, answered 503"
-        )));
+        log::info!("plain HTTP {method} {path} -> {}", reply.code);
+        return Ok(None);
     };
     let accept = base64::engine::general_purpose::STANDARD
         .encode(Sha1::from(format!("{key}{GUID}")).digest().bytes());

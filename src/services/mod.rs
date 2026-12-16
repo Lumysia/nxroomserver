@@ -1,10 +1,17 @@
 mod auth;
-mod gathering;
+mod datastore;
 mod matchmaking;
+mod messaging;
+mod misc;
 mod nat;
+mod notify;
+mod ranking;
+mod ranking2;
 mod records;
+mod referee;
 mod secure;
 mod utility;
+mod variants;
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -12,32 +19,17 @@ use std::sync::Arc;
 use log::info;
 use tokio::sync::mpsc;
 
+use crate::nex::proto;
 use crate::nex::result;
 use crate::nex::stream::{DecodeError, Reader, Writer};
 use crate::nex::types::StationUrl;
 use crate::server::{AUTH_PORT, Hub, Push};
 
 pub use auth::player_id;
+pub use datastore::OBJECT_PATH;
 pub use matchmaking::Gatherings;
 pub use records::take;
-
-pub mod protocol {
-    pub const NAT_TRAVERSAL: u16 = 3;
-    pub const TICKET_GRANTING: u16 = 10;
-    pub const SECURE_CONNECTION: u16 = 11;
-    pub const NOTIFICATIONS: u16 = 14;
-    pub const HEALTH: u16 = 18;
-    pub const MATCH_MAKING: u16 = 21;
-    pub const MESSAGING: u16 = 23;
-    pub const ACCOUNT_MANAGEMENT: u16 = 25;
-    pub const MATCH_MAKING_EXT: u16 = 50;
-    pub const MATCHMAKE_EXTENSION: u16 = 109;
-    pub const UTILITY: u16 = 110;
-    pub const RANKING: u16 = 112;
-    pub const DATA_STORE: u16 = 115;
-    pub const SUBSCRIBER: u16 = 121;
-    pub const RANKING2: u16 = 122;
-}
+pub use variants::Variant;
 
 pub struct Caller {
     pub pid: u64,
@@ -54,8 +46,14 @@ pub struct Client {
 pub struct State {
     pub clients: HashMap<u32, Client>,
     pub gatherings: Gatherings,
-    pub records: records::Records,
     pub accounts: HashMap<u64, u64>,
+    pub ranking: ranking::Boards,
+    pub ranking2: ranking2::Boards,
+    pub datastore: datastore::Store,
+    pub messaging: messaging::Mailboxes,
+    pub referee: referee::Rounds,
+    pub utility: utility::UniqueIds,
+    pub misc: misc::Misc,
 }
 
 impl State {
@@ -64,6 +62,30 @@ impl State {
             .iter()
             .find(|(_, c)| c.pid == pid)
             .map(|(cid, _)| *cid)
+    }
+
+    pub fn account_of(&self, pid: u64) -> Option<u64> {
+        self.accounts
+            .iter()
+            .find(|(_, p)| **p == pid)
+            .map(|(account, _)| *account)
+    }
+
+    pub fn players(&self) -> Vec<u64> {
+        let mut pids: Vec<u64> = self.clients.values().map(|c| c.pid).collect();
+        pids.sort_unstable();
+        pids.dedup();
+        pids
+    }
+
+    pub fn push(&self, pid: u64, protocol: u16, method: u32, body: &[u8]) {
+        for client in self.clients.values().filter(|c| c.pid == pid) {
+            let _ = client.push.send(Push::Call {
+                protocol,
+                method,
+                body: body.to_vec(),
+            });
+        }
     }
 
     pub fn matched_accounts(&self) -> BTreeSet<u64> {
@@ -77,12 +99,94 @@ impl State {
     }
 }
 
+pub struct Call<'a> {
+    pub hub: &'a Hub,
+    pub state: &'a mut State,
+    pub me: u64,
+    pub cid: u32,
+}
+
 pub type Outcome = Result<Vec<u8>, u32>;
+pub type Handled = Result<(), u32>;
 
 impl From<DecodeError> for u32 {
     fn from(_: DecodeError) -> u32 {
         result::INVALID_ARGUMENT
     }
+}
+
+pub struct Served {
+    pub id: u16,
+    pub name: &'static str,
+    pub method_name: fn(u32) -> Option<&'static str>,
+    pub dispatch: fn(&mut Call, u32, &mut Reader, &mut Writer) -> Option<Handled>,
+}
+
+macro_rules! serve {
+    ($($file:ident :: $protocol:ident),* $(,)?) => {
+        &[$(crate::services::Served {
+            id: crate::nex::proto::$file::$protocol::ID,
+            name: crate::nex::proto::$file::$protocol::NAME,
+            method_name: crate::nex::proto::$file::$protocol::method_name,
+            dispatch: |call, method, r, w| {
+                crate::nex::proto::$file::$protocol::dispatch(call, method, r, w)
+            },
+        }),*]
+    };
+}
+
+const COMMON: &[Served] = serve![
+    secure::secure_connection,
+    nattraversal::nat_traversal,
+    health::health,
+    monitoring::monitoring,
+    matchmaking::match_making,
+    matchmaking::match_making_ext,
+    matchmaking::matchmake_extension,
+    matchmaking::matchmake_referee,
+    messaging::messaging,
+    messaging::message_delivery,
+    account::account,
+    utility::utility,
+    ranking::ranking,
+    ranking2::ranking2,
+    datastore::data_store,
+    debug::debug,
+    remotelog::remote_log_device,
+    screening::screening,
+    aauser::aa_user,
+];
+
+fn served(variant: Variant, protocol: u16) -> impl Iterator<Item = &'static Served> {
+    variants::served(variant)
+        .iter()
+        .chain(COMMON)
+        .filter(move |s| s.id == protocol)
+}
+
+fn describe(variant: Variant, port: u8, protocol: u16, method: u32) -> String {
+    use proto::authentication::authentication_nx as login;
+    if port == AUTH_PORT && protocol == login::ID {
+        return match login::method_name(method) {
+            Some(name) => format!("Authentication.{name}"),
+            None => format!("Authentication.{method}"),
+        };
+    }
+    let named = served(variant, protocol)
+        .find_map(|s| (s.method_name)(method).map(|method| format!("{}.{method}", s.name)));
+    named
+        .or_else(|| {
+            served(variant, protocol)
+                .next()
+                .map(|s| format!("{}.{method}", s.name))
+        })
+        .unwrap_or_else(|| format!("{protocol}.{method}"))
+}
+
+fn answer(call: &mut Call, protocol: u16, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
+    served(call.hub.variant, protocol)
+        .find_map(|s| (s.dispatch)(call, method, r, w))
+        .unwrap_or(Err(result::NOT_IMPLEMENTED))
 }
 
 pub fn call(
@@ -96,28 +200,31 @@ pub fn call(
     let mut r = Reader::new(body);
     let mut w = Writer::new();
     let outcome = if port == AUTH_PORT {
-        match protocol {
-            protocol::TICKET_GRANTING => auth::call(hub, method, &mut r, &mut w),
-            _ => Err(result::ACCESS_DENIED),
-        }
+        proto::authentication::authentication_nx::dispatch(
+            &mut auth::Login { hub },
+            method,
+            &mut r,
+            &mut w,
+        )
+        .filter(|_| protocol == proto::authentication::authentication_nx::ID)
+        .unwrap_or(Err(result::ACCESS_DENIED))
     } else {
-        match protocol {
-            protocol::SECURE_CONNECTION => secure::call(hub, caller, method, &mut r, &mut w),
-            protocol::NAT_TRAVERSAL => nat::call(hub, caller, method, &mut r, &mut w),
-            protocol::MATCH_MAKING | protocol::MATCH_MAKING_EXT | protocol::MATCHMAKE_EXTENSION => {
-                matchmaking::call(hub, caller, protocol, method, &mut r, &mut w)
-            }
-            protocol::UTILITY => utility::call(hub, caller, method, &mut r, &mut w),
-            protocol::RANKING | protocol::RANKING2 | protocol::DATA_STORE | protocol::HEALTH => {
-                records::call(hub, caller, protocol, method, &mut r, &mut w)
-            }
-            _ => Err(result::NOT_IMPLEMENTED),
-        }
+        let mut state = crate::sync::lock(&hub.state);
+        let mut call = Call {
+            hub,
+            state: &mut state,
+            me: caller.pid,
+            cid: caller.cid,
+        };
+        let outcome = answer(&mut call, protocol, method, &mut r, &mut w);
+        records::settle(hub, &state, protocol, caller.pid);
+        outcome
     };
+    let name = describe(hub.variant, port, protocol, method);
     match &outcome {
-        Ok(()) => info!("{:#x} {protocol}.{method} ok", caller.pid),
+        Ok(()) => info!("{:#x} {name} ok", caller.pid),
         Err(code) => info!(
-            "{:#x} {protocol}.{method} -> {code:#x} ({} bytes in)",
+            "{:#x} {name} -> {code:#x} ({} bytes in)",
             caller.pid,
             body.len()
         ),
@@ -137,7 +244,7 @@ pub fn connected(hub: &Hub, cid: u32, pid: u64, push: mpsc::UnboundedSender<Push
         if let Some(client) = state.clients.remove(&old) {
             let _ = client.push.send(Push::Close);
         }
-        matchmaking::leave_all(hub, &mut state, pid);
+        matchmaking::leave_all(&mut state, pid);
     }
     state.clients.insert(
         cid,
@@ -153,8 +260,6 @@ pub fn disconnected(hub: &Hub, cid: u32) {
     let mut state = crate::sync::lock(&hub.state);
     if let Some(client) = state.clients.remove(&cid) {
         info!("player {:#x} disconnected", client.pid);
-        matchmaking::leave_all(hub, &mut state, client.pid);
+        matchmaking::leave_all(&mut state, client.pid);
     }
 }
-
-pub type Handled = Result<(), u32>;
