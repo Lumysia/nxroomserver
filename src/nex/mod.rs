@@ -1,8 +1,10 @@
 pub mod kerberos;
+pub mod proto;
 pub mod prudp;
 pub mod rmc;
 pub mod stream;
 pub mod types;
+pub mod wire;
 
 pub mod result {
     pub const NOT_IMPLEMENTED: u32 = 0x8001_0002;

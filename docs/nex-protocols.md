@@ -1,0 +1,35 @@
+# NEX protocols
+
+Every protocol in `nex-proto/` is generated; this is which of them the server answers. A method not listed as open has real behaviour, in memory for the room, and kept for the next room where the table says so.
+
+| Protocol | Id | Answered | Kept across rooms | Open |
+|---|---|---|---|---|
+| Authentication | 10 | yes (the Switch methods) | | |
+| Secure Connection | 11 | yes | | |
+| NAT Traversal | 3 | yes | | the relay key is empty: every player is directly reachable in a room |
+| Notification | 14 | sent to games | | invitations are stored but not announced: their event numbers are not known |
+| Health, Monitoring | 18, 19 | yes | | |
+| Match Making, Match Making Ext | 21, 50 | yes | | `find_by_description_regex`, `find_by_sql_query` |
+| Matchmake Extension | 109 | yes | | |
+| Matchmake Referee | 120 | yes | player stats | |
+| Messaging, Message Delivery | 23, 27 | yes | | sending to several players in one call (not in the definitions) |
+| Account Management | 25 | yes for a player's own data; account administration answers "access denied" | | |
+| Utility | 110 | yes | unique ids of a player | settings maps are empty |
+| Ranking | 112 | yes | scores and common data | |
+| Ranking 2 | 122 | yes | scores and common data | seasons |
+| DataStore | 115 | yes, with object bodies over HTTPS on the same listener | objects, ratings, persistence slots | notifications of new objects |
+| Debug, Remote Log Device, Screening, AA User | 116, 1, 124, 123 | yes | | |
+| Subscriber | 121 | no | | the definitions name its methods without their parameters |
+| Friends (3DS), Friends (Wii U), Nintendo Notification | 101, 102, 100 | no | | Nintendo 3DS and Wii U only: a Switch game asks the console for friends, not NEX |
+
+## A game's own protocols
+
+`src/titles/nex.toml` names the games whose server speaks more than the common set; the title the server was started for picks them.
+
+| Definitions | Game | Answered | Open |
+|---|---|---|---|
+| `matchmaking_mk8d`, `ranking_mk8d` | Mario Kart 8 Deluxe | tournaments (search objects, competitions, favourites), competition scores, score packs | `custom_get_simple_playing_session`, `get_team_participants`, `find_community_by_owner`, `execute_delete_score_job` (no parameters in the definitions); tournaments end with the room |
+| `matchmaking_mhxx` | Monster Hunter Generations Ultimate | friends as the room's players, communities by owner | |
+| `matchmaking_eagle`, `ranking2_eagle` | Nintendo Switch Sports | rounds and stats, the player's own estimated rank | event points (no parameters in the definitions); other games on the same library are not listed yet |
+| `datastore_smm2` | Super Mario Maker 2 | no | a course world of its own (about 80 methods) |
+| `matchmaking_mk8`, `ranking_mk8`, `datastore_smm`, `datastore_miitopia_3ds` | Wii U and 3DS games | no | not Switch |

@@ -1,0 +1,79 @@
+
+import ranking;
+
+struct CommonDataList {
+	list<qbuffer> data;
+}
+
+struct CompetitionRankingGetScoreParam {
+	uint32 id;
+	ResultRange range;
+}
+
+struct CompetitionRankingInfo {
+	uint32 id;
+	uint32 num_participants;
+	list<uint32> team_scores;
+}
+
+struct CompetitionRankingInfoGetParam {
+	uint8 rank_order;
+	ResultRange range;
+}
+
+struct CompetitionRankingScoreData {
+	uint32 rank;
+	pid pid;
+	uint32 score;
+	datetime last_update;
+	uint8 team_id = 255;
+	qbuffer metadata;
+}
+
+struct CompetitionRankingScoreInfo {
+	uint32 season_id;
+	list<CompetitionRankingScoreData> scores;
+	uint32 num_participants;
+	list<uint32> team_scores;
+}
+
+struct CompetitionRankingUploadScoreParam {
+	uint32 id;
+	uint32 season_id;
+	uint32 unk3;
+	uint32 score;
+	uint8 team_id;
+	uint32 team_score;
+	bool is_first_upload;
+	qbuffer metadata;
+}
+
+struct ScorePack {
+	list<qbuffer> data;
+}
+
+protocol Ranking_MK8D : Ranking {
+	method(16) get_competition_ranking_score(CompetitionRankingGetScoreParam param) {
+		list<CompetitionRankingScoreInfo> info;
+	}
+	
+	method upload_competition_ranking_score(CompetitionRankingUploadScoreParam param) {
+		bool result;
+	}
+	
+	method get_competition_info(CompetitionRankingInfoGetParam param) {
+		list<CompetitionRankingInfo> info;
+	}
+	
+	method upload_score_pack(RankingScoreData score_data, qbuffer metadata) {}
+
+	method get_score_pack(list<pid> pids, uint32 category) {
+		ScorePack result;
+	}
+
+	method execute_delete_score_job;
+	
+	method get_commmon_data_by_pid_list(list<pid> pids) {
+		CommonDataList list;
+	}
+}

@@ -25,6 +25,7 @@ pub struct Hub {
     pub npln: Arc<crate::npln::Npln>,
     pub secure_key: [u8; 16],
     pub state: Mutex<State>,
+    pub variant: crate::services::Variant,
     next_cid: AtomicU32,
 }
 
@@ -39,10 +40,13 @@ pub enum Push {
 
 impl Hub {
     pub fn new(npln: Arc<crate::npln::Npln>) -> Arc<Self> {
+        let mut state = State::default();
+        state.datastore.files = npln.files.clone();
         Arc::new(Self {
+            variant: crate::services::Variant::of(npln.room_title),
             npln,
             secure_key: rand::random(),
-            state: Mutex::new(State::default()),
+            state: Mutex::new(state),
             next_cid: AtomicU32::new(1),
         })
     }

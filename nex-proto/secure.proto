@@ -1,0 +1,38 @@
+
+struct ConnectionData {
+	stationurl station;
+	uint32 connection_id;
+}
+
+struct NintendoLoginData {
+	string token;
+}
+
+protocol SecureConnection : 11 {
+	method register(list<stationurl> urls) {
+		result result;
+		uint32 connection_id;
+		stationurl public_station;
+	}
+	
+	method request_connection_data(uint32 cid, pid pid) {
+		bool result;
+		list<ConnectionData> connection_data;
+	}
+	
+	method request_urls(uint32 cid, pid pid) {
+		bool result;
+		list<stationurl> urls;
+	}
+	
+	method register_ex(list<stationurl> urls, anydata login_data) {
+		result result;
+		uint32 connection_id;
+		stationurl public_station;
+	}
+	
+	method test_connectivity() {}
+	method update_urls(list<stationurl> urls) {}
+	method replace_url(stationurl url, stationurl new) {}
+	method send_report(uint32 report_id, qbuffer data) {}
+}

@@ -1,0 +1,17 @@
+# NEX games whose server speaks more than the common protocols: the title ids and the
+# definition files (nex-proto/) that describe what they add.
+
+[[title]]
+name = "Mario Kart 8 Deluxe"
+ids = ["0100152000022000"]
+protocols = "mk8d"
+
+[[title]]
+name = "Monster Hunter Generations Ultimate"
+ids = ["0100770008DD8000"]
+protocols = "mhxx"
+
+[[title]]
+name = "Nintendo Switch Sports"
+ids = ["0100D2F00D5C0000"]
+protocols = "eagle"

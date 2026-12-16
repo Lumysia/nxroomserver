@@ -2,13 +2,26 @@
 
 ## Language and libraries
 
-- Written in Rust from the NintendoClients wiki, with its Python client (MIT) as the test client: embedders on iOS cannot start a helper process, so the server must be a library, and Rust builds into one framework for macOS and iOS.
+- Written in Rust, with the NintendoClients Python client (MIT) as an outside test client: embedders on iOS cannot start a helper process, so the server must be a library, and Rust builds into one framework for macOS and iOS.
 - Not Pretendo's nex-go and nex-protocols-go (AGPL, Go): their matchmaking and DataStore need PostgreSQL and MinIO, the Switch logins are unset and the WebSocket transport is experimental; a Go runtime inside an iOS app is not worth what is left.
 - Not openpak/nex: Pretendo's libraries plus a central account server.
 - NPLN with tonic, prost and hyper: the generated service traits make every method of a service exist, and hyper serves the TLS stream the shared listener already accepted.
 - NPLN protobuf files compiled at build time with protox, so no `protoc` binary is needed on a Mac or in CI.
 - NPLN protobuf files from openpak/npln (AGPL-3.0-only, the licensed public set); the services it lacks (timber, leaderboard, global counter) are written here stating only their wire facts. Kinnay's NPLN-Protocols carries no licence and is not copied.
 - openpak/npln (Go) is read for what consoles were seen to need (token claims, the gamesync documents Pia signals through, a complete ICE answer); its account, ban and reward layers have no place in a room.
+
+## NEX protocols
+
+- The wire shapes come from NintendoClients' definition files (MIT), compiled at build time, instead of hand-written readers per method: every method of every protocol exists with its name, a wrong field order cannot be typed in, and a protocol is added by its file. Pretendo's Go structures were the other candidate; the definitions are smaller, licensed MIT and already carry the Switch variants.
+- NEX-version conditions are settled at build time for 4.0.0: every Switch title is 4.0.0 or later and every condition in the definitions sits at or below it, so one build serves all games and the server still needs no per-game version.
+- Trailing fields and parameters a request does not carry take their defaults: games on older 4.x libraries send shorter structures (the header says how long), and refusing them would need a per-game version after all.
+- A structure is written at revision 0 unless a handler says otherwise (the login's connection data is 1): revision 0 is what the games on record accept.
+- A game's own protocols are picked by the title the server was started for, from `src/titles/nex.toml`: two games reuse the same method numbers of one protocol for different calls, so the numbers alone cannot tell.
+- One generated handler trait per protocol, all implemented on one `Call` (the state lock, the caller): a method the server lacks is a missing function, found by the list in `docs/nex-protocols.md`, not a hole in a match.
+- DataStore object ids are random 31-bit numbers: the oldest calls carry them in 32 bits, and ids drawn by different hosts must not meet when their records come together in a later room.
+- DataStore bodies are served by the listener itself, under `datastore.lp1.s.n.srv.nintendo.net`: a name the embedder already routes, and the game is given the room CA with the address.
+- Invitations are stored and listed but not announced: the event numbers a real server sends for them are not in any licensed source.
+- Plain HTTP has one answer function for HTTP/1 and HTTP/2 (`src/plain.rs`), since a game picks either and both carried a copy of the UGC attachment paths.
 
 ## Shape
 
@@ -62,5 +75,4 @@
 - A call's tenant is its `npln-tenant-id`, else the `tid` in its token (`gamesync` or `npln` claims): the gamesync host is called without the header, and only a call with neither is refused.
 - Gamesync names are relative to the token's game session: the token's user session is `userSessions/<id>` (the game splits it and aborts on anything else), as documents are `docs/...`.
 - An update mask of `*` means the whole document (Scarlet sends it for its member document); any other mask copies only its paths.
-- No per-game NEX table: the server never needs a game's NEX version (the client sends it at login and nothing in the protocol answers with it), so the title id is only logged.
 - Stardew Valley's gamesync `mcn` (`Farm4Player`) stays in the catalogue: the game stamps no `_BaseConfigName` and its joiners drop farms whose properties carry one (openpak/npln titles/stardew-valley), so the value cannot come from its own requests. Every other title gets its session's own config name.

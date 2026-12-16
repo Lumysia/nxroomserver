@@ -1,101 +1,127 @@
 use base64::Engine;
 use log::info;
 
-use super::Handled;
+use crate::nex::proto::authentication::{
+    AuthenticationInfo, RVConnectionData, ValidateAndRequestTicketParam,
+    ValidateAndRequestTicketResult, authentication_nx,
+};
 use crate::nex::result;
-use crate::nex::stream::{Decoded, Reader, Writer};
 use crate::nex::types::datetime_now;
+use crate::nex::wire::AnyData;
 use crate::server::{Hub, SECURE_PID};
 
 const SECURE_URL: &str = "prudps:/address=0.0.0.1;port=1;CID=1;PID=2;sid=2;stream=10;type=2";
 const SERVER_NAME: &str = "branch:roomserver build:1";
 
-pub fn call(hub: &Hub, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
-    match method {
-        1 => {
-            let username = r.string()?;
-            let pid = player_id(&username, None).ok_or(result::INVALID_ARGUMENT)?;
-            remember(hub, &username, None, pid);
-            let (ticket, _) = ticket(hub, pid);
-            w.result(result::SUCCESS).pid(pid).buffer(&ticket);
-            connection_data(w);
-            w.string(SERVER_NAME);
-        }
-        2 => {
-            let username = r.string()?;
-            let token = token_of(r)?;
-            let pid = player_id(&username, token.as_deref()).ok_or(result::INVALID_ARGUMENT)?;
-            remember(hub, &username, token.as_deref(), pid);
-            let (ticket, key) = ticket(hub, pid);
-            w.result(result::SUCCESS).pid(pid).buffer(&ticket);
-            connection_data(w);
-            w.string(SERVER_NAME).string(&key);
-        }
-        3 => {
-            let source = r.pid()?;
-            let target = r.pid()?;
-            let key = hex(&rand::random::<[u8; 16]>());
-            let ticket = hub.issue_ticket(source, &unhex(&key), target);
-            w.result(result::SUCCESS).buffer(&ticket).string(&key);
-        }
-        4 => {
-            let username = r.string()?;
-            let account = username.parse::<u64>().ok();
-            let state = crate::sync::lock(&hub.state);
-            w.pid(
-                account
-                    .and_then(|a| state.accounts.get(&a).copied())
-                    .unwrap_or(0),
-            );
-        }
-        5 => {
-            let pid = r.pid()?;
-            let state = crate::sync::lock(&hub.state);
-            let account = state
+pub struct Login<'a> {
+    pub hub: &'a Hub,
+}
+
+struct Ticket {
+    pid: u64,
+    ticket: Vec<u8>,
+    key: String,
+}
+
+impl Login<'_> {
+    fn sign_in(&self, username: &str, data: Option<&AnyData>) -> Result<Ticket, u32> {
+        let token = data
+            .and_then(AnyData::get::<AuthenticationInfo>)
+            .map(|info| info.token);
+        let pid = player_id(username, token.as_deref()).ok_or(result::INVALID_ARGUMENT)?;
+        let account = username
+            .parse::<u64>()
+            .ok()
+            .or_else(|| token.as_deref().and_then(token_account));
+        if let Some(account) = account {
+            crate::sync::lock(&self.hub.state)
                 .accounts
-                .iter()
-                .find(|(_, p)| **p == pid)
-                .map(|(a, _)| *a)
-                .unwrap_or(pid);
-            w.string(&account.to_string());
+                .insert(account, pid);
         }
-        6 => {
-            let (username, token) = r.structure(|r, _| {
-                r.u32()?;
-                let username = r.string()?;
-                let token = token_of(r)?;
-                Ok((username, token))
-            })?;
-            let pid = player_id(&username, token.as_deref()).ok_or(result::INVALID_ARGUMENT)?;
-            remember(hub, &username, token.as_deref(), pid);
-            let (ticket, key) = ticket(hub, pid);
-            w.structure(0, |w| {
-                w.pid(pid)
-                    .buffer(&ticket)
-                    .string(SECURE_URL)
-                    .u64(datetime_now())
-                    .string(SERVER_NAME)
-                    .string(&key);
-            });
-        }
-        _ => return Err(result::NOT_IMPLEMENTED),
+        let key = hex(&rand::random::<[u8; 16]>());
+        info!("player {pid:#x} signed in");
+        Ok(Ticket {
+            pid,
+            ticket: self.hub.issue_ticket(pid, &unhex(&key), SECURE_PID),
+            key,
+        })
     }
-    Ok(())
 }
 
-fn ticket(hub: &Hub, pid: u64) -> (Vec<u8>, String) {
-    let key = hex(&rand::random::<[u8; 16]>());
-    info!("player {pid:#x} signed in");
-    (hub.issue_ticket(pid, &unhex(&key), SECURE_PID), key)
+fn connection_data() -> RVConnectionData {
+    RVConnectionData {
+        revision: 1,
+        main_station: SECURE_URL.into(),
+        special_protocols: Vec::new(),
+        special_station: String::new(),
+        server_time: datetime_now(),
+    }
 }
 
-fn remember(hub: &Hub, username: &str, token: Option<&str>, pid: u64) {
-    let account = username
-        .parse::<u64>()
-        .ok()
-        .or_else(|| token.and_then(token_account));
-    if let Some(account) = account {
-        crate::sync::lock(&hub.state).accounts.insert(account, pid);
+impl authentication_nx::Handler for Login<'_> {
+    fn validate_and_request_ticket(
+        &mut self,
+        username: String,
+    ) -> Result<(u32, u64, Vec<u8>, RVConnectionData, String), u32> {
+        let t = self.sign_in(&username, None)?;
+        Ok((
+            result::SUCCESS,
+            t.pid,
+            t.ticket,
+            connection_data(),
+            SERVER_NAME.into(),
+        ))
+    }
+
+    fn validate_and_request_ticket_with_custom_data(
+        &mut self,
+        username: String,
+        extra_data: AnyData,
+    ) -> Result<(u32, u64, Vec<u8>, RVConnectionData, String, String), u32> {
+        let t = self.sign_in(&username, Some(&extra_data))?;
+        Ok((
+            result::SUCCESS,
+            t.pid,
+            t.ticket,
+            connection_data(),
+            SERVER_NAME.into(),
+            t.key,
+        ))
+    }
+
+    fn request_ticket(&mut self, source: u64, target: u64) -> Result<(u32, Vec<u8>, String), u32> {
+        let key = hex(&rand::random::<[u8; 16]>());
+        let ticket = self.hub.issue_ticket(source, &unhex(&key), target);
+        Ok((result::SUCCESS, ticket, key))
+    }
+
+    fn get_pid(&mut self, username: String) -> Result<u64, u32> {
+        let state = crate::sync::lock(&self.hub.state);
+        let account = username.parse::<u64>().ok();
+        Ok(account
+            .and_then(|a| state.accounts.get(&a).copied())
+            .unwrap_or(0))
+    }
+
+    fn get_name(&mut self, pid: u64) -> Result<String, u32> {
+        let state = crate::sync::lock(&self.hub.state);
+        Ok(state.account_of(pid).unwrap_or(pid).to_string())
+    }
+
+    fn validate_and_request_ticket_with_param(
+        &mut self,
+        param: ValidateAndRequestTicketParam,
+    ) -> Result<ValidateAndRequestTicketResult, u32> {
+        let t = self.sign_in(&param.username, Some(&param.data))?;
+        Ok(ValidateAndRequestTicketResult {
+            revision: 0,
+            pid: t.pid,
+            ticket: t.ticket,
+            server_url: SECURE_URL.into(),
+            server_time: datetime_now(),
+            server_name: SERVER_NAME.into(),
+            source_key: t.key,
+        })
     }
 }
 
@@ -109,22 +135,6 @@ fn claims(token: &str) -> Option<serde_json::Value> {
         .decode(encoded.trim_end_matches('='))
         .ok()?;
     serde_json::from_slice(&json).ok()
-}
-
-fn connection_data(w: &mut Writer) {
-    w.structure(1, |w| {
-        w.string(SECURE_URL).u32(0).string("").u64(datetime_now());
-    });
-}
-
-fn token_of(r: &mut Reader) -> Decoded<Option<String>> {
-    let (name, body) = r.any_data()?;
-    if name != "AuthenticationInfo" {
-        return Ok(None);
-    }
-    let mut body = Reader::new(body);
-    body.structure(|_, _| Ok(()))?;
-    Ok(body.structure(|r, _| r.string()).ok())
 }
 
 pub fn player_id(username: &str, token: Option<&str>) -> Option<u64> {

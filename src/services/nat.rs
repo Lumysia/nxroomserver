@@ -1,41 +1,63 @@
-use super::{Caller, Handled, protocol};
-use crate::nex::result;
-use crate::nex::stream::{Reader, Writer};
+use super::Call;
+use crate::nex::proto::nattraversal::nat_traversal;
 use crate::nex::types::StationUrl;
-use crate::server::{Hub, Push};
 
-pub fn call(hub: &Hub, _caller: &Caller, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
-    match method {
-        1 | 3 => {
-            let targets: Vec<StationUrl> = r
-                .list(|r| r.string())?
-                .iter()
-                .map(|s| StationUrl::parse(s))
-                .collect();
-            let probe = if method == 3 {
-                r.string()?
-            } else {
-                targets.first().map(ToString::to_string).unwrap_or_default()
-            };
-            let mut body = Writer::new();
-            body.string(&probe);
-            let state = crate::sync::lock(&hub.state);
-            for target in &targets {
-                let cid = target.number("RVCID") as u32;
-                if let Some(client) = state.clients.get(&cid) {
-                    let _ = client.push.send(Push::Call {
-                        protocol: protocol::NAT_TRAVERSAL,
-                        method: 2,
-                        body: body.bytes.clone(),
-                    });
-                }
+impl Call<'_> {
+    fn probe(&self, targets: &[String], probe: &str) {
+        let body = nat_traversal::request::initiate_probe(&probe.to_string());
+        for target in targets {
+            let cid = StationUrl::parse(target).number("RVCID") as u32;
+            if let Some(client) = self.state.clients.get(&cid) {
+                self.state.push(
+                    client.pid,
+                    nat_traversal::ID,
+                    nat_traversal::method::INITIATE_PROBE,
+                    &body,
+                );
             }
         }
-        2 | 4 | 5 | 7 => {}
-        6 => {
-            w.i32(0).u64(0).string("").u16(0).i32(0).u32(0);
-        }
-        _ => return Err(result::NOT_IMPLEMENTED),
     }
-    Ok(())
+}
+
+impl nat_traversal::Handler for Call<'_> {
+    fn request_probe_initiation(&mut self, target_urls: Vec<String>) -> Result<(), u32> {
+        let probe = target_urls.first().cloned().unwrap_or_default();
+        self.probe(&target_urls, &probe);
+        Ok(())
+    }
+
+    fn initiate_probe(&mut self, _station_to_probe: String) -> Result<(), u32> {
+        Ok(())
+    }
+
+    fn request_probe_initiation_ext(
+        &mut self,
+        target_urls: Vec<String>,
+        station_to_probe: String,
+    ) -> Result<(), u32> {
+        self.probe(&target_urls, &station_to_probe);
+        Ok(())
+    }
+
+    fn report_nat_traversal_result(&mut self, _cid: u32, _result: bool) -> Result<(), u32> {
+        Ok(())
+    }
+
+    fn report_nat_properties(&mut self, _natm: u32, _natf: u32, _rtt: u32) -> Result<(), u32> {
+        Ok(())
+    }
+
+    fn get_relay_signature_key(&mut self) -> Result<(i32, u64, String, u16, i32, u32), u32> {
+        Ok((0, 0, String::new(), 0, 0, 0))
+    }
+
+    fn report_nat_traversal_result_detail(
+        &mut self,
+        _cid: u32,
+        _result: bool,
+        _detail: i32,
+        _rtt: u32,
+    ) -> Result<(), u32> {
+        Ok(())
+    }
 }
