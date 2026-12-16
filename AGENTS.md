@@ -4,11 +4,11 @@ nxroomserver is the game server a room's host runs for the other players in the 
 
 ## Layout
 
-- `src/nex/`: the NEX protocol core (PRUDP Lite, RMC, Kerberos tickets, wire types). `src/services/`: the NEX protocols games call. `src/blocks/`: what a game's own services are built from (records, codes, pairing, exchange, watches), knowing no game. `src/titles/`: one description per game that has services of its own, no code (`docs/titles.md`).
-- `src/server.rs`, `src/tls.rs`, `src/websocket.rs`: the listener (WebSocket over TLS, a certificate per asked name signed by the room CA in `ca/room-ca.pem`) and the connections on it. `src/natcheck.rs`: the NAT check answers.
+- `src/nex/`: the NEX protocol core (PRUDP Lite, RMC, Kerberos tickets, wire types). `nex-proto/`: the NEX protocol definitions (NintendoClients', MIT), which `build/nex.rs` turns into `nex::proto` at build time: structures, a handler trait per protocol, request and response encodings. `src/services/`: the handlers, one file per protocol family; `src/services/variants/` holds the protocols only some games speak, picked by `src/titles/nex.toml`. `src/blocks/`: what a game's own services are built from (records, codes, pairing, exchange, watches), knowing no game. `src/titles/`: one description per game that has services of its own, no code (`docs/titles.md`).
+- `src/server.rs`, `src/tls.rs`, `src/websocket.rs`: the listener (WebSocket over TLS, a certificate per asked name signed by the room CA in `ca/room-ca.pem`) and the connections on it. `src/plain.rs`: plain HTTP on the listener (stored files of NEX DataStore and NPLN UGC). `src/natcheck.rs`: the NAT check answers.
 - `src/ffi.rs` and `include/RoomServerFFI.h`: the C ABI, the only API embedders outside Rust see. `RoomServerKit/` holds the Swift sources over it, and the root `Package.swift` is the Swift package: it uses the framework `apple.sh` built when one is there and the current release's otherwise. `apple.sh` builds `RoomServerFFI.xcframework` into `RoomServerKit/` (macOS and iOS, device and simulator); `APPLE_PLATFORMS` (any of `macos ios ios-sim`, all when empty) limits the slices; it needs macOS with Xcode and rustup, the devcontainer covers the Rust side only.
 - `examples/serve.rs` runs a server on a local port; `tests/client.py` drives it with the NintendoClients library.
-- `docs/architecture.md`: how it is built and why. `docs/embedding.md`: what a host must do around it. `docs/titles.md`: how a game's own services are described. `docs/decisions.md`: implementation choices. `docs/queue.md`: known gaps. `CHANGELOG.md`: every change embedders must know about.
+- `docs/architecture.md`: how it is built and why. `docs/embedding.md`: what a host must do around it. `docs/titles.md`: how a game's own services are described. `docs/nex-protocols.md`: which NEX protocols are answered. `docs/games.md`: what each tried game asks for and how far it gets. `docs/decisions.md`: implementation choices. `docs/queue.md`: known gaps. `CHANGELOG.md`: every change embedders must know about.
 
 ## Checks
 
@@ -20,7 +20,7 @@ nxroomserver is the game server a room's host runs for the other players in the 
 ## Design rules
 
 - The C ABI and `RoomServerKit` are what embedders pin: every change to either adds a line to `CHANGELOG.md` in the same pull request, breaking ones marked **Breaking** with what to do.
-- Protocol code is written from public documentation (the NintendoClients wiki and similar); no code, keys, certificates or assets from Nintendo, and no copied code under licences incompatible with AGPL-3.0-or-later.
+- Protocol code is written from licensed definitions and from facts (`nex-proto/PROVENANCE.md`, `npln-proto/PROVENANCE.md`): no code, keys, certificates or assets from Nintendo, nothing copied from unlicensed sources (the NintendoClients wiki, NPLN-Protocols), and no copied code under licences incompatible with AGPL-3.0-or-later. A NEX method's wire shape is never written by hand: it comes from `nex-proto/`.
 - The server trusts the room, not the game: whoever reaches it is already a room member, so logins accept any well-formed token and the player id comes from it. Nothing here talks to the internet.
 - One listener for everything a game reaches by name (port 443, NEX over WebSocket and NPLN over HTTP/2 chosen by ALPN), so the embedder routes one address.
 - Records (rankings, DataStore and the like) live behind one module, `src/services/records.rs`, so a different backend replaces it without touching protocol code.
