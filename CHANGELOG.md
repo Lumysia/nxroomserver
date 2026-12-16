@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.6.0
+
 - Pokémon Scarlet and Violet's own services (link battles, ranked ladders, surprise trades) are served from a description over shared blocks instead of code of their own (`docs/titles.md`); the game's calls are answered as before. The C ABI and the Swift package are unchanged. Nothing to do.
 - Rust embedders: `titles::scarlet_violet` and `npln::State::timber` are gone; `blocks` and `npln::described` take their place. **Breaking** only for code that reached into them.
 
