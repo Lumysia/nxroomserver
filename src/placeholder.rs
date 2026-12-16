@@ -1,16 +1,9 @@
-//! A Switch game may name its server with `%` where the environment goes (`api.hac.%.example.srv.nintendo.net`):
-//! the console fills it in when it looks the name up, and the name goes out in the request as written. An HTTP/2
-//! library refuses such a name as a malformed `:authority` and drops the request before any service sees it.
-//! [`Filled`] sits under the HTTP/2 server and rewrites each header block the client sends, with the environment
-//! in place of the `%`. Everything else passes through byte for byte.
-
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use loona_hpack::Decoder;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-/// The environment this server stands for.
 const ENVIRONMENT: &str = "lp1";
 const PREFACE: usize = 24;
 const HEADERS: u8 = 1;
@@ -19,20 +12,19 @@ const END_STREAM: u8 = 0x1;
 const END_HEADERS: u8 = 0x4;
 const PADDED: u8 = 0x8;
 const PRIORITY: u8 = 0x20;
-/// The largest frame a client may send before the server allows more, which it never does.
 const FRAME: usize = 16_384;
+const LITERAL: u8 = 0;
+#[cfg(test)]
+const LITERAL_INDEXED: u8 = 0x40;
 
 pub struct Filled<S> {
     inner: S,
-    /// Bytes read and not yet understood.
     raw: Vec<u8>,
-    /// Bytes ready for the reader.
     out: Vec<u8>,
     at: usize,
     preface: usize,
     block: Option<Block>,
     decoder: Decoder<'static>,
-    /// A header block that did not decode: from then on the bytes pass as they are.
     plain: bool,
 }
 
@@ -40,7 +32,6 @@ struct Block {
     stream: [u8; 4],
     end_stream: bool,
     fragment: Vec<u8>,
-    /// The frames as they arrived, to pass on if the block does not decode.
     original: Vec<u8>,
 }
 
@@ -58,7 +49,6 @@ impl<S> Filled<S> {
         }
     }
 
-    /// Moves every whole frame in `raw` to `out`.
     fn sort(&mut self) {
         if self.plain {
             self.out.append(&mut self.raw);
@@ -83,7 +73,6 @@ impl<S> Filled<S> {
                 _ => None,
             };
             let Some(fragment) = fragment else {
-                // Not part of a header block (or one out of order, which the HTTP/2 library will refuse).
                 if let Some(block) = self.block.take() {
                     self.out.extend(block.original);
                 }
@@ -118,7 +107,6 @@ impl<S> Filled<S> {
     }
 }
 
-/// The header block fragment of a HEADERS frame, without its padding and priority.
 fn fragment(payload: &[u8], flags: u8) -> Option<&[u8]> {
     let mut rest = payload;
     if flags & PADDED != 0 {
@@ -131,7 +119,6 @@ fn fragment(payload: &[u8], flags: u8) -> Option<&[u8]> {
     Some(rest)
 }
 
-/// The fields as one header block that names nothing in a table, cut into frames.
 fn write_block(out: &mut Vec<u8>, block: &Block, fields: &[(Vec<u8>, Vec<u8>)]) {
     let mut encoded = Vec::new();
     for (name, value) in fields {
@@ -144,7 +131,7 @@ fn write_block(out: &mut Vec<u8>, block: &Block, fields: &[(Vec<u8>, Vec<u8>)]) 
         } else {
             value
         };
-        encoded.push(0); // a literal field, not indexed, with its name written out
+        encoded.push(LITERAL);
         string(&mut encoded, name);
         string(&mut encoded, value);
     }
@@ -180,7 +167,6 @@ fn frame(out: &mut Vec<u8>, kind: u8, flags: u8, stream: [u8; 4], payload: &[u8]
     out.extend_from_slice(payload);
 }
 
-/// A string as HPACK writes it without Huffman coding: its length in a 7-bit prefix, then its bytes.
 fn string(out: &mut Vec<u8>, bytes: &[u8]) {
     let mut length = bytes.len();
     if length < 127 {
@@ -223,7 +209,6 @@ impl<S: AsyncRead + Unpin> AsyncRead for Filled<S> {
                 Poll::Ready(Ok(())) => {}
             }
             if read.filled().is_empty() {
-                // The client is gone: whatever is left over goes on as it is, then the end.
                 if this.raw.is_empty() {
                     return Poll::Ready(Ok(()));
                 }
@@ -262,7 +247,7 @@ mod tests {
     fn block(fields: &[(&str, &str)]) -> Vec<u8> {
         let mut out = Vec::new();
         for (name, value) in fields {
-            out.push(0x40); // a literal field the client adds to its table
+            out.push(LITERAL_INDEXED);
             string(&mut out, name.as_bytes());
             string(&mut out, value.as_bytes());
         }
@@ -289,7 +274,6 @@ mod tests {
             (":authority", "api.hac.%.example.srv.nintendo.net"),
             ("content-type", "application/x-msgpack"),
         ]);
-        // Cut in two, as a HEADERS frame with padding and a CONTINUATION.
         let mut first = vec![2];
         first.extend_from_slice(&fields[..10]);
         first.extend_from_slice(&[0, 0]);
@@ -333,7 +317,6 @@ mod tests {
             [0, 0, 0, 1],
             &fields,
         );
-        // 0xbe and 0xbf: the two fields the first block added to the client's table, newest first.
         frame(
             &mut sent,
             HEADERS,
@@ -347,7 +330,6 @@ mod tests {
         let second = &first[9 + length..];
         let length = u32::from_be_bytes([0, second[0], second[1], second[2]]) as usize;
         assert_eq!(second[4], END_HEADERS | END_STREAM);
-        // Decoded with an empty table: the rewritten block stands on its own.
         let decoded = Decoder::new().decode(&second[9..9 + length]).unwrap();
         assert_eq!(
             decoded[0],

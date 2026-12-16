@@ -9,6 +9,7 @@
 | `nex-proto/`, `build/nex.rs` | The NEX protocol definitions and their build-time compilation into `nex::proto`: structures, one handler trait per protocol with every method, the dispatch by method id, request and response encodings |
 | `src/services/` | The handlers of the protocols a game calls, one file per family (`docs/nex-protocols.md`); `records.rs` lists what is kept; `variants/` holds the protocols only some games speak |
 | `src/plain.rs` | Plain HTTP on the listener, for HTTP/1 and HTTP/2 alike: the files of NEX DataStore objects and NPLN UGC attachments |
+| `src/placeholder.rs` | Under the HTTP/2 server: a client's header blocks rewritten with `lp1` where a host name carries the Switch environment placeholder `%`, which an HTTP/2 library refuses |
 | `src/npln/` | NPLN: gRPC over HTTP/2 on the same listener. `call.rs` reads the tenant and token of a request and logs every call, `described.rs` serves the described services of `src/titles/` from their descriptors, `token.rs` signs ES256 tokens, `services/` holds one file per standard service, `titles.rs` reads `npln-titles.json` |
 | `npln-proto/`, `build.rs` | The NPLN protobuf files and their build-time compilation |
 | `src/natcheck.rs` | The NAT check answers (UDP 10025 and 10125) |

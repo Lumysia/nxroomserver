@@ -1,6 +1,6 @@
 # Queue
 
-- Only Clubhouse Games has been played end to end on NEX; Mario Kart 8 Deluxe and Animal Crossing are next (`docs/games.md`).
+- Only Clubhouse Games has been played end to end on NEX; Mario Kart 8 Deluxe is next (`docs/games.md`).
 - NPLN has not met a real game yet: Pokémon Scarlet and Violet is the first. The timber, leaderboard and global counter files state wire facts from public notes, to be checked against a capture.
 - NPLN `BatchTransformContent` answers each item "unimplemented": the published message nests itself and cannot be the real one.
 - NPLN state other than kept records lives in memory and ends with the room: the datastore service, global counters and the records of described services (`src/blocks/`) are not kept. Keeping a described kind is a list of its records for `src/kept.rs`, but a competition user kept from an old room names competitions the new room does not have, so it waits for a check with the real game.
@@ -9,7 +9,7 @@
 - A record given back replaces what the server holds under that key; nothing compares which is newer.
 - `src/npln/services/leaderboard.rs` is past 500 lines and wants splitting (board queries from holder and score writes).
 - NEX Subscriber is not answered: the definitions name its methods without parameters, and Clubhouse Games links it.
-- Animal Crossing: New Horizons asks an HTTP service of its own for a token before it goes online; its requests and answers have to be seen in a real session first.
+- Animal Crossing: New Horizons goes online through an HTTP service of its own. Its first request arrives (`POST /api/v1/lands`, MessagePack: the island's name, ids, region and hemisphere, with the id token as bearer) and is not answered yet. Seen so far: no answer gives the game error 2219-1999, an HTTP status such as 503 gives 2219-2503 (2000 plus the status), and a 200 or 201 whose map the game does not accept gives 2219-0021. The accepted answer has to be found in further sessions.
 - Splatoon 3's own services (`nn.npln.toyohr.v1`) and Super Mario Party Jamboree's app config (`nn.npln.appconfig.v1`) are not answered.
 - NEX invitations are not announced to the invited player, only listed when asked.
 - Mario Kart 8 Deluxe tournaments, a room's messages, account custom data and block lists end with the room.

@@ -27,7 +27,7 @@
 
 - Every mutex is taken through `sync::lock`, which takes back a poisoned lock: each update leaves the shared state usable, and one panicking task must not bring down the room server inside the app.
 
-- NPLN and NEX share port 443, chosen by ALPN (`h2` is NPLN); HTTP/2 requests that are not gRPC get the same plain 503 as HTTP/1 ones, except UGC attachments under `/npln-ugc/`.
+- NPLN and NEX share port 443. TLS offers `h2` first, and a connection is HTTP/2 when the client opens with the HTTP/2 preface, whatever TLS agreed; HTTP/2 requests that are not gRPC get the same plain 503 as HTTP/1 ones, except UGC attachments under `/npln-ugc/`.
 - Every standard NPLN service is served for every title; a title's own services are a description in `src/titles/` served to any caller (only the games that define them call them, so a second tenant or a new build of one is not left out), and the request's `npln-tenant-id` picks the title, so two versions of one game share a room.
 - NPLN identities are minted by the server from the engine's id token (same `sub`/`di` rule as NEX), ES256 tokens signed by a key made at start; friends are the room's other players.
 - Signed-in room players can discover non-public sessions in their tenant because the room is their friend group. Friend lists and session searches identify a player by PID across ordinary and prearranged users. Joining and managing a session still use the individual user ID.
@@ -76,3 +76,4 @@
 - Gamesync names are relative to the token's game session: the token's user session is `userSessions/<id>` (the game splits it and aborts on anything else), as documents are `docs/...`.
 - An update mask of `*` means the whole document (Scarlet sends it for its member document); any other mask copies only its paths.
 - Stardew Valley's gamesync `mcn` (`Farm4Player`) stays in the catalogue: the game stamps no `_BaseConfigName` and its joiners drop farms whose properties carry one (openpak/npln titles/stardew-valley), so the value cannot come from its own requests. Every other title gets its session's own config name.
+- A host name with the Switch environment placeholder (`%`) is accepted: the HTTP/2 library refuses it as an authority and offers no switch, so `src/placeholder.rs` decodes each header block a client sends and writes it again with `lp1` filled in, as literals that use no table. The decoder is `loona-hpack` (MIT); writing literals needs no encoder. A block that does not decode ends the rewriting for that connection and the bytes pass as they came.

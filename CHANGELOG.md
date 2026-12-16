@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- A game that names its server with the Switch environment placeholder (`api.hac.%.….srv.nintendo.net`) now reaches the server over HTTP/2: such a request used to be dropped before any service saw it, and the game showed a connection error. HTTP/2 is also recognised by what the client sends first, not only by what TLS agreed. Nothing to do.
+
 ## 0.7.0
 
 - NEX is served from generated protocol definitions (`nex-proto/`), and far more of it is answered: DataStore with its object bodies, Ranking, messaging, the match referee, communities, invitations, friends' sessions, account data, and the extra protocols of Mario Kart 8 Deluxe, Monster Hunter Generations Ultimate and Nintendo Switch Sports (`docs/nex-protocols.md`). The C ABI and the Swift package are unchanged.
