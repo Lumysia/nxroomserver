@@ -132,7 +132,12 @@ async fn session(
         .inspect_err(|e| info!("TLS with {peer} failed: {e}"))?;
     let stream = crate::replay::Replay::after(stream, HTTP2_PREFACE.len()).await?;
     if stream.seen() == HTTP2_PREFACE {
-        crate::npln::serve(stream, peer, hub.npln.clone()).await;
+        crate::npln::serve(
+            crate::placeholder::Filled::new(stream),
+            peer,
+            hub.npln.clone(),
+        )
+        .await;
         return Ok(());
     }
     let ws = match websocket::accept(stream, &hub.npln)
