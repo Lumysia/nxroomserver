@@ -515,6 +515,7 @@ impl pb::ugcstore_server::Ugcstore for UgcstoreService {
         let write_results = self
             .0
             .commit_ugc(&caller, &request.get_ref().write_operations)?;
+        self.0.keep_ugc(&caller);
         ok(pb::CommitDocumentsResponse {
             write_results,
             commit_time: Some(timestamp(now())),

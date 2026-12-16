@@ -19,6 +19,7 @@ use crate::server::{AUTH_PORT, Hub, Push};
 
 pub use auth::player_id;
 pub use matchmaking::Gatherings;
+pub use records::take;
 
 pub mod protocol {
     pub const NAT_TRAVERSAL: u16 = 3;

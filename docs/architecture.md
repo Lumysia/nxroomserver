@@ -19,7 +19,8 @@
 - The server trusts the room: whoever reaches it is already a room member. Ticket granting accepts any well-formed id token and takes the player id from its `sub` and the device from `di`, so two devices of one person are two players.
 - Matchmaking in a private room is simple: every player who searches with the same game attributes lands in the same open session.
 - NAT traversal is trivial: every player is directly reachable on the room's virtual LAN, so a player's own station address is its public one.
-- Ranking, Ranking 2 and DataStore keep their data in one place, `src/services/records.rs`. Ranking 2 is a real board of the room's players; DataStore answers "not found". Another backend (shared records between friends, say) replaces that module without touching protocol code.
+- Ranking, Ranking 2 and DataStore keep their data in one place, `src/services/records.rs`. Ranking 2 is a real board of the room's players; DataStore answers "not found".
+- Records that outlive the room go through `src/kept.rs`: after a call that can change them, a service lists what it holds under a key prefix, and the keeper tells the embedder each record that changed or went, under the account that owns it. The embedder stores them and gives them back to a later server (`Server::keep`), so a board or a stored document is there again in the next room, whoever hosts it. Kept today: NPLN leaderboard holders and scores and UGC documents and attachments (`src/npln/kept.rs`), NEX Ranking 2 scores and common data.
 
 ## How an NPLN game plays
 

@@ -26,6 +26,13 @@
 - The Swift package lives at the repository root with a URL-and-checksum binary target per release, since SwiftPM can't depend on a subfolder of a repository or on a gitignored framework; the manifest takes a local `apple.sh` build when present, so one manifest serves development and releases. The Release workflow builds the framework once and pins the tag to that exact zip, because rebuilding gives different bytes and a different checksum.
 - The Swift package keeps the names `RoomServerKit` and `RoomServerFFI` and the C symbols keep the `roomserver_` prefix: they name the component, and the crate name carries the project name.
 
+## Kept records
+
+- A service lists its kept records whole and the keeper finds what changed by comparing with what it last told, instead of a hook in every write path: a new way to change a record can't be forgotten, and a room holds few records.
+- A kept record is the service's own bytes under the game's own names (NPLN resource names, NEX principal ids), unread by the embedder: the ids a game stored inside its data stay valid in the next room because a player's ids come from the account and device alone.
+- A record belongs to the account it was first told under: the player its name or holder names when that player is signed in, else whoever wrote it; a record given back keeps the owner it came with, so a friend's record is never told as someone else's.
+- Changes queue from the server's start and one task hands them to the embedder's callback, so the callback never runs under a server lock.
+
 ## Plain HTTP calls
 
 - A game's plain HTTP calls on the listener (the ZNC server, api-lp1.znc) are logged by request line and answered 503: consoles call ZNC only for the phone app's voice chat, which a room has no counterpart for, and games play on after the 503.

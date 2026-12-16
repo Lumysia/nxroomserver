@@ -1,4 +1,5 @@
 pub mod call;
+pub mod kept;
 pub mod proto;
 mod rpc;
 pub mod services;
@@ -39,6 +40,7 @@ pub struct Npln {
     pub port: u16,
     pub ice: (String, u16),
     pub ice_secret: Vec<u8>,
+    pub keeper: Arc<crate::kept::Keeper>,
     rpc_log: rpc::Log,
     state: Mutex<State>,
     events: broadcast::Sender<Event>,
@@ -59,6 +61,7 @@ impl Npln {
             port: server.1,
             ice: (ice.0.to_string(), ice.1),
             ice_secret: ice_secret.to_vec(),
+            keeper: Arc::default(),
             rpc_log: rpc::Log::default(),
             state: Mutex::new(State::default()),
             events: broadcast::channel(4096).0,

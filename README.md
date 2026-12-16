@@ -1,6 +1,6 @@
 # nxroomserver
 
-A small game server for Nintendo Switch online play inside a private room. One player in the room (the host) runs it, and every player's game talks to it instead of Nintendo's servers, so a game's own online mode (sign-in, matchmaking, rankings) works between the people in the room.
+A small game server for Nintendo Switch online play inside a private room. One player in the room (the host) runs it, and every player's game talks to it instead of Nintendo's servers, so a game's own online mode (sign-in, matchmaking, rankings) works between the people in the room. Scores and stored documents can outlive the room: the embedder is told each player's records and gives them back to the next room's server.
 
 It is meant to be embedded by an emulator or launcher that already connects players into a virtual LAN. It does no networking between players itself.
 
