@@ -98,6 +98,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
             .leaderboards
             .holders
             .insert(holder.name.clone(), holder.clone());
+        self.0.keep_leaderboards(&caller);
         ok(holder)
     }
 
@@ -106,12 +107,28 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let r = request.into_inner();
         let input = r.holder.unwrap_or_default();
         let name = caller.resolve(&input.name);
+        if name.is_empty() {
+            return Err(Status::invalid_argument("a holder needs a name"));
+        }
+        let owner = caller
+            .user_id()
+            .map(|me| caller.user_name(me))
+            .unwrap_or_default();
         let mut state = self.0.state();
         let holder = state
             .leaderboards
             .holders
-            .get_mut(&name)
-            .ok_or_else(|| Status::not_found("holder not found"))?;
+            .entry(name.clone())
+            .or_insert_with(|| {
+                let created = Some(timestamp(now()));
+                Holder {
+                    name,
+                    owner,
+                    create_time: created,
+                    update_time: created,
+                    ..Holder::default()
+                }
+            });
         let paths = r.update_mask.map(|m| m.paths).unwrap_or_default();
         let wants = |f: &str| paths.is_empty() || paths.iter().any(|p| p == f);
         if wants("display_name") {
@@ -127,7 +144,10 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
             holder.resource_link = input.resource_link;
         }
         holder.update_time = Some(timestamp(now()));
-        ok(holder.clone())
+        let holder = holder.clone();
+        drop(state);
+        self.0.keep_leaderboards(&caller);
+        ok(holder)
     }
 
     async fn get_holder(&self, request: Request<pb::NameRequest>) -> Reply<Holder> {
@@ -178,6 +198,8 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let mut state = self.0.state();
         state.leaderboards.holders.remove(&name);
         state.leaderboards.scores.retain(|_, s| s.holder != name);
+        drop(state);
+        self.0.keep_leaderboards(&caller);
         ok(())
     }
 
@@ -209,6 +231,8 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         }
         let season = season_of(&score.name).to_string();
         let ranked = boards.ranked(&season);
+        drop(state);
+        self.0.keep_leaderboards(&caller);
         ok(ranked
             .into_iter()
             .find(|s| s.name == score.name)
@@ -232,6 +256,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let caller = Caller::of(&self.0, &request)?;
         let name = caller.resolve(&request.get_ref().name);
         self.0.state().leaderboards.scores.remove(&name);
+        self.0.keep_leaderboards(&caller);
         ok(())
     }
 
@@ -357,6 +382,8 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         for name in &gone {
             state.leaderboards.scores.remove(name);
         }
+        drop(state);
+        self.0.keep_leaderboards(&caller);
         ok(pb::PurgeResponse {
             purge_count: gone.len() as i32,
             purge_sample: gone.into_iter().take(10).collect(),
@@ -386,6 +413,8 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         for name in &gone {
             boards.scores.remove(name);
         }
+        drop(state);
+        self.0.keep_leaderboards(&caller);
         ok(pb::PurgeResponse {
             purge_count: gone.len() as i32,
             purge_sample: gone.into_iter().take(10).collect(),

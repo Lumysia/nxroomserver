@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use super::{Caller, Handled, protocol};
+use super::{Caller, Handled, State, protocol};
+use crate::kept::{Entries, Entry, Record};
 use crate::nex::result;
 use crate::nex::stream::{Reader, Writer};
 use crate::nex::types::datetime_now;
@@ -15,7 +16,77 @@ pub struct Records {
     common_data: HashMap<u64, Vec<u8>>,
 }
 
+const KEPT: &str = "nex/ranking2/";
+const SCORES: &str = "nex/ranking2/scores/";
+const COMMON: &str = "nex/ranking2/common/";
+
+fn account_of(state: &State, pid: u64) -> Option<u64> {
+    state
+        .accounts
+        .iter()
+        .find(|(_, p)| **p == pid)
+        .map(|(account, _)| *account)
+}
+
+fn kept(state: &State) -> Entries {
+    let records = &state.records;
+    let scores = records.scores.iter().flat_map(|(category, scores)| {
+        scores.iter().map(move |(pid, score)| {
+            let entry = Entry {
+                owner: account_of(state, *pid),
+                value: score.to_le_bytes().to_vec(),
+            };
+            (format!("{SCORES}{category:08x}/{pid:016x}"), entry)
+        })
+    });
+    let common = records.common_data.iter().map(|(pid, raw)| {
+        let entry = Entry {
+            owner: account_of(state, *pid),
+            value: raw.clone(),
+        };
+        (format!("{COMMON}{pid:016x}"), entry)
+    });
+    scores.chain(common).collect()
+}
+
+pub fn take(hub: &Hub, record: &Record) -> bool {
+    let mut state = crate::sync::lock(&hub.state);
+    let taken = state.records.take(&record.key, record.value.as_deref());
+    if taken.is_some() {
+        hub.npln.keeper.remember(record);
+    }
+    taken.is_some()
+}
+
 impl Records {
+    fn take(&mut self, key: &str, value: Option<&[u8]>) -> Option<()> {
+        if let Some(rest) = key.strip_prefix(SCORES) {
+            let (category, pid) = rest.split_once('/')?;
+            let category = u32::from_str_radix(category, 16).ok()?;
+            let pid = u64::from_str_radix(pid, 16).ok()?;
+            match value {
+                Some(bytes) => {
+                    let score = u32::from_le_bytes(bytes.try_into().ok()?);
+                    self.scores.entry(category).or_default().insert(pid, score);
+                }
+                None => {
+                    self.scores.get_mut(&category).map(|s| s.remove(&pid));
+                }
+            }
+        } else {
+            let pid = u64::from_str_radix(key.strip_prefix(COMMON)?, 16).ok()?;
+            match value {
+                Some(bytes) => {
+                    self.common_data.insert(pid, bytes.to_vec());
+                }
+                None => {
+                    self.common_data.remove(&pid);
+                }
+            }
+        }
+        Some(())
+    }
+
     fn ranked(&self, category: u32) -> Vec<(u64, u32)> {
         let mut rows: Vec<(u64, u32)> = self
             .scores
@@ -66,7 +137,22 @@ pub fn call(
     w: &mut Writer,
 ) -> Handled {
     let mut state = crate::sync::lock(&hub.state);
-    let records = &mut state.records;
+    answer(&mut state.records, caller, protocol, method, r, w)?;
+    if protocol == protocol::RANKING2 {
+        let writer = account_of(&state, caller.pid);
+        hub.npln.keeper.settle(KEPT, kept(&state), writer);
+    }
+    Ok(())
+}
+
+fn answer(
+    records: &mut Records,
+    caller: &Caller,
+    protocol: u16,
+    method: u32,
+    r: &mut Reader,
+    w: &mut Writer,
+) -> Handled {
     match (protocol, method) {
         (protocol::RANKING2, 1) => {
             let scores = r.list(|r| r.structure(|r, _| Ok((r.u64()?, r.u32()?, r.u32()?))))?;
@@ -195,4 +281,58 @@ pub fn call(
         _ => return Err(result::NOT_IMPLEMENTED),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    fn hub() -> Arc<Hub> {
+        Hub::new(crate::npln::Npln::new(
+            1,
+            ("server.example", 443),
+            ("10.0.0.1", 3478),
+            b"secret",
+        ))
+    }
+
+    #[test]
+    fn a_ranking_score_is_kept_for_its_player_and_ranks_in_the_next_room() {
+        let first = hub();
+        let mut kept = first.npln.keeper.changes().unwrap();
+        crate::sync::lock(&first.state).accounts.insert(0xabc, 77);
+        let mut request = Writer::new();
+        request.u32(1);
+        request.structure(0, |w| {
+            w.u64(0).u32(5).u32(900);
+        });
+        let body = request.into_bytes();
+        let caller = Caller { pid: 77, cid: 1 };
+        call(
+            &first,
+            &caller,
+            protocol::RANKING2,
+            1,
+            &mut Reader::new(&body),
+            &mut Writer::new(),
+        )
+        .unwrap();
+        let record = kept.try_recv().unwrap();
+        assert_eq!(record.account, 0xabc);
+        assert_eq!(record.value.as_deref(), Some(&900u32.to_le_bytes()[..]));
+
+        let second = hub();
+        let mut told = second.npln.keeper.changes().unwrap();
+        assert!(second.keep(&record));
+        assert_eq!(
+            crate::sync::lock(&second.state).records.ranked(5),
+            vec![(77, 900)]
+        );
+        assert!(told.try_recv().is_err());
+        assert!(!second.keep(&Record {
+            key: "nex/ranking2/scores/zz/1".into(),
+            ..record
+        }));
+    }
 }

@@ -53,6 +53,14 @@ impl Hub {
         accounts
     }
 
+    pub fn keep(&self, record: &crate::kept::Record) -> bool {
+        if record.key.starts_with(crate::npln::kept::PART) {
+            self.npln.take(record)
+        } else {
+            crate::services::take(self, record)
+        }
+    }
+
     pub fn issue_ticket(&self, source: u64, source_key: &[u8], target: u64) -> Vec<u8> {
         let session_key: [u8; kerberos::SESSION_KEY_SIZE] = rand::random();
         let internal = ServerTicket {

@@ -1,4 +1,5 @@
 pub mod ffi;
+pub mod kept;
 pub mod natcheck;
 pub mod nex;
 pub mod npln;
@@ -38,6 +39,18 @@ impl Server {
     /// session with another player.
     pub fn matched(&self) -> BTreeSet<u64> {
         self.hub.matched()
+    }
+
+    /// The records of players that outlive the room, each change once from the start on, under
+    /// the account (the id token's `sub`) that owns it. The first call gets them, later ones none.
+    pub fn kept(&self) -> Option<tokio::sync::mpsc::UnboundedReceiver<kept::Record>> {
+        self.hub.npln.keeper.changes()
+    }
+
+    /// Gives the server a record kept from an earlier room; false for a key or value it can't
+    /// read. A record given here is not told back through `kept`.
+    pub fn keep(&self, record: &kept::Record) -> bool {
+        self.hub.keep(record)
     }
 }
 

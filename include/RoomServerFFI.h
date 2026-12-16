@@ -4,8 +4,11 @@
 
 typedef void (*roomserver_log_fn)(const char *line, void *context);
 
-uint16_t roomserver_start(uint64_t title_id, roomserver_log_fn log, void *context);
+typedef void (*roomserver_record_fn)(uint64_t account, const char *key, const uint8_t *value, size_t length, bool removed, void *context);
+
+uint16_t roomserver_start(uint64_t title_id, roomserver_log_fn log, roomserver_record_fn record, void *context);
 void roomserver_stop(void);
+bool roomserver_keep(uint64_t account, const char *key, const uint8_t *value, size_t length);
 size_t roomserver_matched(uint64_t *accounts, size_t capacity);
 size_t roomserver_nat_check(const uint8_t *request, size_t length, uint32_t from_address, uint16_t from_port,
                             uint32_t to_address, uint16_t to_port, const uint32_t *servers,

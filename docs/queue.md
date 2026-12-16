@@ -4,4 +4,7 @@
 - Only Clubhouse Games has been played end to end on NEX.
 - NPLN has not met a real game yet: Pokémon Scarlet and Violet is the first. The timber, leaderboard and global counter files state wire facts from public notes, to be checked against a capture.
 - NPLN `BatchTransformContent` answers each item "unimplemented": the published message nests itself and cannot be the real one.
-- NPLN state lives in memory and ends with the room.
+- NPLN state other than kept records lives in memory and ends with the room: the datastore service, global counters and Scarlet and Violet's timber data are not kept.
+- NEX DataStore is not kept, since it keeps nothing; which calls Clubhouse Games makes for its friends' figures has not been captured yet.
+- A record given back replaces what the server holds under that key; nothing compares which is newer.
+- `src/npln/services/leaderboard.rs` is past 500 lines and wants splitting (board queries from holder and score writes).

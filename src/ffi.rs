@@ -5,6 +5,7 @@ use std::sync::{Mutex, Once};
 use crate::natcheck::Servers;
 
 pub type LogFn = extern "C" fn(*const c_char, *mut c_void);
+pub type RecordFn = extern "C" fn(u64, *const c_char, *const u8, usize, bool, *mut c_void);
 
 struct Sink {
     log: LogFn,
@@ -37,12 +38,18 @@ impl log::Log for Logger {
     fn flush(&self) {}
 }
 
+/// Starts the server and returns its local port, 0 on failure. `record` is told every change
+/// to a record that outlives the room: the account that owns it, its key, and its value or,
+/// with `removed`, that it is gone.
+///
 /// # Safety
-/// `log` is called from server threads with `context` until `roomserver_stop` returns.
+/// `log` and `record` are called from server threads with `context` until `roomserver_stop`
+/// returns; the key and value they are given live only for the call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn roomserver_start(
     title_id: u64,
     log: Option<LogFn>,
+    record: Option<RecordFn>,
     context: *mut c_void,
 ) -> u16 {
     LOGGER.call_once(|| {
@@ -71,6 +78,27 @@ pub unsafe extern "C" fn roomserver_start(
         return 0;
     };
     let port = server.address.port();
+    if let Some(record) = record
+        && let Some(mut kept) = server.kept()
+    {
+        let context = context as usize;
+        runtime.spawn(async move {
+            while let Some(change) = kept.recv().await {
+                let Ok(key) = CString::new(change.key) else {
+                    continue;
+                };
+                let value = change.value.as_deref().unwrap_or_default();
+                record(
+                    change.account,
+                    key.as_ptr(),
+                    value.as_ptr(),
+                    value.len(),
+                    change.value.is_none(),
+                    context as *mut c_void,
+                );
+            }
+        });
+    }
     *crate::sync::lock(&RUNNING) = Some((runtime, server));
     port
 }
@@ -79,6 +107,33 @@ pub unsafe extern "C" fn roomserver_start(
 pub extern "C" fn roomserver_stop() {
     if let Some((runtime, _)) = crate::sync::lock(&RUNNING).take() {
         runtime.shutdown_background();
+    }
+}
+
+/// Gives the running server a record kept from an earlier room (`value` null removes it);
+/// false when no server runs or it can't read the key or value. It is not told back.
+///
+/// # Safety
+/// `key` is a NUL-terminated string and `value` points to `length` readable bytes or is null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn roomserver_keep(
+    account: u64,
+    key: *const c_char,
+    value: *const u8,
+    length: usize,
+) -> bool {
+    let Ok(key) = unsafe { std::ffi::CStr::from_ptr(key) }.to_str() else {
+        return false;
+    };
+    let value = (!value.is_null()).then(|| unsafe { std::slice::from_raw_parts(value, length) });
+    let record = crate::kept::Record {
+        account,
+        key: key.to_string(),
+        value: value.map(<[u8]>::to_vec),
+    };
+    match crate::sync::lock(&RUNNING).as_ref() {
+        Some((_, server)) => server.keep(&record),
+        None => false,
     }
 }
 

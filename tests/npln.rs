@@ -685,6 +685,24 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     let mut board = leaderboard::v1::leaderboard_service_client::LeaderboardServiceClient::new(
         scarlet.channel.clone(),
     );
+    let holder = board
+        .update_holder(call(
+            leaderboard::v1::UpdateHolderRequest {
+                holder: Some(leaderboard::v1::Holder {
+                    name: "tenants/current/holders/first-visit".into(),
+                    display_name: "Kawaii".into(),
+                    ..Default::default()
+                }),
+                update_mask: None,
+            },
+            SV,
+            Some(&scarlet.access),
+        ))
+        .await
+        .expect("a first update of a player's holder creates it")
+        .into_inner();
+    assert_eq!(holder.display_name, "Kawaii");
+    assert_eq!(holder.owner, scarlet.user);
     let season = "tenants/current/categories/rank/seasons/1";
     for (who, score) in [(&scarlet, 1500), (&violet, 1700)] {
         board
@@ -725,6 +743,102 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
     assert_eq!(top.scores[0].rank.unwrap().rank, 1);
 
     drop(tx);
+}
+
+async fn rank_scores(player: &Player) -> Vec<i64> {
+    leaderboard::v1::leaderboard_service_client::LeaderboardServiceClient::new(
+        player.channel.clone(),
+    )
+    .browse_leaderboard(call(
+        leaderboard::v1::BrowseLeaderboardRequest {
+            season: "tenants/current/categories/rank/seasons/1".into(),
+            filter: None,
+        },
+        SV,
+        Some(&player.access),
+    ))
+    .await
+    .unwrap()
+    .into_inner()
+    .leaderboard
+    .unwrap()
+    .scores
+    .iter()
+    .map(|s| s.score)
+    .collect()
+}
+
+#[tokio::test]
+async fn a_score_kept_from_one_room_is_on_the_board_of_the_next() {
+    let first = serve().await;
+    let mut kept = first.kept().unwrap();
+    let scarlet = sign_in(first.address.port(), 0x1111, 0xa).await;
+    let mut board = leaderboard::v1::leaderboard_service_client::LeaderboardServiceClient::new(
+        scarlet.channel.clone(),
+    );
+    board
+        .update_holder(call(
+            leaderboard::v1::UpdateHolderRequest {
+                holder: Some(leaderboard::v1::Holder {
+                    name: "tenants/current/holders/first-visit".into(),
+                    display_name: "Kawaii".into(),
+                    ..Default::default()
+                }),
+                update_mask: None,
+            },
+            SV,
+            Some(&scarlet.access),
+        ))
+        .await
+        .unwrap();
+    board
+        .register_score(call(
+            leaderboard::v1::RegisterScoreRequest {
+                score: Some(leaderboard::v1::Score {
+                    name: format!(
+                        "tenants/current/categories/rank/seasons/1/scores/{}",
+                        scarlet.user.rsplit('/').next().unwrap()
+                    ),
+                    holder: scarlet.user.clone(),
+                    score: 1500,
+                    ..Default::default()
+                }),
+                force: false,
+            },
+            SV,
+            Some(&scarlet.access),
+        ))
+        .await
+        .unwrap();
+    let records: Vec<_> = std::iter::from_fn(|| kept.try_recv().ok()).collect();
+    assert_eq!(records.len(), 2);
+    assert!(
+        records
+            .iter()
+            .all(|r| r.account == 0x1111 && r.value.is_some())
+    );
+
+    let second = serve().await;
+    let mut told = second.kept().unwrap();
+    for record in &records {
+        assert!(second.keep(record));
+    }
+    assert!(!second.keep(&nxroomserver::kept::Record {
+        account: 0x1111,
+        key: "npln/unknown/1".into(),
+        value: Some(vec![1]),
+    }));
+    let violet = sign_in(second.address.port(), 0x2222, 0xb).await;
+    assert_eq!(rank_scores(&violet).await, vec![1500]);
+    assert!(told.try_recv().is_err());
+
+    for record in &records {
+        assert!(second.keep(&nxroomserver::kept::Record {
+            value: None,
+            ..record.clone()
+        }));
+    }
+    assert!(rank_scores(&violet).await.is_empty());
 }
 
 #[tokio::test]
