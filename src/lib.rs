@@ -5,6 +5,7 @@ pub mod natcheck;
 pub mod nex;
 pub mod npln;
 mod plain;
+mod replay;
 pub mod server;
 pub mod services;
 pub mod stun;
