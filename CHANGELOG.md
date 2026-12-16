@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.7.0
+
 - NEX is served from generated protocol definitions (`nex-proto/`), and far more of it is answered: DataStore with its object bodies, Ranking, messaging, the match referee, communities, invitations, friends' sessions, account data, and the extra protocols of Mario Kart 8 Deluxe, Monster Hunter Generations Ultimate and Nintendo Switch Sports (`docs/nex-protocols.md`). The C ABI and the Swift package are unchanged.
 - A game fetches and sends NEX DataStore objects over HTTPS at `datastore.lp1.s.n.srv.nintendo.net`: the name must resolve to the server like the game's other Nintendo names. Nothing to do when every name under `nintendo.net` already does.
 - More records are kept: NEX Ranking scores and common data, DataStore objects (with their bodies, up to the size the game stored), referee stats and unique ids. Keys of records kept by 0.5.0 are read as before. Nothing to do; an embedder that limits a record's size should allow for stored objects.
