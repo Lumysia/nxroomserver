@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.7.1
+
 - A game that names its server with the Switch environment placeholder (`api.hac.%.….srv.nintendo.net`) now reaches the server over HTTP/2: such a request used to be dropped before any service saw it, and the game showed a connection error. HTTP/2 is also recognised by what the client sends first, not only by what TLS agreed. Nothing to do.
 
 ## 0.7.0
