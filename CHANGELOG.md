@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.5.0
+
 - Records that outlive the room: `roomserver_start` takes a `record` callback after `log` and tells it every change to a player's kept record (NPLN leaderboard holders and scores, UGC documents and attachments, NEX Ranking 2 scores and common data) with the account that owns it; `roomserver_keep` gives one back to a later room's server. Swift: `RoomServer.start(titleID:log:kept:)`, `RoomServer.keep(_:)`, `KeptRecord`. **Breaking** for C embedders: pass the callback or null as the third argument. Rust: `Server::kept()` and `Server::keep()`.
 - A first NPLN `UpdateHolder` creates the player's holder instead of answering "holder not found" (Super Mario Party Jamboree showed "connecting to ranking failed"). Nothing to do.
 
