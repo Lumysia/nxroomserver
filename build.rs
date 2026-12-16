@@ -8,6 +8,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     files.sort();
     println!("cargo:rerun-if-changed=npln-proto");
     let descriptors = protox::compile(&files, [root, &root.join("third_party")])?;
+    let out = std::env::var("OUT_DIR")?;
+    std::fs::write(
+        Path::new(&out).join("descriptors.bin"),
+        prost::Message::encode_to_vec(&descriptors),
+    )?;
     let methods = descriptors
         .file
         .iter()
@@ -85,10 +90,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             summaries.push_str("} }\n");
         }
     }
-    std::fs::write(
-        Path::new(&std::env::var("OUT_DIR")?).join("summary.rs"),
-        summaries,
-    )?;
+    std::fs::write(Path::new(&out).join("summary.rs"), summaries)?;
     tonic_prost_build::configure()
         .build_client(true)
         .build_server(true)

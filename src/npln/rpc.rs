@@ -23,7 +23,7 @@ impl<T> Summary for super::services::Stream<T> {
     }
 }
 
-fn short(value: &str) -> String {
+pub fn short(value: &str) -> String {
     value.chars().take(96).collect()
 }
 

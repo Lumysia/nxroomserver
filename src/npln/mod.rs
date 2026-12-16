@@ -1,4 +1,5 @@
 pub mod call;
+pub mod described;
 pub mod kept;
 pub mod proto;
 mod rpc;
@@ -30,11 +31,13 @@ pub enum Event {
     Message(String),
     Document(String),
     Store(&'static str),
+    Records,
 }
 
 pub struct Npln {
     pub signer: token::Signer,
     pub titles: Titles,
+    pub described: Vec<crate::blocks::Described>,
     pub room_title: u64,
     pub host: String,
     pub port: u16,
@@ -56,6 +59,7 @@ impl Npln {
         Arc::new(Self {
             signer: token::Signer::new(),
             titles: Titles::bundled(),
+            described: described::bundled(),
             room_title,
             host: server.0.to_string(),
             port: server.1,
@@ -115,7 +119,10 @@ where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
     info!("NPLN client connected from {peer}");
-    let service = call::Logged::new(services::routes(&npln), npln.clone());
+    let service = call::Logged::new(
+        described::Router::new(services::routes(&npln), npln.clone()),
+        npln.clone(),
+    );
     let result = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
         .timer(TokioTimer::new())
         .keep_alive_interval(Some(Duration::from_secs(30)))
