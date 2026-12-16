@@ -1,0 +1,712 @@
+use std::sync::Arc;
+
+use tokio::sync::mpsc;
+
+use super::{Caller, call, connected};
+use crate::nex::proto::datastore::{self as ds, data_store};
+use crate::nex::proto::matchmaking::{
+    self as mm, match_making, matchmake_extension, matchmake_referee,
+};
+use crate::nex::proto::matchmaking_mk8d::{
+    SimpleSearchObject, SimpleSearchParam, matchmake_extension_mk8d,
+};
+use crate::nex::proto::messaging::{self as msg, message_delivery, messaging};
+use crate::nex::proto::ranking::{self as rk, ranking};
+use crate::nex::proto::ranking2::{Ranking2ScoreData, ranking2};
+use crate::nex::proto::utility::utility;
+use crate::nex::result;
+use crate::nex::wire::{AnyData, ResultRange};
+use crate::server::{Hub, Push, SECURE_PORT};
+
+const MK8D: u64 = 0x0100_1520_0002_2000;
+
+fn hub_for(title: u64) -> Arc<Hub> {
+    Hub::new(crate::npln::Npln::new(
+        title,
+        ("server.example", 443),
+        ("10.0.0.1", 3478),
+        b"secret",
+    ))
+}
+
+fn hub() -> Arc<Hub> {
+    hub_for(1)
+}
+
+fn player(hub: &Arc<Hub>, pid: u64) -> mpsc::UnboundedReceiver<Push> {
+    let (push, pushed) = mpsc::unbounded_channel();
+    crate::sync::lock(&hub.state)
+        .accounts
+        .insert(pid + 0x1000, pid);
+    connected(hub, pid as u32, pid, push);
+    pushed
+}
+
+fn ask(
+    hub: &Arc<Hub>,
+    pid: u64,
+    protocol: u16,
+    method: u32,
+    body: Vec<u8>,
+) -> Result<Vec<u8>, u32> {
+    let caller = Caller {
+        pid,
+        cid: pid as u32,
+    };
+    call(hub, &caller, SECURE_PORT, protocol, method, &body)
+}
+
+fn pushed(pushes: &mut mpsc::UnboundedReceiver<Push>) -> Vec<(u16, u32, Vec<u8>)> {
+    let mut out = Vec::new();
+    while let Ok(Push::Call {
+        protocol,
+        method,
+        body,
+    }) = pushes.try_recv()
+    {
+        out.push((protocol, method, body));
+    }
+    out
+}
+
+fn post_param(name: &str, slot: u16) -> ds::DataStorePreparePostParam {
+    ds::DataStorePreparePostParam {
+        name: name.into(),
+        data_type: 7,
+        meta_binary: vec![1, 2, 3],
+        permission: ds::DataStorePermission {
+            permission: 0,
+            ..Default::default()
+        },
+        tags: vec!["red".into(), "fast".into()],
+        rating_init_param: vec![ds::DataStoreRatingInitParamWithSlot {
+            slot: 0,
+            ..Default::default()
+        }],
+        persistence_init_param: ds::DataStorePersistenceInitParam {
+            persistence_id: slot,
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_stored_object_is_found_rated_and_there_in_the_next_room() {
+    let first = hub();
+    let mut kept = first.npln.keeper.changes().unwrap();
+    let (_a, _b) = (player(&first, 11), player(&first, 22));
+    let posted = ask(
+        &first,
+        11,
+        data_store::ID,
+        data_store::method::PREPARE_POST_OBJECT,
+        data_store::request::prepare_post_object(&post_param("ghost", 3)),
+    )
+    .unwrap();
+    let info = data_store::response::prepare_post_object(&posted).unwrap();
+    let path = info.url.split_once(".net").unwrap().1.to_string();
+    let upload = crate::plain::Request {
+        method: "POST".into(),
+        path: path.clone(),
+        content_type: "application/octet-stream".into(),
+        body: vec![9; 40],
+    };
+    assert_eq!(crate::plain::answer(&first.npln, upload).unwrap().code, 200);
+    let done = ds::DataStoreCompletePostParam {
+        data_id: info.data_id,
+        success: true,
+        ..Default::default()
+    };
+    ask(
+        &first,
+        11,
+        data_store::ID,
+        data_store::method::COMPLETE_POST_OBJECT,
+        data_store::request::complete_post_object(&done),
+    )
+    .unwrap();
+
+    let search = ds::DataStoreSearchParam {
+        search_target: 1,
+        tags: vec!["red".into()],
+        result_option: 0x7,
+        ..Default::default()
+    };
+    let found = ask(
+        &first,
+        22,
+        data_store::ID,
+        data_store::method::SEARCH_OBJECT,
+        data_store::request::search_object(&search),
+    )
+    .unwrap();
+    let found = data_store::response::search_object(&found).unwrap();
+    assert_eq!(found.total_count, 1);
+    assert_eq!(found.result[0].size, 40);
+    assert_eq!(found.result[0].meta_binary, vec![1, 2, 3]);
+
+    let target = ds::DataStoreRatingTarget {
+        data_id: info.data_id,
+        slot: 0,
+        ..Default::default()
+    };
+    let rate = ds::DataStoreRateObjectParam {
+        rating_value: 5,
+        ..Default::default()
+    };
+    let rated = ask(
+        &first,
+        22,
+        data_store::ID,
+        data_store::method::RATE_OBJECT,
+        data_store::request::rate_object(&target, &rate, &true),
+    )
+    .unwrap();
+    let rated = data_store::response::rate_object(&rated).unwrap();
+    assert_eq!((rated.total_value, rated.count), (5, 1));
+
+    let mut records = Vec::new();
+    while let Ok(record) = kept.try_recv() {
+        records.push(record);
+    }
+    assert!(
+        records.iter().all(|r| r.account == 0x1000 + 11),
+        "an object belongs to its owner"
+    );
+    let second = hub();
+    let _c = player(&second, 22);
+    for key in ["nex/datastore/objects/", "nex/datastore/slots/"] {
+        let latest = records
+            .iter()
+            .rev()
+            .find(|r| r.key.starts_with(key))
+            .unwrap();
+        assert!(second.keep(latest));
+    }
+    let by_slot = ds::DataStorePrepareGetParam {
+        persistence_target: ds::DataStorePersistenceTarget {
+            owner_id: 11,
+            persistence_id: 3,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let got = ask(
+        &second,
+        22,
+        data_store::ID,
+        data_store::method::PREPARE_GET_OBJECT,
+        data_store::request::prepare_get_object(&by_slot),
+    )
+    .unwrap();
+    let got = data_store::response::prepare_get_object(&got).unwrap();
+    assert_eq!((got.data_id, got.size), (info.data_id, 40));
+    let download = crate::plain::Request {
+        method: "GET".into(),
+        path: got.url.split_once(".net").unwrap().1.to_string(),
+        content_type: String::new(),
+        body: Vec::new(),
+    };
+    assert_eq!(
+        crate::plain::answer(&second.npln, download).unwrap().body,
+        vec![9; 40]
+    );
+    let missing = ds::DataStoreGetMetaParam {
+        data_id: 1,
+        ..Default::default()
+    };
+    assert_eq!(
+        ask(
+            &second,
+            22,
+            data_store::ID,
+            data_store::method::GET_META,
+            data_store::request::get_meta(&missing)
+        ),
+        Err(super::datastore::error::NOT_FOUND)
+    );
+}
+
+fn upload(hub: &Arc<Hub>, pid: u64, score: u32, order: u8) {
+    let data = rk::RankingScoreData {
+        category: 4,
+        score,
+        order,
+        groups: vec![1, 0],
+        ..Default::default()
+    };
+    ask(
+        hub,
+        pid,
+        ranking::ID,
+        ranking::method::UPLOAD_SCORE,
+        ranking::request::upload_score(&data, &0),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_ranking_orders_scores_shares_ranks_on_ties_and_keeps_the_better_score() {
+    let hub = hub();
+    let _players = [player(&hub, 11), player(&hub, 22), player(&hub, 33)];
+    for (pid, score) in [(11, 500), (22, 900), (33, 900), (11, 300)] {
+        upload(&hub, pid, score, 1);
+    }
+    let order = rk::RankingOrderParam::default();
+    let board = ask(
+        &hub,
+        11,
+        ranking::ID,
+        ranking::method::GET_RANKING,
+        ranking::request::get_ranking(&0, &4, &order, &0, &0),
+    )
+    .unwrap();
+    let board = ranking::response::get_ranking(&board).unwrap();
+    let rows: Vec<(u64, u32, u32)> = board
+        .data
+        .iter()
+        .map(|r| (r.pid, r.rank, r.score))
+        .collect();
+    assert_eq!(rows, [(22, 1, 900), (33, 1, 900), (11, 3, 500)]);
+    assert_eq!(board.total, 3);
+
+    let golf = hub_for(1);
+    let _p = [player(&golf, 11), player(&golf, 22)];
+    upload(&golf, 11, 70, 0);
+    upload(&golf, 22, 65, 0);
+    let near = ask(
+        &golf,
+        11,
+        ranking::ID,
+        ranking::method::GET_RANKING,
+        ranking::request::get_ranking(&1, &4, &order, &0, &0),
+    )
+    .unwrap();
+    let near = ranking::response::get_ranking(&near).unwrap();
+    assert_eq!(near.data[0].pid, 22);
+    let empty = ask(
+        &golf,
+        11,
+        ranking::ID,
+        ranking::method::GET_RANKING,
+        ranking::request::get_ranking(&0, &99, &order, &0, &0),
+    );
+    assert_eq!(empty, Err(super::ranking::NOT_FOUND));
+}
+
+#[test]
+fn a_ranking2_score_is_kept_for_its_player_and_ranks_in_the_next_room() {
+    let first = hub();
+    let mut kept = first.npln.keeper.changes().unwrap();
+    let _p = player(&first, 77);
+    let score = Ranking2ScoreData {
+        category: 5,
+        score: 900,
+        ..Default::default()
+    };
+    ask(
+        &first,
+        77,
+        ranking2::ID,
+        ranking2::method::PUT_SCORE,
+        ranking2::request::put_score(&vec![score], &0),
+    )
+    .unwrap();
+    let record = kept.try_recv().unwrap();
+    assert_eq!(record.account, 0x1000 + 77);
+    assert_eq!(record.key, "nex/ranking2/scores/00000005/000000000000004d");
+    assert_eq!(record.value.as_deref(), Some(&900u32.to_le_bytes()[..]));
+    let second = hub();
+    let mut told = second.npln.keeper.changes().unwrap();
+    assert!(second.keep(&record));
+    assert_eq!(
+        crate::sync::lock(&second.state).ranking2.ranked(5),
+        vec![(77, 900)]
+    );
+    assert!(told.try_recv().is_err());
+    assert!(!second.keep(&crate::kept::Record {
+        key: "nex/ranking2/scores/zz/1".into(),
+        ..record
+    }));
+}
+
+#[test]
+fn a_message_reaches_its_recipient_and_waits_in_the_mailbox() {
+    let hub = hub();
+    let (_a, mut b) = (player(&hub, 11), player(&hub, 22));
+    let to = msg::MessageRecipient {
+        r#type: msg::recipient_type::PRINCIPAL,
+        pid: 22,
+        ..Default::default()
+    };
+    let text = msg::TextMessage {
+        base: msg::UserMessage {
+            subject: "hi".into(),
+            recipient: to.clone(),
+            ..Default::default()
+        },
+        body: "see you in the lobby".into(),
+        ..Default::default()
+    };
+    ask(
+        &hub,
+        11,
+        messaging::ID,
+        messaging::method::DELIVER_MESSAGE,
+        messaging::request::deliver_message(&AnyData::of(&text)),
+    )
+    .unwrap();
+    let delivered = pushed(&mut b);
+    assert_eq!(delivered.len(), 1);
+    assert_eq!((delivered[0].0, delivered[0].1), (message_delivery::ID, 1));
+    let range = ResultRange::default();
+    let read = |pid| {
+        ask(
+            &hub,
+            pid,
+            messaging::ID,
+            messaging::method::RETRIEVE_ALL_MESSAGES_WITHIN_RANGE,
+            messaging::request::retrieve_all_messages_within_range(&to, &range),
+        )
+    };
+    let mine = messaging::response::retrieve_all_messages_within_range(&read(22).unwrap()).unwrap();
+    let got: msg::TextMessage = mine[0].get().unwrap();
+    assert_eq!(
+        (got.base.sender, got.body.as_str()),
+        (11, "see you in the lobby")
+    );
+    assert_eq!(read(11), Err(result::ACCESS_DENIED));
+}
+
+fn session(codeword: &str) -> mm::MatchmakeSession {
+    let mut s = mm::MatchmakeSession {
+        game_mode: 2,
+        codeword: codeword.into(),
+        ..Default::default()
+    };
+    s.base.max_participants = 4;
+    s
+}
+
+#[test]
+fn a_session_changed_in_part_is_found_by_its_new_codeword_and_by_its_participant() {
+    let hub = hub();
+    let (mut a, _b) = (player(&hub, 11), player(&hub, 22));
+    let made = ask(
+        &hub,
+        11,
+        matchmake_extension::ID,
+        matchmake_extension::method::CREATE_MATCHMAKE_SESSION_WITH_PARAM,
+        matchmake_extension::request::create_matchmake_session_with_param(
+            &mm::CreateMatchmakeSessionParam {
+                session: session(""),
+                ..Default::default()
+            },
+        ),
+    )
+    .unwrap();
+    let made = matchmake_extension::response::create_matchmake_session_with_param(&made).unwrap();
+    assert_eq!(made.session_key.len(), 32);
+    let part = mm::UpdateMatchmakeSessionParam {
+        gid: made.base.id,
+        modification_flags: 0x4000,
+        codeword: "K7Q2M".into(),
+        ..Default::default()
+    };
+    ask(
+        &hub,
+        11,
+        matchmake_extension::ID,
+        matchmake_extension::method::UPDATE_MATCHMAKE_SESSION_PART,
+        matchmake_extension::request::update_matchmake_session_part(&part),
+    )
+    .unwrap();
+    let criteria = mm::MatchmakeSessionSearchCriteria {
+        codeword: "K7Q2M".into(),
+        game_mode: "2".into(),
+        ..Default::default()
+    };
+    let browsed = ask(
+        &hub,
+        22,
+        matchmake_extension::ID,
+        matchmake_extension::method::BROWSE_MATCHMAKE_SESSION_NO_HOLDER_NO_RESULT_RANGE,
+        matchmake_extension::request::browse_matchmake_session_no_holder_no_result_range(&criteria),
+    )
+    .unwrap();
+    let browsed =
+        matchmake_extension::response::browse_matchmake_session_no_holder_no_result_range(&browsed)
+            .unwrap();
+    assert_eq!(browsed.len(), 1);
+    let join = mm::JoinMatchmakeSessionParam {
+        gid: made.base.id,
+        join_message: "hello".into(),
+        ..Default::default()
+    };
+    ask(
+        &hub,
+        22,
+        matchmake_extension::ID,
+        matchmake_extension::method::JOIN_MATCHMAKE_SESSION_WITH_PARAM,
+        matchmake_extension::request::join_matchmake_session_with_param(&join),
+    )
+    .unwrap();
+    assert_eq!(pushed(&mut a).len(), 1);
+    let by = mm::FindMatchmakeSessionByParticipantParam {
+        pids: vec![22],
+        ..Default::default()
+    };
+    let visited = ask(
+        &hub,
+        11,
+        matchmake_extension::ID,
+        matchmake_extension::method::FIND_MATCHMAKE_SESSION_BY_PARTICIPANT,
+        matchmake_extension::request::find_matchmake_session_by_participant(&by),
+    )
+    .unwrap();
+    let visited =
+        matchmake_extension::response::find_matchmake_session_by_participant(&visited).unwrap();
+    assert_eq!(
+        (visited[0].pid, visited[0].session.num_participants),
+        (22, 2)
+    );
+}
+
+#[test]
+fn an_invited_player_sees_the_invitation_and_joins_by_accepting() {
+    let hub = hub();
+    let (_a, _b) = (player(&hub, 11), player(&hub, 22));
+    let gid = ask(
+        &hub,
+        11,
+        match_making::ID,
+        match_making::method::REGISTER_GATHERING,
+        match_making::request::register_gathering(&AnyData::of(&session(""))),
+    )
+    .unwrap();
+    let gid = match_making::response::register_gathering(&gid).unwrap();
+    ask(
+        &hub,
+        11,
+        match_making::ID,
+        match_making::method::INVITE,
+        match_making::request::invite(&gid, &vec![22], &"come".to_string()),
+    )
+    .unwrap();
+    let received = ask(
+        &hub,
+        22,
+        match_making::ID,
+        match_making::method::GET_INVITATIONS_RECEIVED,
+        Vec::new(),
+    )
+    .unwrap();
+    let received = match_making::response::get_invitations_received(&received).unwrap();
+    assert_eq!(
+        (received[0].gid, received[0].message.as_str()),
+        (gid, "come")
+    );
+    ask(
+        &hub,
+        22,
+        match_making::ID,
+        match_making::method::ACCEPT_INVITATION,
+        match_making::request::accept_invitation(&gid, &String::new()),
+    )
+    .unwrap();
+    let there = ask(
+        &hub,
+        11,
+        match_making::ID,
+        match_making::method::GET_PARTICIPANTS,
+        match_making::request::get_participants(&gid),
+    )
+    .unwrap();
+    assert_eq!(
+        match_making::response::get_participants(&there).unwrap(),
+        vec![22]
+    );
+}
+
+#[test]
+fn a_round_reported_by_a_player_counts_in_the_stats() {
+    let hub = hub();
+    let (_a, mut b) = (player(&hub, 11), player(&hub, 22));
+    let gid = crate::sync::lock(&hub.state)
+        .gatherings
+        .register(crate::services::matchmaking::Held::session(session("")), 11);
+    for pid in [11, 22] {
+        crate::services::matchmaking::join(&mut crate::sync::lock(&hub.state), gid, pid, &[], "")
+            .unwrap();
+        let init = mm::MatchmakeRefereeStatsInitParam {
+            category: 1,
+            initial_rating: 1500,
+            ..Default::default()
+        };
+        ask(
+            &hub,
+            pid,
+            matchmake_referee::ID,
+            matchmake_referee::method::GET_OR_CREATE_STATS,
+            matchmake_referee::request::get_or_create_stats(&init),
+        )
+        .unwrap();
+    }
+    pushed(&mut b);
+    let start = mm::MatchmakeRefereeStartRoundParam {
+        personal_data_category: 1,
+        gid,
+        pids: vec![11, 22],
+        ..Default::default()
+    };
+    let round = ask(
+        &hub,
+        11,
+        matchmake_referee::ID,
+        matchmake_referee::method::START_ROUND,
+        matchmake_referee::request::start_round(&start),
+    )
+    .unwrap();
+    let round = matchmake_referee::response::start_round(&round).unwrap();
+    assert_eq!(pushed(&mut b).len(), 1);
+    let result = |pid, outcome, change| mm::MatchmakeRefereePersonalRoundResult {
+        pid,
+        round_win_loss: outcome,
+        rating_change: change,
+        ..Default::default()
+    };
+    let end = mm::MatchmakeRefereeEndRoundParam {
+        round_id: round,
+        results: vec![result(11, 1, 20), result(22, 2, -20)],
+        ..Default::default()
+    };
+    ask(
+        &hub,
+        11,
+        matchmake_referee::ID,
+        matchmake_referee::method::END_ROUND,
+        matchmake_referee::request::end_round(&end),
+    )
+    .unwrap();
+    let target = mm::MatchmakeRefereeStatsTarget {
+        pid: 22,
+        category: 1,
+        ..Default::default()
+    };
+    let stats = ask(
+        &hub,
+        11,
+        matchmake_referee::ID,
+        matchmake_referee::method::GET_STATS_PRIMARY,
+        matchmake_referee::request::get_stats_primary(&target),
+    )
+    .unwrap();
+    let stats = matchmake_referee::response::get_stats_primary(&stats).unwrap();
+    assert_eq!((stats.total_loss, stats.rating_value), (1, 1480));
+}
+
+#[test]
+fn a_unique_id_stays_with_the_player_it_was_associated_with() {
+    let hub = hub();
+    let _a = player(&hub, 11);
+    let info = ask(
+        &hub,
+        11,
+        utility::ID,
+        utility::method::ACQUIRE_NEX_UNIQUE_ID_WITH_PASSWORD,
+        Vec::new(),
+    )
+    .unwrap();
+    let info = utility::response::acquire_nex_unique_id_with_password(&info).unwrap();
+    ask(
+        &hub,
+        11,
+        utility::ID,
+        utility::method::ASSOCIATE_NEX_UNIQUE_ID_WITH_MY_PRINCIPAL_ID,
+        utility::request::associate_nex_unique_id_with_my_principal_id(&info),
+    )
+    .unwrap();
+    let mine = ask(
+        &hub,
+        11,
+        utility::ID,
+        utility::method::GET_ASSOCIATED_NEX_UNIQUE_ID_WITH_MY_PRINCIPAL_ID,
+        Vec::new(),
+    )
+    .unwrap();
+    assert_eq!(
+        utility::response::get_associated_nex_unique_id_with_my_principal_id(&mine).unwrap(),
+        info
+    );
+}
+
+#[test]
+fn a_games_own_methods_answer_only_for_that_game() {
+    let search = matchmake_extension_mk8d::request::search_simple_search_object(
+        &SimpleSearchParam::default(),
+    );
+    let method = matchmake_extension_mk8d::method::SEARCH_SIMPLE_SEARCH_OBJECT;
+    let other = hub();
+    let _a = player(&other, 11);
+    assert_eq!(
+        ask(&other, 11, matchmake_extension::ID, method, search.clone()),
+        Err(result::NOT_IMPLEMENTED)
+    );
+    let kart = hub_for(MK8D);
+    let _b = player(&kart, 11);
+    let cup = SimpleSearchObject {
+        attributes: vec![3, 150],
+        ..Default::default()
+    };
+    let made = ask(
+        &kart,
+        11,
+        matchmake_extension::ID,
+        matchmake_extension_mk8d::method::CREATE_COMPETITION,
+        matchmake_extension_mk8d::request::create_competition(&cup),
+    )
+    .unwrap();
+    let made = matchmake_extension_mk8d::response::create_competition(&made).unwrap();
+    assert_eq!(made.community_code.len(), 12);
+    let by_code = SimpleSearchParam {
+        community_code: made.community_code.clone(),
+        ..Default::default()
+    };
+    let found = ask(
+        &kart,
+        11,
+        matchmake_extension::ID,
+        method,
+        matchmake_extension_mk8d::request::search_simple_search_object(&by_code),
+    )
+    .unwrap();
+    let found = matchmake_extension_mk8d::response::search_simple_search_object(&found).unwrap();
+    assert_eq!(found, vec![made]);
+}
+
+#[test]
+fn a_request_from_an_older_game_without_the_newer_fields_is_read() {
+    let hub = hub();
+    let _a = player(&hub, 11);
+    let full = matchmake_extension::request::create_matchmake_session(
+        &AnyData::of(&session("")),
+        &"hi".into(),
+        &1,
+    );
+    let older = full[..full.len() - 2].to_vec();
+    let made = ask(
+        &hub,
+        11,
+        matchmake_extension::ID,
+        matchmake_extension::method::CREATE_MATCHMAKE_SESSION,
+        older,
+    )
+    .unwrap();
+    let (gid, key) = matchmake_extension::response::create_matchmake_session(&made).unwrap();
+    assert_eq!((gid, key.len()), (1, 32));
+    assert_eq!(
+        ask(&hub, 11, matchmake_extension::ID, 999, Vec::new()),
+        Err(result::NOT_IMPLEMENTED)
+    );
+}

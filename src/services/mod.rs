@@ -1,6 +1,6 @@
 mod auth;
 mod datastore;
-mod matchmaking;
+pub mod matchmaking;
 mod messaging;
 mod misc;
 mod nat;
@@ -10,6 +10,8 @@ mod ranking2;
 mod records;
 mod referee;
 mod secure;
+#[cfg(test)]
+mod tests;
 mod utility;
 mod variants;
 
@@ -54,6 +56,7 @@ pub struct State {
     pub referee: referee::Rounds,
     pub utility: utility::UniqueIds,
     pub misc: misc::Misc,
+    pub tournaments: variants::Tournaments,
 }
 
 impl State {
@@ -134,6 +137,8 @@ macro_rules! serve {
         }),*]
     };
 }
+
+pub(crate) use serve;
 
 const COMMON: &[Served] = serve![
     secure::secure_connection,
