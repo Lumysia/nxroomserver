@@ -1,4 +1,5 @@
 pub mod blocks;
+mod calls;
 pub mod ffi;
 pub mod kept;
 pub mod natcheck;

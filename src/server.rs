@@ -28,6 +28,7 @@ pub struct Hub {
     pub secure_key: [u8; 16],
     pub state: Mutex<State>,
     pub variant: crate::services::Variant,
+    pub(crate) calls: crate::calls::Seen,
     next_cid: AtomicU32,
 }
 
@@ -49,6 +50,7 @@ impl Hub {
             npln,
             secure_key: rand::random(),
             state: Mutex::new(state),
+            calls: Default::default(),
             next_cid: AtomicU32::new(1),
         })
     }

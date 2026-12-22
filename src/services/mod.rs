@@ -227,12 +227,18 @@ pub fn call(
     };
     let name = describe(hub.variant, port, protocol, method);
     match &outcome {
-        Ok(()) => info!("{:#x} {name} ok", caller.pid),
-        Err(code) => info!(
-            "{:#x} {name} -> {code:#x} ({} bytes in)",
-            caller.pid,
-            body.len()
-        ),
+        Ok(()) => {
+            info!("{:#x} {name} ok", caller.pid);
+            hub.calls.note(&name, "ok");
+        }
+        Err(code) => {
+            info!(
+                "{:#x} {name} -> {code:#x} ({} bytes in)",
+                caller.pid,
+                body.len()
+            );
+            hub.calls.note(&name, &format!("{code:#x}"));
+        }
     }
     outcome.map(|()| w.into_bytes())
 }

@@ -2,7 +2,7 @@
 
 - Only Clubhouse Games has been played end to end on NEX; Mario Kart 8 Deluxe is next (`docs/games.md`).
 - Clubhouse Games: two players who browse before either has made a session, with different first picks, each wait alone though they share another pick; one of them searching again finds the other. The browse chooses the game, so putting them together afterwards would play a game only one picked.
-- NPLN has not met a real game yet: Pokémon Scarlet and Violet is the first. The timber, leaderboard and global counter files state wire facts from public notes, to be checked against a capture.
+- On NPLN, Pokémon Scarlet's Union Circle is the only session two players have formed. The timber, leaderboard and global counter files state wire facts from public notes, to be checked against a capture.
 - NPLN `BatchTransformContent` answers each item "unimplemented": the published message nests itself and cannot be the real one.
 - NPLN state other than kept records lives in memory and ends with the room: the datastore service, global counters and the records of described services (`src/blocks/`) are not kept. Keeping a described kind is a list of its records for `src/kept.rs`, but a competition user kept from an old room names competitions the new room does not have, so it waits for a check with the real game.
 - Descriptions serve gRPC only. A game whose own API is plain HTTP needs a front that reads its requests into records; the blocks need no change for it.
