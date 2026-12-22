@@ -44,6 +44,7 @@ prost-reflect = "0.16.5"
 toml = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 loona-hpack = "0.4"
+rmpv = "1.3.1"
 
 [build-dependencies]
 prost = "0.14.6"

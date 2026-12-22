@@ -4,6 +4,9 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- Animal Crossing: New Horizons' own HTTP service (`*.acbaa.srv.nintendo.net`) is answered on the listener: islands, islanders, the sign-in token and friends' islands. What a player registers is a kept record under `acnh/`. Embedders: resolve that host to the room server and store its kept records as the others; nothing else to do.
+- Two new log lines name no player: `island service <method> <call> -> <status>, given [<field names>]` for each call to that service, and `opens gathering …` with mode and attributes for each NEX session made. An embedder that filters the log can let them through.
+
 ## 0.7.3
 
 - A NEX browse for open sessions also finds one an automatch has just made and its owner has not opened yet, so of two players who search one right after the other, the second sees what the first picked (Clubhouse Games). Nothing to do.

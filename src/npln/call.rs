@@ -258,6 +258,7 @@ where
         }
     };
     let asked = crate::plain::Request {
+        host: host.clone(),
         method: method.to_string(),
         path: path.clone(),
         headers,

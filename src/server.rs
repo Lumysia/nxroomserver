@@ -62,6 +62,8 @@ impl Hub {
     pub fn keep(&self, record: &crate::kept::Record) -> bool {
         if record.key.starts_with(crate::npln::kept::PART) {
             self.npln.take(record)
+        } else if record.key.starts_with(crate::titles::animal_crossing::PART) {
+            self.npln.islands.take(&self.npln.keeper, record)
         } else {
             crate::services::take(self, record)
         }
