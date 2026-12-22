@@ -21,7 +21,7 @@
 ## How a room plays
 
 - The server trusts the room: whoever reaches it is already a room member. Ticket granting accepts any well-formed id token and takes the player id from its `sub` and the device from `di`, so two devices of one person are two players.
-- Matchmaking in a private room is simple: every player who searches with the same game attributes lands in the same open session.
+- Matchmaking in a private room is simple: every player who searches with the same game attributes lands in the same open session, and a session is only joined when it has every attribute one of the search's criteria names.
 - NAT traversal is trivial: every player is directly reachable on the room's virtual LAN, so a player's own station address is its public one.
 - Ranking, Ranking 2, DataStore, the referee's stats and a player's unique ids are real and in memory: a board ranks the room's players and the scores given back from earlier rooms, a stored object is found by search, rated and fetched. An object's body travels over HTTPS on the same listener (`/nex-datastore/`), under a Nintendo name so the embedder routes it, with the room CA handed to the game in the same answer.
 - Friends are the room's players: whatever a game asks about friends (their sessions, their notification data, objects shared with friends) is answered with everyone connected.

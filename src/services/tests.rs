@@ -712,3 +712,110 @@ fn a_request_from_an_older_game_without_the_newer_fields_is_read() {
         Err(result::NOT_IMPLEMENTED)
     );
 }
+
+const SCORE_BASED: u32 = 5;
+
+fn open_picks_session(hub: &Arc<Hub>, pid: u64, picks: [u32; 3], target: u32) -> u32 {
+    let gid = search_for_pick(hub, pid, picks, target, [0, 1]);
+    ask(
+        hub,
+        pid,
+        matchmake_extension::ID,
+        matchmake_extension::method::OPEN_PARTICIPATION,
+        matchmake_extension::request::open_participation(&gid),
+    )
+    .unwrap();
+    gid
+}
+
+fn search_for_pick(
+    hub: &Arc<Hub>,
+    pid: u64,
+    picks: [u32; 3],
+    target: u32,
+    slots: [usize; 2],
+) -> u32 {
+    let mut wanted = session("");
+    wanted.attribs = picks.iter().copied().chain([0; 3]).collect();
+    wanted.open_participation = false;
+    let search_criteria = slots
+        .iter()
+        .map(|slot| {
+            let mut attribs = vec![String::new(); 6];
+            attribs[*slot] = target.to_string();
+            mm::MatchmakeSessionSearchCriteria {
+                attribs,
+                game_mode: "2".into(),
+                selection_method: SCORE_BASED,
+                ..Default::default()
+            }
+        })
+        .collect();
+    let param = mm::AutoMatchmakeParam {
+        session: wanted,
+        search_criteria,
+        ..Default::default()
+    };
+    let joined = ask(
+        hub,
+        pid,
+        matchmake_extension::ID,
+        matchmake_extension::method::AUTO_MATCHMAKE_WITH_PARAM_POSTPONE,
+        matchmake_extension::request::auto_matchmake_with_param_postpone(&param),
+    )
+    .unwrap();
+    matchmake_extension::response::auto_matchmake_with_param_postpone(&joined)
+        .unwrap()
+        .base
+        .id
+}
+
+fn browsed_picks(hub: &Arc<Hub>, pid: u64) -> Vec<Vec<u32>> {
+    let any = mm::MatchmakeSessionSearchCriteria {
+        attribs: vec![String::new(); 6],
+        game_mode: "2".into(),
+        ..Default::default()
+    };
+    let found = ask(
+        hub,
+        pid,
+        matchmake_extension::ID,
+        matchmake_extension::method::BROWSE_MATCHMAKE_SESSION_NO_HOLDER_NO_RESULT_RANGE,
+        matchmake_extension::request::browse_matchmake_session_no_holder_no_result_range(&any),
+    )
+    .unwrap();
+    matchmake_extension::response::browse_matchmake_session_no_holder_no_result_range(&found)
+        .unwrap()
+        .into_iter()
+        .map(|s| s.attribs[..3].to_vec())
+        .collect()
+}
+
+#[test]
+fn a_search_for_a_game_the_other_player_did_not_pick_stays_out_of_their_session() {
+    for (first, second, target) in [
+        ([1, 2, 3], [13, 2, 14], 13),
+        ([2, 13, 14], [1, 2, 3], 1),
+        ([1, 2, 3], [4, 5, 6], 5),
+    ] {
+        let hub = hub();
+        let _players = (player(&hub, 11), player(&hub, 22));
+        let waiting = open_picks_session(&hub, 11, first, first[0]);
+        let own = search_for_pick(&hub, 22, second, target, [0, 1]);
+        assert_ne!(own, waiting, "{second:?} for {target} joined {first:?}");
+    }
+}
+
+#[test]
+fn players_who_share_a_pick_meet_on_it_whoever_searches_first() {
+    for (first, second) in [([1, 2, 3], [2, 13, 14]), ([2, 13, 14], [1, 2, 3])] {
+        let hub = hub();
+        let _players = (player(&hub, 11), player(&hub, 22));
+        let waiting = open_picks_session(&hub, 11, first, first[0]);
+        assert_eq!(browsed_picks(&hub, 22), [first.to_vec()]);
+        let shared = 2;
+        let slot = first.iter().position(|pick| *pick == shared).unwrap();
+        let joined = search_for_pick(&hub, 22, second, shared, [slot, (slot + 1) % 3]);
+        assert_eq!(joined, waiting);
+    }
+}

@@ -1,18 +1,50 @@
+use log::info;
+
 use super::{Held, join};
 use crate::nex::proto::matchmaking::MatchmakeSessionSearchCriteria;
 use crate::services::State;
 
+const NEAREST_NEIGHBOR: u32 = 1;
+const BROADEN_RANGE: u32 = 2;
+const BROADEN_RANGE_WITH_PROGRESS_SCORE: u32 = 4;
+const DISTANCE_ATTRIBUTE: usize = 1;
+
+fn ranks_by_distance(selection_method: u32) -> bool {
+    matches!(
+        selection_method,
+        NEAREST_NEIGHBOR | BROADEN_RANGE | BROADEN_RANGE_WITH_PROGRESS_SCORE
+    )
+}
+
+fn accepts(want: &str, have: u32) -> bool {
+    want.is_empty() || want.split('|').any(|choice| in_range(choice, have))
+}
+
 fn in_range(want: &str, have: u32) -> bool {
-    if want.is_empty() {
-        return true;
+    let (lo, hi) = want.split_once(',').unwrap_or((want, want));
+    match (lo.trim().parse::<u32>(), hi.trim().parse::<u32>()) {
+        (Ok(lo), Ok(hi)) => (lo..=hi).contains(&have),
+        _ => false,
     }
-    match want.split_once(',') {
-        Some((lo, hi)) => match (lo.trim().parse::<u32>(), hi.trim().parse::<u32>()) {
-            (Ok(lo), Ok(hi)) => (lo..=hi).contains(&have),
-            _ => false,
-        },
-        None => want.trim().parse::<u32>().is_ok_and(|v| v == have),
-    }
+}
+
+fn accepts_attributes(c: &MatchmakeSessionSearchCriteria, have: &[u32]) -> bool {
+    let ranked = ranks_by_distance(c.selection_method).then_some(DISTANCE_ATTRIBUTE);
+    c.attribs.len() == have.len()
+        && c.attribs
+            .iter()
+            .zip(have)
+            .enumerate()
+            .all(|(slot, (want, have))| ranked == Some(slot) || accepts(want, *have))
+}
+
+pub fn summary(c: &MatchmakeSessionSearchCriteria) -> String {
+    format!(
+        "mode {} attributes [{}] method {}",
+        c.game_mode,
+        c.attribs.join(" ; "),
+        c.selection_method
+    )
 }
 
 pub fn matches(c: &MatchmakeSessionSearchCriteria, automatch: bool, g: &Held) -> bool {
@@ -22,16 +54,11 @@ pub fn matches(c: &MatchmakeSessionSearchCriteria, automatch: bool, g: &Held) ->
     let auto = automatch;
     s.refer_gid == c.refer_gid
         && s.codeword == c.codeword
-        && s.attribs.len() == c.attribs.len()
-        && c.attribs
-            .iter()
-            .zip(&s.attribs)
-            .enumerate()
-            .all(|(i, (want, have))| i == 1 && c.selection_method != 0 || in_range(want, *have))
-        && in_range(&c.game_mode, s.game_mode)
-        && in_range(&c.matchmake_system, s.matchmake_system)
-        && in_range(&c.min_participants, g.base.min_participants as u32)
-        && in_range(&c.max_participants, g.base.max_participants as u32)
+        && accepts_attributes(c, &s.attribs)
+        && accepts(&c.game_mode, s.game_mode)
+        && accepts(&c.matchmake_system, s.matchmake_system)
+        && accepts(&c.min_participants, g.base.min_participants as u32)
+        && accepts(&c.max_participants, g.base.max_participants as u32)
         && (!(auto || c.vacant_only) || g.has_room_for(c.vacant_participants.max(1) as usize))
         && (auto || !c.exclude_locked || s.open_participation)
         && (!auto || g.open_to_automatch())
@@ -63,14 +90,22 @@ pub fn find_or_create(
                 criteria.iter().any(|c| matches(c, true, g))
             }
     });
-    let gid = match found {
-        Some(g) => g.base.id,
+    let (outcome, gid) = match found {
+        Some(g) => ("joins", g.base.id),
         None => {
             let mut wanted = wanted;
             wanted.awaiting_open = wanted.as_session().is_some_and(|s| !s.open_participation);
-            state.gatherings.register(wanted, caller)
+            ("creates", state.gatherings.register(wanted, caller))
         }
     };
+    let criteria: Vec<String> = criteria.iter().map(summary).collect();
+    info!(
+        "search {outcome} gathering {gid}: mode {} attributes {:?}, {} criteria: {}",
+        template.game_mode,
+        template.attribs,
+        criteria.len(),
+        criteria.join(", ")
+    );
     join(state, gid, caller, extra, message)?;
     Ok(gid)
 }
@@ -99,5 +134,30 @@ mod tests {
         assert!(matches(&c(&["1,6", "9", "1"]), true, &g));
         assert!(!matches(&c(&["6", "", ""]), true, &g));
         assert!(!matches(&c(&["5", ""]), true, &g));
+        assert!(matches(&c(&["4|5", "", "0,1|7"]), true, &g));
+        assert!(!matches(&c(&["4|6", "", ""]), true, &g));
+        assert!(!matches(&c(&["4|", "", ""]), true, &g));
+    }
+
+    #[test]
+    fn only_the_methods_that_rank_by_distance_leave_the_second_attribute_uncompared() {
+        let mut s = MatchmakeSession {
+            attribs: vec![5, 9],
+            ..Default::default()
+        };
+        s.base.max_participants = 4;
+        s.base.host = 1;
+        let g = Held::session(s);
+        let accepting: Vec<u32> = (0..=5)
+            .filter(|method| {
+                let c = MatchmakeSessionSearchCriteria {
+                    attribs: vec![String::new(), "7".into()],
+                    selection_method: *method,
+                    ..Default::default()
+                };
+                matches(&c, true, &g)
+            })
+            .collect();
+        assert_eq!(accepting, [1, 2, 4]);
     }
 }
