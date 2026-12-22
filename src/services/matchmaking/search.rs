@@ -60,8 +60,7 @@ pub fn matches(c: &MatchmakeSessionSearchCriteria, automatch: bool, g: &Held) ->
         && accepts(&c.min_participants, g.base.min_participants as u32)
         && accepts(&c.max_participants, g.base.max_participants as u32)
         && (!(auto || c.vacant_only) || g.has_room_for(c.vacant_participants.max(1) as usize))
-        && (auto || !c.exclude_locked || s.open_participation)
-        && (!auto || g.open_to_automatch())
+        && (!(auto || c.exclude_locked) || g.open_to_searches())
         && (!(auto || c.exclude_non_host_pid) || g.base.host != 0)
         && (!(auto || c.exclude_user_password) || !s.user_password_enabled)
         && (!(auto || c.exclude_system_password) || g.system_password.is_empty())
@@ -82,7 +81,7 @@ pub fn find_or_create(
                 g.as_session().is_some_and(|s| {
                     s.game_mode == template.game_mode
                         && s.matchmake_system == template.matchmake_system
-                        && g.open_to_automatch()
+                        && g.open_to_searches()
                         && g.system_password.is_empty()
                         && !s.user_password_enabled
                 })

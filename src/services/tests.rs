@@ -728,6 +728,10 @@ fn open_picks_session(hub: &Arc<Hub>, pid: u64, picks: [u32; 3], target: u32) ->
     gid
 }
 
+fn picks_session_not_opened_yet(hub: &Arc<Hub>, pid: u64, picks: [u32; 3], target: u32) -> u32 {
+    search_for_pick(hub, pid, picks, target, [0, 1])
+}
+
 fn search_for_pick(
     hub: &Arc<Hub>,
     pid: u64,
@@ -774,6 +778,8 @@ fn browsed_picks(hub: &Arc<Hub>, pid: u64) -> Vec<Vec<u32>> {
     let any = mm::MatchmakeSessionSearchCriteria {
         attribs: vec![String::new(); 6],
         game_mode: "2".into(),
+        vacant_only: true,
+        exclude_locked: true,
         ..Default::default()
     };
     let found = ask(
@@ -809,13 +815,15 @@ fn a_search_for_a_game_the_other_player_did_not_pick_stays_out_of_their_session(
 #[test]
 fn players_who_share_a_pick_meet_on_it_whoever_searches_first() {
     for (first, second) in [([1, 2, 3], [2, 13, 14]), ([2, 13, 14], [1, 2, 3])] {
-        let hub = hub();
-        let _players = (player(&hub, 11), player(&hub, 22));
-        let waiting = open_picks_session(&hub, 11, first, first[0]);
-        assert_eq!(browsed_picks(&hub, 22), [first.to_vec()]);
-        let shared = 2;
-        let slot = first.iter().position(|pick| *pick == shared).unwrap();
-        let joined = search_for_pick(&hub, 22, second, shared, [slot, (slot + 1) % 3]);
-        assert_eq!(joined, waiting);
+        for make_session in [open_picks_session, picks_session_not_opened_yet] {
+            let hub = hub();
+            let _players = (player(&hub, 11), player(&hub, 22));
+            let waiting = make_session(&hub, 11, first, first[0]);
+            assert_eq!(browsed_picks(&hub, 22), [first.to_vec()]);
+            let shared = 2;
+            let slot = first.iter().position(|pick| *pick == shared).unwrap();
+            let joined = search_for_pick(&hub, 22, second, shared, [slot, (slot + 1) % 3]);
+            assert_eq!(joined, waiting);
+        }
     }
 }

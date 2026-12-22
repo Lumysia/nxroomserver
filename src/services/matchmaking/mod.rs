@@ -107,7 +107,7 @@ impl Held {
             || self.participants.len() + joining <= self.base.max_participants as usize
     }
 
-    pub fn open_to_automatch(&self) -> bool {
+    pub fn open_to_searches(&self) -> bool {
         self.as_session()
             .is_some_and(|s| s.open_participation || self.awaiting_open)
     }
@@ -436,7 +436,7 @@ mod tests {
             exclude_locked: true,
             ..Default::default()
         };
-        assert!(!search::matches(
+        assert!(search::matches(
             &browse,
             false,
             state.gatherings.get(first).unwrap()
@@ -451,6 +451,11 @@ mod tests {
             .member_mut(third, 33)
             .unwrap()
             .set_participation(false);
+        assert!(!search::matches(
+            &browse,
+            false,
+            state.gatherings.get(third).unwrap()
+        ));
         let fourth = find_or_create(&mut state, 44, closed(), &[], "", &[]).unwrap();
         assert_ne!(fourth, third);
     }
