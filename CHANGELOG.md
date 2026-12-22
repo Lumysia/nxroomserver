@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.7.3
+
 - A NEX browse for open sessions also finds one an automatch has just made and its owner has not opened yet, so of two players who search one right after the other, the second sees what the first picked (Clubhouse Games). Nothing to do.
 
 ## 0.7.2
