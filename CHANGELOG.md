@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.7.2
+
 - NEX matchmaking compares every attribute a search names. The second attribute used to be skipped whenever a search named a selection method, so a player could be put in a session of a game they had not picked (Clubhouse Games). It is now left out only for the methods that rank by the distance to it (1, 2 and 4). A criterion's alternatives (`"3|7"`) are understood. Nothing to do.
 - Each NEX matchmaking search writes one log line: game mode, attributes, criteria with their selection method, and the gathering it joins or creates; a browse writes its criteria and how many sessions it finds. No player ids or names. Nothing to do.
 
