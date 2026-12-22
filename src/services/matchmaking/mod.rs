@@ -165,6 +165,10 @@ impl Gatherings {
         if let Some(s) = g.as_session_mut() {
             s.session_key = rand::random::<[u8; 32]>().to_vec();
             s.started_time = datetime_now();
+            info!(
+                "opens gathering {}: mode {} attributes {:?}",
+                self.next_id, s.game_mode, s.attribs
+            );
         }
         self.store.insert(self.next_id, g);
         self.next_id

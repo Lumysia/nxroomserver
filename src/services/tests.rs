@@ -107,6 +107,7 @@ fn a_stored_object_is_found_rated_and_there_in_the_next_room() {
     let info = data_store::response::prepare_post_object(&posted).unwrap();
     let path = info.url.split_once(".net").unwrap().1.to_string();
     let upload = crate::plain::Request {
+        host: String::new(),
         method: "POST".into(),
         path: path.clone(),
         headers: Vec::new(),
@@ -204,6 +205,7 @@ fn a_stored_object_is_found_rated_and_there_in_the_next_room() {
     let got = data_store::response::prepare_get_object(&got).unwrap();
     assert_eq!((got.data_id, got.size), (info.data_id, 40));
     let download = crate::plain::Request {
+        host: String::new(),
         method: "GET".into(),
         path: got.url.split_once(".net").unwrap().1.to_string(),
         headers: Vec::new(),

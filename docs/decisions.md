@@ -59,6 +59,9 @@
 
 ## Plain HTTP calls
 
+- Animal Crossing's own service is a module, not a description: it is plain HTTP with MessagePack bodies, and descriptions are built on protobuf descriptors. It is picked by the host name's ending, as the environment part of the name varies.
+- An island's and an islander's id and password come from a hash of the player id: the game may keep what it was given at its first registration, while every room is a new server, so every room gives the same ones. The server trusts the room and accepts any password.
+- Nobody is a best friend of anybody there, though NEX and NPLN treat the whole room as friends: a best friend may use tools on the island.
 - A game's plain HTTP calls on the listener (the ZNC server, api-lp1.znc) are logged by request line and answered 503: consoles call ZNC only for the phone app's voice chat, which a room has no counterpart for, and games play on after the 503.
 
 ## TLS

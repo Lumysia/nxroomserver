@@ -31,7 +31,9 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
         let line = text.lines().next().unwrap_or("").to_string();
         let mut parts = line.split(' ');
         let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-        let host = header("Host").unwrap_or_default();
+        let host = header("Host")
+            .and_then(|host| host.split(':').next().map(str::to_string))
+            .unwrap_or_default();
         let length = header("Content-Length")
             .and_then(|l| l.parse::<usize>().ok())
             .unwrap_or(0);
@@ -46,6 +48,7 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
             .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_string()))
             .collect();
         let request = crate::plain::Request {
+            host: host.clone(),
             method: method.to_string(),
             path: path.to_string(),
             headers,

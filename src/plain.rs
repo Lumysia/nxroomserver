@@ -4,6 +4,7 @@ use std::sync::Mutex;
 pub const BODY_LIMIT: usize = 64 << 20;
 
 pub struct Request {
+    pub host: String,
     pub method: String,
     pub path: String,
     pub headers: Vec<(String, String)>,
@@ -151,6 +152,9 @@ fn describe(request: &Request) {
 
 pub fn answer(npln: &crate::npln::Npln, request: Request) -> Option<Reply> {
     describe(&request);
+    if request.host.ends_with(crate::titles::animal_crossing::HOST) {
+        return Some(npln.islands.answer(&npln.signer, &npln.keeper, &request));
+    }
     use crate::npln::services::ugcstore::ATTACHMENT_PATH;
     use crate::services::OBJECT_PATH;
     if let Some(token) = request.path.strip_prefix(OBJECT_PATH) {
@@ -190,6 +194,7 @@ mod tests {
         files.expect("t1");
         let body = b"--XX\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\nt1\r\n--XX\r\nContent-Disposition: form-data; name=\"file\"; filename=\"f\"\r\n\r\n\x01\x02\r\n\x03\r\n--XX--\r\n";
         let request = |method: &str| Request {
+            host: String::new(),
             method: method.into(),
             path: String::new(),
             headers: Vec::new(),
