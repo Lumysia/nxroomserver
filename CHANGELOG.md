@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- A NEX browse for open sessions also finds one an automatch has just made and its owner has not opened yet, so of two players who search one right after the other, the second sees what the first picked (Clubhouse Games). Nothing to do.
+
 ## 0.7.2
 
 - NEX matchmaking compares every attribute a search names. The second attribute used to be skipped whenever a search named a selection method, so a player could be put in a session of a game they had not picked (Clubhouse Games). It is now left out only for the methods that rank by the distance to it (1, 2 and 4). A criterion's alternatives (`"3|7"`) are understood. Nothing to do.
