@@ -1,4 +1,4 @@
-use super::search::{find_or_create, matches};
+use super::search::{find_or_create, matches, summary};
 use super::{Held, Kind, check_passwords, host_urls, join};
 use crate::nex::proto::matchmaking::{
     AutoMatchmakeParam, CreateMatchmakeSessionParam, FindMatchmakeSessionByParticipantParam,
@@ -34,14 +34,15 @@ const COMMUNITY_OFFICIAL: u32 = 2;
 
 impl Call<'_> {
     fn browse(&self, criteria: &MatchmakeSessionSearchCriteria, range: &ResultRange) -> Vec<&Held> {
-        range.apply(
-            self.state
-                .gatherings
-                .store
-                .values()
-                .filter(|g| matches(criteria, false, g))
-                .collect(),
-        )
+        let found: Vec<&Held> = self
+            .state
+            .gatherings
+            .store
+            .values()
+            .filter(|g| matches(criteria, false, g))
+            .collect();
+        log::info!("browse finds {}: {}", found.len(), summary(criteria));
+        range.apply(found)
     }
 
     fn sessions(&self, found: &[&Held]) -> Vec<MatchmakeSession> {
