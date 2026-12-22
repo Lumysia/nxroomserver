@@ -60,7 +60,10 @@ const WINDOW: Duration = Duration::from_secs(2);
 const BURST: usize = 4;
 
 #[derive(Default)]
-pub struct Log(Mutex<HashMap<Key, (Instant, usize)>>);
+pub struct Log {
+    windows: Mutex<HashMap<Key, (Instant, usize)>>,
+    calls: crate::calls::Seen,
+}
 
 impl Log {
     pub fn finish(&self, path: String, headers: &http::HeaderMap, started: Instant) {
@@ -69,6 +72,8 @@ impl Log {
             .get("grpc-status")
             .and_then(|v| v.to_str().ok())
             .unwrap_or("0");
+        let outcome = if code == "0" { "ok" } else { code };
+        self.calls.note(&short(&path), outcome);
         let user = if call.user.is_empty() {
             "-"
         } else {
@@ -102,7 +107,7 @@ impl Log {
     }
 
     fn admit(&self, key: Key, now: Instant) -> Option<usize> {
-        let mut windows = crate::sync::lock(&self.0);
+        let mut windows = crate::sync::lock(&self.windows);
         if windows.len() >= 512 && !windows.contains_key(&key) {
             windows.retain(|_, (start, _)| now.duration_since(*start) < WINDOW);
             if windows.len() >= 512 {
