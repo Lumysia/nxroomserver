@@ -13,12 +13,12 @@ use crate::kept::{Entries, Entry, Record};
 pub const PART: &str = "npln/";
 const LEADERBOARDS: &str = "npln/leaderboard/";
 const HOLDERS: &str = "npln/leaderboard/holders/";
-const SCORES: &str = "npln/leaderboard/scores/";
+pub const SCORES: &str = "npln/leaderboard/scores/";
 const UGC: &str = "npln/ugc/";
 const DOCUMENTS: &str = "npln/ugc/documents/";
 const ATTACHMENTS: &str = "npln/ugc/attachments/";
 
-fn named_user(name: &str) -> Option<&str> {
+pub fn named_user(name: &str) -> Option<&str> {
     name.split('/').skip_while(|s| *s != "users").nth(1)
 }
 
@@ -29,7 +29,7 @@ fn system_time(stamp: Option<prost_types::Timestamp>) -> SystemTime {
 }
 
 impl State {
-    fn account_of(&self, user: Option<&str>) -> Option<u64> {
+    pub fn account_of(&self, user: Option<&str>) -> Option<u64> {
         u64::from_str_radix(&self.users.get(user?)?.nsa, 16).ok()
     }
 
@@ -43,10 +43,8 @@ impl State {
             (format!("{HOLDERS}{name}"), entry)
         });
         let scores = boards.scores.iter().map(|(name, score)| {
-            let holder = boards.holders.get(&score.holder);
-            let owner = holder.map_or(score.holder.as_str(), |h| h.owner.as_str());
             let entry = Entry {
-                owner: self.account_of(named_user(owner)),
+                owner: self.account_of(named_user(boards.owner(score))),
                 value: score.encode_to_vec(),
             };
             (format!("{SCORES}{name}"), entry)

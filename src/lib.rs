@@ -8,6 +8,7 @@ pub mod npln;
 mod placeholder;
 mod plain;
 mod replay;
+pub mod scores;
 pub mod server;
 pub mod services;
 pub mod stun;
@@ -56,6 +57,12 @@ impl Server {
     /// read. A record given here is not told back through `kept`.
     pub fn keep(&self, record: &kept::Record) -> bool {
         self.hub.keep(record)
+    }
+
+    /// Whether the game of `account` (the id token's `sub`) is shown only its own scores on
+    /// every board; the others in the room still see all of them.
+    pub fn show_own_scores_only(&self, account: u64, own_only: bool) {
+        self.hub.npln.own_only.set(account, own_only);
     }
 }
 

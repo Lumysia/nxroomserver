@@ -17,6 +17,34 @@ public struct KeptRecord: Hashable, Sendable {
     }
 }
 
+/// A kept record read as a score on one of the game's boards.
+public struct KeptScore: Hashable, Sendable {
+    /// The same for every score on one board of one game, in every room.
+    public var board: String
+    /// What the game calls the board: a number, or a short name on newer titles.
+    public var name: String
+    public var value: Int64
+    /// Nil when the game doesn't say which end of the board wins.
+    public var lowerIsBetter: Bool?
+    /// Nil when the record holds no time.
+    public var time: Date?
+
+    /// Nil when the record is something other than a score, or gone.
+    public init?(_ record: KeptRecord) {
+        guard let bytes = record.value else { return nil }
+        var score = roomserver_score()
+        let read = bytes.withUnsafeBytes { bytes in
+            roomserver_read_score(record.key, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &score)
+        }
+        guard read else { return nil }
+        board = String(decoding: record.key.utf8.prefix(score.board_length), as: UTF8.self)
+        name = withUnsafeBytes(of: score.name) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        value = score.value
+        lowerIsBetter = score.lower_is_better < 0 ? nil : score.lower_is_better == 1
+        time = score.time == 0 ? nil : Date(timeIntervalSince1970: TimeInterval(score.time))
+    }
+}
+
 public enum RoomServer {
     public static let gamePort: UInt16 = 443
     public static let natCheckPorts: Set<UInt16> = [10025, 10125]
@@ -68,6 +96,13 @@ public enum RoomServer {
         return value.withUnsafeBytes { bytes in
             roomserver_keep(record.account, record.key, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
         }
+    }
+
+    /// Whether the game of this account is shown only its own scores on every board; the others in
+    /// the room still see all of them. False when no server runs.
+    @discardableResult
+    public static func showOwnScoresOnly(_ ownOnly: Bool, account: UInt64) -> Bool {
+        roomserver_own_scores_only(account, ownOnly)
     }
 
     public static func matched() -> Set<UInt64> {

@@ -12,7 +12,7 @@ use crate::nex::proto::matchmaking_mk8d::{
 };
 use crate::nex::proto::messaging::{self as msg, message_delivery, messaging};
 use crate::nex::proto::ranking::{self as rk, ranking};
-use crate::nex::proto::ranking2::{Ranking2ScoreData, ranking2};
+use crate::nex::proto::ranking2::{Ranking2GetParam, Ranking2ScoreData, ranking2};
 use crate::nex::proto::utility::utility;
 use crate::nex::result;
 use crate::nex::wire::{AnyData, ResultRange};
@@ -300,6 +300,74 @@ fn a_ranking_orders_scores_shares_ranks_on_ties_and_keeps_the_better_score() {
 }
 
 #[test]
+fn a_player_shown_own_scores_only_has_the_board_alone_and_the_others_keep_it_whole() {
+    let hub = hub();
+    let _players = [player(&hub, 11), player(&hub, 22), player(&hub, 33)];
+    for (pid, score) in [(11, 500), (22, 900)] {
+        upload(&hub, pid, score, 1);
+        let score = Ranking2ScoreData {
+            category: 5,
+            score,
+            ..Default::default()
+        };
+        ask(
+            &hub,
+            pid,
+            ranking2::ID,
+            ranking2::method::PUT_SCORE,
+            ranking2::request::put_score(&vec![score], &0),
+        )
+        .unwrap();
+    }
+    let ranked = |pid| {
+        let order = rk::RankingOrderParam::default();
+        ask(
+            &hub,
+            pid,
+            ranking::ID,
+            ranking::method::GET_RANKING,
+            ranking::request::get_ranking(&0, &4, &order, &0, &0),
+        )
+        .map(|board| ranking::response::get_ranking(&board).unwrap())
+        .map(|board| {
+            let rows: Vec<_> = board.data.iter().map(|r| (r.pid, r.rank)).collect();
+            (rows, board.total)
+        })
+    };
+    let ranked2 = |pid| {
+        let param = Ranking2GetParam {
+            category: 5,
+            count: 10,
+            ..Default::default()
+        };
+        let board = ask(
+            &hub,
+            pid,
+            ranking2::ID,
+            ranking2::method::GET_RANKING,
+            ranking2::request::get_ranking(&param),
+        )
+        .unwrap();
+        let board = ranking2::response::get_ranking(&board).unwrap();
+        (
+            board.data.iter().map(|r| r.pid).collect::<Vec<_>>(),
+            board.num_entries,
+        )
+    };
+    for pid in [11, 33] {
+        hub.npln.own_only.set(0x1000 + pid, true);
+    }
+    assert_eq!(ranked(11), Ok((vec![(11, 1)], 1)));
+    assert_eq!(ranked2(11), (vec![11], 1));
+    assert_eq!(ranked(33), Err(super::ranking::NOT_FOUND));
+    assert_eq!(ranked2(33), (vec![], 0));
+    assert_eq!(ranked(22), Ok((vec![(22, 1), (11, 2)], 2)));
+    assert_eq!(ranked2(22), (vec![22, 11], 2));
+    hub.npln.own_only.set(0x1000 + 11, false);
+    assert_eq!(ranked(11), Ok((vec![(22, 1), (11, 2)], 2)));
+}
+
+#[test]
 fn a_ranking2_score_is_kept_for_its_player_and_ranks_in_the_next_room() {
     let first = hub();
     let mut kept = first.npln.keeper.changes().unwrap();
@@ -325,7 +393,7 @@ fn a_ranking2_score_is_kept_for_its_player_and_ranks_in_the_next_room() {
     let mut told = second.npln.keeper.changes().unwrap();
     assert!(second.keep(&record));
     assert_eq!(
-        crate::sync::lock(&second.state).ranking2.ranked(5),
+        crate::sync::lock(&second.state).ranking2.ranked(5, None),
         vec![(77, 900)]
     );
     assert!(told.try_recv().is_err());

@@ -30,8 +30,12 @@ use crate::server::{AUTH_PORT, Hub, Push};
 pub use auth::player_id;
 pub use datastore::OBJECT_PATH;
 pub use matchmaking::Gatherings;
+pub use ranking::Score as RankingScore;
 pub use records::take;
 pub use variants::Variant;
+
+pub const RANKING_SCORES: &str = "nex/ranking/scores/";
+pub const RANKING2_SCORES: &str = "nex/ranking2/scores/";
 
 pub struct Caller {
     pub pid: u64,
@@ -107,6 +111,13 @@ pub struct Call<'a> {
     pub state: &'a mut State,
     pub me: u64,
     pub cid: u32,
+}
+
+impl Call<'_> {
+    fn only(&self) -> Option<u64> {
+        let account = self.state.account_of(self.me);
+        self.hub.npln.own_only.contains(account).then_some(self.me)
+    }
 }
 
 pub type Outcome = Result<Vec<u8>, u32>;

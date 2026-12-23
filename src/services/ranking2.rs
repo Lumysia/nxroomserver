@@ -63,11 +63,16 @@ impl Boards {
         Some(())
     }
 
-    pub fn ranked(&self, category: u32) -> Vec<(u64, u32)> {
+    pub fn ranked(&self, category: u32, only: Option<u64>) -> Vec<(u64, u32)> {
         let mut rows: Vec<(u64, u32)> = self
             .scores
             .get(&category)
-            .map(|s| s.iter().map(|(p, s)| (*p, *s)).collect())
+            .map(|s| {
+                s.iter()
+                    .filter(|(p, _)| only.is_none_or(|me| me == **p))
+                    .map(|(p, s)| (*p, *s))
+                    .collect()
+            })
             .unwrap_or_default();
         rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         rows
@@ -93,9 +98,13 @@ impl Boards {
         }
     }
 
-    fn chart(&self, input: &Ranking2ChartInfoInput) -> Ranking2ChartInfo {
+    fn chart(&self, input: &Ranking2ChartInfoInput, only: Option<u64>) -> Ranking2ChartInfo {
         let category = input.chart_index;
-        let scores: Vec<u32> = self.ranked(category).into_iter().map(|(_, s)| s).collect();
+        let scores: Vec<u32> = self
+            .ranked(category, only)
+            .into_iter()
+            .map(|(_, s)| s)
+            .collect();
         let (highest, lowest) = (
             scores.first().copied().unwrap_or(0),
             scores.last().copied().unwrap_or(0),
@@ -170,7 +179,7 @@ impl ranking2::Handler for Call<'_> {
 
     fn get_ranking(&mut self, param: Ranking2GetParam) -> Result<Ranking2Info, u32> {
         let boards = &self.state.ranking2;
-        let ranked = boards.ranked(param.category);
+        let ranked = boards.ranked(param.category, self.only());
         let count = param.count as usize;
         let me = if param.pid == 0 { self.me } else { param.pid };
         let start = match param.mode {
@@ -196,7 +205,7 @@ impl ranking2::Handler for Call<'_> {
         pids: Vec<u64>,
     ) -> Result<Ranking2Info, u32> {
         let boards = &self.state.ranking2;
-        let ranked = boards.ranked(param.category);
+        let ranked = boards.ranked(param.category, self.only());
         let total = ranked.len();
         let rows = ranked
             .into_iter()
@@ -224,16 +233,17 @@ impl ranking2::Handler for Call<'_> {
         &mut self,
         input: Ranking2ChartInfoInput,
     ) -> Result<Ranking2ChartInfo, u32> {
-        Ok(self.state.ranking2.chart(&input))
+        Ok(self.state.ranking2.chart(&input, self.only()))
     }
 
     fn get_ranking_charts(
         &mut self,
         inputs: Vec<Ranking2ChartInfoInput>,
     ) -> Result<Vec<Ranking2ChartInfo>, u32> {
+        let only = self.only();
         Ok(inputs
             .iter()
-            .map(|i| self.state.ranking2.chart(i))
+            .map(|i| self.state.ranking2.chart(i, only))
             .collect())
     }
 
@@ -241,7 +251,7 @@ impl ranking2::Handler for Call<'_> {
         &mut self,
         input: Ranking2EstimateScoreRankInput,
     ) -> Result<Ranking2EstimateScoreRankOutput, u32> {
-        let ranked = self.state.ranking2.ranked(input.category);
+        let ranked = self.state.ranking2.ranked(input.category, self.only());
         Ok(Ranking2EstimateScoreRankOutput {
             revision: 0,
             rank: ranked.iter().filter(|(_, s)| *s > input.score).count() as u32 + 1,

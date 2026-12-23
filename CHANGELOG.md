@@ -4,6 +4,9 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- A kept record can be read as a score: `roomserver_read_score` (Swift: `KeptScore(record)`) tells its board, what the game calls the board, the value and, where the record holds them, which end wins and when it was set. It needs no running server, so an embedder can show scores outside a room. Nothing to do.
+- `roomserver_own_scores_only(account, own_only)` (Swift: `RoomServer.showOwnScoresOnly(_:account:)`) shows one player's game only that player's scores on every NEX Ranking, Ranking 2 and NPLN board, as in a room where nobody else has played; the others still see all of them. Nothing to do.
+
 ## 0.8.0
 
 - The log tells each kind of call a game makes and each way it was answered once per server (`first call <name> -> ok` or the code), with no player in the line, so an embedder that filters the log can keep how far a game got.
