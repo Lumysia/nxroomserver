@@ -8,7 +8,9 @@ The server is one process-wide instance: start it when a room opens on the host,
 - `roomserver_stop()` ends the server and drops every connection.
 - `roomserver_matched(accounts, capacity)` tells which players found each other: the accounts (the id token's `sub`) of every player who shares a NEX session or an NPLN game session with another player. A host can show it as "matched" in its room diagnostics.
 - Records that outlive the room: the `record` callback of `roomserver_start` is told every change to a player's kept record (a score, a board entry, a stored document or object): the account that owns it, a key, and the value or that it is gone. Store them per account and game without reading them, and give the ones the room should see back with `roomserver_keep` after the next start (the host's own, the other players', their friends'); a record given back is not told again. Keys and values are only meaningful to the server, for the same game.
-- In Swift: `RoomServer.start(titleID:log:kept:)`, `RoomServer.keep(_:)`, `RoomServer.stop()`, `RoomServer.matched()`, `RoomServer.gamePort` (443).
+- Scores: `roomserver_read_score(key, value, length, score)` reads a kept record as a score (its board, value, and the order and time where the record holds them) and needs no running server; false means the record is something else. Boards have no titles or units: a game sends a number, or a short name on NPLN.
+- `roomserver_own_scores_only(account, own_only)` shows that player's game no scores but its own, for a player who doesn't want to see the others'. Set it after each start; it can change while the room is open.
+- In Swift: `RoomServer.start(titleID:log:kept:)`, `RoomServer.keep(_:)`, `KeptScore(_:)`, `RoomServer.showOwnScoresOnly(_:account:)`, `RoomServer.stop()`, `RoomServer.matched()`, `RoomServer.gamePort` (443).
 
 ## Every player's device
 

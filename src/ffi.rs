@@ -137,6 +137,71 @@ pub unsafe extern "C" fn roomserver_keep(
     }
 }
 
+/// Whether the game of `account` is shown only its own scores on every board; the others in the
+/// room still see all of them. False when no server runs.
+#[unsafe(no_mangle)]
+pub extern "C" fn roomserver_own_scores_only(account: u64, own_only: bool) -> bool {
+    match crate::sync::lock(&RUNNING).as_ref() {
+        Some((_, server)) => {
+            server.show_own_scores_only(account, own_only);
+            true
+        }
+        None => false,
+    }
+}
+
+/// A kept record read as a score. Every score on one board shares the first `board_length` bytes
+/// of its key; `name` is what the game calls the board. `lower_is_better` is -1 and `time`
+/// (seconds since 1970) 0 when the record doesn't tell.
+#[repr(C)]
+pub struct Score {
+    pub value: i64,
+    pub time: u64,
+    pub board_length: usize,
+    pub lower_is_better: i8,
+    pub name: [c_char; 128],
+}
+
+/// Reads a kept record as a score; false for a record that is something else. Needs no running
+/// server.
+///
+/// # Safety
+/// `key` is a NUL-terminated string, `value` points to `length` readable bytes, `score` is
+/// writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn roomserver_read_score(
+    key: *const c_char,
+    value: *const u8,
+    length: usize,
+    score: *mut Score,
+) -> bool {
+    let Ok(key) = unsafe { std::ffi::CStr::from_ptr(key) }.to_str() else {
+        return false;
+    };
+    if value.is_null() {
+        return false;
+    }
+    let value = unsafe { std::slice::from_raw_parts(value, length) };
+    let Some(read) = crate::scores::read(key, value) else {
+        return false;
+    };
+    let mut name = [0; 128];
+    let end = read.name.floor_char_boundary(name.len() - 1);
+    for (to, from) in name.iter_mut().zip(read.name[..end].bytes()) {
+        *to = from as c_char;
+    }
+    unsafe {
+        *score = Score {
+            value: read.value,
+            time: read.time.unwrap_or(0),
+            board_length: read.board.len(),
+            lower_is_better: read.lower_is_better.map_or(-1, i8::from),
+            name,
+        };
+    }
+    true
+}
+
 /// Writes up to `capacity` accounts (the id token's `sub`) of players who share a game
 /// session with another player and returns how many there are; 0 when no server runs.
 ///
@@ -315,4 +380,50 @@ pub unsafe extern "C" fn roomserver_relay_from_room(
 pub unsafe extern "C" fn roomserver_relay_relays(relay: *const RelayHandle, port: u16) -> bool {
     let relay = unsafe { &*relay };
     crate::sync::lock(&relay.0).relays(port)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::CStr;
+
+    use super::*;
+
+    #[test]
+    fn a_score_is_read_through_the_c_abi_and_a_long_name_is_cut() {
+        let mut score = Score {
+            value: 0,
+            time: 9,
+            board_length: 0,
+            lower_is_better: 0,
+            name: [1; 128],
+        };
+        let mut read = |key: &str, value: &[u8]| {
+            let key = CString::new(key).unwrap();
+            let done = unsafe {
+                roomserver_read_score(key.as_ptr(), value.as_ptr(), value.len(), &mut score)
+            };
+            let name = unsafe { CStr::from_ptr(score.name.as_ptr()) };
+            done.then(|| {
+                (
+                    name.to_str().unwrap().to_string(),
+                    score.value,
+                    score.board_length,
+                    score.lower_is_better,
+                    score.time,
+                )
+            })
+        };
+        let key = "nex/ranking2/scores/00000005/000000000000004d";
+        assert_eq!(
+            read(key, &900u32.to_le_bytes()),
+            Some(("5".into(), 900, 28, -1, 0))
+        );
+        let long = format!(
+            "npln/leaderboard/scores/t/categories/{}/seasons/1/scores/u",
+            "\u{e9}".repeat(100)
+        );
+        let (name, ..) = read(&long, &[]).unwrap();
+        assert_eq!(name, "\u{e9}".repeat(63));
+        assert_eq!(read("nex/ranking/common/1/1", b"x"), None);
+    }
 }

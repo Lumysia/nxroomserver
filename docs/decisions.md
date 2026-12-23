@@ -45,6 +45,8 @@
 - A service lists its kept records whole and the keeper finds what changed by comparing with what it last told, instead of a hook in every write path: a new way to change a record can't be forgotten, and a room holds few records.
 - A kept record is the service's own bytes under the game's own names (NPLN resource names, NEX principal ids), unread by the embedder: the ids a game stored inside its data stay valid in the next room because a player's ids come from the account and device alone.
 - A record belongs to the account it was first told under: the player its name or holder names when that player is signed in, else whoever wrote it; a record given back keeps the owner it came with, so a friend's record is never told as someone else's.
+- An embedder that shows scores asks the server to read them (`src/scores.rs`) instead of parsing keys and values itself: the layout stays the server's to change.
+- A player who wants no scores but their own is served a filtered board, not an error or an empty reply of its own kind: the game gets what a room without other scores gives, which every game already meets the first time it is played.
 - Changes queue from the server's start and one task hands them to the embedder's callback, so the callback never runs under a server lock.
 
 ## A game's own services

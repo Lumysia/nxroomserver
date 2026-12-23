@@ -97,7 +97,7 @@ impl ranking2::Handler for Call<'_> {
         &mut self,
         input: Ranking2EstimateMyScoreRankInput,
     ) -> Result<Ranking2EstimateScoreRankOutput, u32> {
-        let ranked = self.state.ranking2.ranked(input.category);
+        let ranked = self.state.ranking2.ranked(input.category, self.only());
         let mine = ranked.iter().position(|(pid, _)| *pid == self.me);
         Ok(Ranking2EstimateScoreRankOutput {
             revision: 0,

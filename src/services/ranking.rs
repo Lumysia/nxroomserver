@@ -32,7 +32,7 @@ pub struct Score {
 }
 
 impl Score {
-    fn bytes(&self) -> Vec<u8> {
+    pub fn bytes(&self) -> Vec<u8> {
         let mut w = Writer::new();
         w.u32(self.score)
             .bool(self.descending)
@@ -42,7 +42,7 @@ impl Score {
         w.into_bytes()
     }
 
-    fn parse(bytes: &[u8]) -> Option<Self> {
+    pub fn parse(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader::new(bytes);
         Some(Self {
             score: r.u32().ok()?,
@@ -147,12 +147,13 @@ impl Boards {
         }
     }
 
-    pub fn ranked(&self, category: u32, order: &RankingOrderParam) -> Vec<Row> {
+    pub fn ranked(&self, category: u32, order: &RankingOrderParam, only: Option<u64>) -> Vec<Row> {
         let Some(board) = self.scores.get(&category) else {
             return Vec::new();
         };
         let mut rows: Vec<(&Holder, &Score)> = board
             .iter()
+            .filter(|((pid, _), _)| only.is_none_or(|me| me == *pid))
             .filter(|(_, s)| {
                 order.group_index == NO_GROUP
                     || s.groups.get(order.group_index as usize) == Some(&order.group_num)
@@ -242,8 +243,13 @@ impl Boards {
         }
     }
 
-    fn cached(&self, category: u32, order: &RankingOrderParam) -> RankingCachedResult {
-        let rows = self.ranked(category, order);
+    fn cached(
+        &self,
+        category: u32,
+        order: &RankingOrderParam,
+        only: Option<u64>,
+    ) -> RankingCachedResult {
+        let rows = self.ranked(category, order, only);
         let total = rows.len();
         let top: Vec<Row> = rows
             .into_iter()
@@ -374,7 +380,7 @@ impl ranking::Handler for Call<'_> {
         pid: u64,
     ) -> Result<RankingResult, u32> {
         let boards = &self.state.ranking;
-        let rows = boards.ranked(category, &order);
+        let rows = boards.ranked(category, &order, self.only());
         let total = rows.len();
         let selected = [(if pid == 0 { self.me } else { pid }, unique_id)];
         let shown = boards.window(mode, &order, rows, &selected);
@@ -392,7 +398,7 @@ impl ranking::Handler for Call<'_> {
         _unique_id: u64,
         _pid: u64,
     ) -> Result<u32, u32> {
-        let rows = self.state.ranking.ranked(category, &order);
+        let rows = self.state.ranking.ranked(category, &order, self.only());
         let descending = rows.first().is_some_and(|r| r.score.descending);
         let ahead = rows
             .iter()
@@ -416,7 +422,7 @@ impl ranking::Handler for Call<'_> {
         let scores: Vec<f64> = self
             .state
             .ranking
-            .ranked(category, &order)
+            .ranked(category, &order, self.only())
             .iter()
             .map(|r| r.score.score as f64)
             .collect();
@@ -458,7 +464,7 @@ impl ranking::Handler for Call<'_> {
         _unique_id: u64,
     ) -> Result<RankingResult, u32> {
         let boards = &self.state.ranking;
-        let rows = boards.ranked(category, &order);
+        let rows = boards.ranked(category, &order, self.only());
         let total = rows.len();
         let selected: Vec<Holder> = pids.iter().map(|pid| (*pid, 0)).collect();
         let shown = match mode {
@@ -477,7 +483,7 @@ impl ranking::Handler for Call<'_> {
         _unique_id: u64,
     ) -> Result<RankingResult, u32> {
         let boards = &self.state.ranking;
-        let rows = boards.ranked(category, &order);
+        let rows = boards.ranked(category, &order, self.only());
         let total = rows.len();
         let shown: Vec<Row> = rows
             .into_iter()
@@ -491,7 +497,7 @@ impl ranking::Handler for Call<'_> {
         category: u32,
         order: RankingOrderParam,
     ) -> Result<RankingCachedResult, u32> {
-        Ok(self.state.ranking.cached(category, &order))
+        Ok(self.state.ranking.cached(category, &order, self.only()))
     }
 
     fn get_cached_topx_rankings(
@@ -499,7 +505,7 @@ impl ranking::Handler for Call<'_> {
         categories: Vec<u32>,
         order: Vec<RankingOrderParam>,
     ) -> Result<Vec<RankingCachedResult>, u32> {
-        let boards = &self.state.ranking;
+        let (boards, only) = (&self.state.ranking, self.only());
         Ok(categories
             .iter()
             .zip(
@@ -507,7 +513,7 @@ impl ranking::Handler for Call<'_> {
                     .iter()
                     .chain(std::iter::repeat(&RankingOrderParam::default())),
             )
-            .map(|(category, order)| boards.cached(*category, order))
+            .map(|(category, order)| boards.cached(*category, order, only))
             .collect())
     }
 }

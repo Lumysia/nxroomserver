@@ -678,6 +678,14 @@ async fn a_score_kept_from_one_room_is_on_the_board_of_the_next() {
     assert_eq!(rank_scores(&violet).await, vec![1500]);
     assert!(told.try_recv().is_err());
 
+    second.show_own_scores_only(0x2222, true);
+    assert!(rank_scores(&violet).await.is_empty());
+    let scarlet = sign_in(second.address.port(), 0x1111, 0xa).await;
+    second.show_own_scores_only(0x1111, true);
+    assert_eq!(rank_scores(&scarlet).await, vec![1500]);
+    second.show_own_scores_only(0x2222, false);
+    assert_eq!(rank_scores(&violet).await, vec![1500]);
+
     for record in &records {
         assert!(second.keep(&nxroomserver::kept::Record {
             value: None,

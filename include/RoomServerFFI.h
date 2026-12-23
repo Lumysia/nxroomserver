@@ -9,6 +9,17 @@ typedef void (*roomserver_record_fn)(uint64_t account, const char *key, const ui
 uint16_t roomserver_start(uint64_t title_id, roomserver_log_fn log, roomserver_record_fn record, void *context);
 void roomserver_stop(void);
 bool roomserver_keep(uint64_t account, const char *key, const uint8_t *value, size_t length);
+bool roomserver_own_scores_only(uint64_t account, bool own_only);
+
+typedef struct {
+    int64_t value;
+    uint64_t time;
+    size_t board_length;
+    int8_t lower_is_better;
+    char name[128];
+} roomserver_score;
+
+bool roomserver_read_score(const char *key, const uint8_t *value, size_t length, roomserver_score *score);
 size_t roomserver_matched(uint64_t *accounts, size_t capacity);
 size_t roomserver_nat_check(const uint8_t *request, size_t length, uint32_t from_address, uint16_t from_port,
                             uint32_t to_address, uint16_t to_port, const uint32_t *servers,
