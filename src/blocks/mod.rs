@@ -5,6 +5,7 @@ pub mod description;
 mod documents;
 mod feeds;
 mod fields;
+pub mod http;
 mod maps;
 mod matching;
 pub mod plans;

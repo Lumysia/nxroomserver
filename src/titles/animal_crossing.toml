@@ -1,0 +1,68 @@
+host = ".acbaa.srv.nintendo.net"
+path = "/api/v1/"
+log = "island service"
+seed = "acnh"
+ids = ["user", "land"]
+
+[records]
+kept = "acnh/players/"
+id = "user"
+
+[token]
+hours = 8
+bytes = 127
+
+[refused]
+malformed = { category = "lib", code = "3000" }
+missing = { category = "lib", code = "3004" }
+stranger = { category = "lib", code = "4001" }
+
+[calls."POST lands"]
+needs = { name = "text", display_id = "natural", in_app_id = "integer", region = "natural", hemisphere = "natural" }
+reply = { id = "caller.land.id", password = "caller.land.password" }
+
+[calls."POST lands".keep.land]
+id = "caller.land.id"
+name = "request.name"
+display_id = "request.display_id"
+in_app_id = "request.in_app_id"
+region = "request.region"
+hemisphere = "request.hemisphere"
+
+[calls."POST users"]
+needs = { name = "text" }
+keep = { name = "request.name" }
+reply = { id = "caller.user.id", password = "caller.user.password" }
+
+[calls."POST auth_token"]
+needs = {}
+reply = { token = "token", expire_at = "token.expires" }
+
+[calls."POST lands/updated_addresses"]
+needs = { user_ids = "list", since = "integer" }
+reply = { accessed_at = "now", addresses = "found" }
+
+[calls."POST lands/updated_addresses".find]
+ids = "user_ids"
+since = "since"
+having = "land"
+
+[calls."POST lands/updated_addresses".find.each]
+user_id = "record.id"
+id = "record.land.id"
+name = "record.land.name"
+display_id = "record.land.display_id"
+in_app_id = "record.land.in_app_id"
+
+[calls]
+"GET friends" = { reply = { count = 0, friends = [] } }
+"GET friend_requests" = { reply = { count = 0, friend_requests = [] } }
+"GET message_cards" = { reply = { total = 0, count = 0, headers = [] } }
+"GET legacy_designs" = { reply = { total = 0, count = 0, headers = [] } }
+"GET users/*/profile_status" = { reply = { user_profile = "ok", land_profile = "ok" } }
+"PUT users/*/land" = { reply = { id = "path.1" } }
+"PUT users/*/web_service_status" = { reply = { id = "path.1" } }
+"PUT users/*/profile" = { reply = { id = "path.1", digest = "body.sha1", created_at = "now" } }
+"PUT lands/*/profile" = { reply = { id = "path.1", digest = "body.sha1", created_at = "now" } }
+"PUT users/*/icon" = {}
+"POST notification_tokens" = {}
