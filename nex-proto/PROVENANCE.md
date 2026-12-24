@@ -4,6 +4,15 @@ The `.proto` files here are the protocol definitions of [kinnay/NintendoClients]
 
 `build/nex.rs` reads them at build time and writes the Rust in `nex::proto`: a structure per definition, and per protocol a handler trait with every method, the dispatch from a method id, and the request and response encodings. Conditions on the NEX version are settled for 4.0.0, the oldest version a Switch title speaks; structure revisions are read from each structure's own header.
 
+`room/` holds what those definitions lack, in the same notation: `build/nex.rs` adds each file there to the one of the same name here, and a method in it replaces the one with the same number. Its files were written for this crate from facts:
+
+| File | Where the shapes come from |
+|---|---|
+| `room/subscriber.proto` | The parameter types in [PretendoNetwork/nex-protocols-go](https://github.com/PretendoNetwork/nex-protocols-go) (AGPL-3.0), read as facts; the three follow methods are written without parameters because none are published |
+| `room/matchmaking_mk8d.proto` | What [openpak/switch-nex](https://github.com/openpak/switch-nex) (AGPL-3.0) documents the game sends and reads |
+
+The integer settings in `src/titles/nex/` are the values openpak/switch-nex documents as read from each game, taken as facts.
+
 What the definitions do not say comes from these places:
 
 | What | Where from |

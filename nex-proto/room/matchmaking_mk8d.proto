@@ -1,0 +1,5 @@
+protocol MatchmakeExtension_MK8D : MatchmakeExtension {
+	method(60) custom_get_simple_playing_session(list<pid> pids, bool include_login_user) {
+		list<SimplePlayingSession> sessions;
+	}
+}

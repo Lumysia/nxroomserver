@@ -113,8 +113,8 @@ impl utility::Handler for Call<'_> {
             .unwrap_or_default())
     }
 
-    fn get_integer_settings(&mut self, _index: u32) -> Result<Vec<(u16, i32)>, u32> {
-        Ok(Vec::new())
+    fn get_integer_settings(&mut self, index: u32) -> Result<Vec<(u16, i32)>, u32> {
+        Ok(self.hub.title.integer_settings(index))
     }
 
     fn get_string_settings(&mut self, _index: u32) -> Result<Vec<(u16, String)>, u32> {

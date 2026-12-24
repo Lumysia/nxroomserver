@@ -1,0 +1,3 @@
+name = "Nintendo Switch Sports"
+ids = ["0100D2F00D5C0000"]
+protocols = "eagle"

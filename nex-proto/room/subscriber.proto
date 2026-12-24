@@ -1,0 +1,62 @@
+struct SubscriberPostContentParam {
+	list<string> topics;
+	string message;
+	qbuffer binary;
+}
+
+struct SubscriberGetContentParam {
+	string topic;
+	uint32 size;
+	uint32 offset;
+	uint64 minimum_content_id;
+}
+
+struct SubscriberContent {
+	uint64 content_id;
+	string message;
+	qbuffer binary;
+	pid pid;
+	list<string> topics;
+	datetime post_time;
+}
+
+struct SubscriberUserStatusParam {
+	qbuffer value;
+}
+
+struct SubscriberUserStatusInfo {
+	pid pid;
+	list<qbuffer> values;
+}
+
+protocol Subscriber : 121 {
+	method(1) hello(string message) {}
+
+	method(2) post_content(SubscriberPostContentParam param) {
+		uint64 content_id;
+	}
+
+	method(3) get_content(SubscriberGetContentParam param) {
+		list<SubscriberContent> contents;
+	}
+
+	method(4) follow() {}
+	method(5) unfollow_all_and_follow() {}
+	method(6) unfollow() {}
+
+	method(11) delete_content(list<string> topics, uint64 content_id) {}
+
+	method(12) get_content_multi(list<SubscriberGetContentParam> params) {
+		list<list<SubscriberContent>> contents;
+	}
+
+	method(13) update_user_status(list<SubscriberUserStatusParam> params, list<uint8> keys) {}
+
+	method(14) get_friend_user_statuses(list<uint8> keys) {
+		list<SubscriberUserStatusInfo> statuses;
+	}
+
+	method(15) get_user_statuses(list<pid> pids, list<uint8> keys) {
+		list<SubscriberUserStatusInfo> statuses;
+	}
+}
