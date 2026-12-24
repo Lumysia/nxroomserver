@@ -9,7 +9,7 @@ const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
     mut stream: S,
     npln: &crate::npln::Npln,
-) -> std::io::Result<Option<WebSocketStream<S>>> {
+) -> std::io::Result<Option<(String, WebSocketStream<S>)>> {
     let mut request = Vec::new();
     let mut byte = [0u8; 1];
     while !request.ends_with(b"\r\n\r\n") {
@@ -27,10 +27,10 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
                 .then(|| v.trim().to_string())
         })
     };
+    let line = text.lines().next().unwrap_or("").to_string();
+    let mut parts = line.split(' ');
+    let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
     let Some(key) = header("Sec-WebSocket-Key") else {
-        let line = text.lines().next().unwrap_or("").to_string();
-        let mut parts = line.split(' ');
-        let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
         let host = header("Host")
             .and_then(|host| host.split(':').next().map(str::to_string))
             .unwrap_or_default();
@@ -83,16 +83,18 @@ pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
     let accept = base64::engine::general_purpose::STANDARD
         .encode(Sha1::from(format!("{key}{GUID}")).digest().bytes());
     let protocol = header("Sec-WebSocket-Protocol")
-        .filter(|p| p.split(',').any(|p| p.trim() == "NEX"))
-        .map(|_| "Sec-WebSocket-Protocol: NEX\r\n")
-        .unwrap_or("");
+        .and_then(|offered| {
+            let offered: Vec<&str> = offered.split(',').map(str::trim).collect();
+            let wanted = offered.iter().find(|p| **p == "NEX").or(offered.first())?;
+            Some(format!("Sec-WebSocket-Protocol: {wanted}\r\n"))
+        })
+        .unwrap_or_default();
     let response = format!(
         "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-Websocket-Accept: {accept}\r\n{protocol}\r\n"
     );
     stream.write_all(response.as_bytes()).await?;
-    Ok(Some(
-        WebSocketStream::from_raw_socket(stream, Role::Server, None).await,
-    ))
+    let ws = WebSocketStream::from_raw_socket(stream, Role::Server, None).await;
+    Ok(Some((path.to_string(), ws)))
 }
 
 #[cfg(test)]

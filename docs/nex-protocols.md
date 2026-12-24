@@ -30,7 +30,7 @@ Every protocol in `nex-proto/` is generated; this is which of them the server an
 |---|---|---|---|
 | `matchmaking_mk8d`, `ranking_mk8d` | Mario Kart 8 Deluxe | tournaments (search objects, competitions, favourites), competition scores, score packs | `get_team_participants`, `find_community_by_owner`, `execute_delete_score_job` (no parameters in the definitions) |
 | `matchmaking_mhxx` | Monster Hunter Generations Ultimate | friends as the room's players, communities by owner | |
-| `matchmaking_eagle`, `ranking2_eagle` | Nintendo Switch Sports | rounds and stats, the player's own estimated rank | event points (no parameters in the definitions); other games on the same library are not listed yet |
+| `matchmaking_eagle`, `ranking2_eagle` | Nintendo Switch Sports, Super Mario Bros. 35, Tetris 99, PAC-MAN 99 | rounds and stats, the player's own estimated rank | event points (no parameters in the definitions) |
 | `datastore_smm2` | Super Mario Maker 2 | makers, courses with their files, plays, votes, comments, searches and rankings, endless runs, versus ratings, notifications, super worlds; all kept | Ninji Speedruns (there are no event courses, so every list is empty), clothes given out by the server, reports (accepted and not stored), replays (accepted, never served) |
 | `datastore_smo` | Super Mario Odyssey | Luigi's Balloon World: balloons of other players by kingdom, the queues of who found or played one, a player's own balloons and achievement; kept | what `user_rank`, `additional_operation` and `is_cleared` mean |
 | `utility_splatoon2`, `datastore_splatoon2`, `ranking_splatoon2` | Splatoon 2 | team tags, League, Splatfest votes and scores, X Power, event matches, play logs, plaza posts; kept | match results are accepted and dropped; no gear can be ordered; `delete_festival` deletes nothing |
@@ -38,3 +38,9 @@ Every protocol in `nex-proto/` is generated; this is which of them the server an
 | `utility_strikers`, `matchmaking_strikers` | Mario Strikers: Battle League | empty answers to the calls it makes at its start | what these calls are for |
 | `matchmaking_smb35`, `matchmaking_sports` | Super Mario Bros. 35, Nintendo Switch Sports | the calls that end a session and name who attends | the attendants are not kept |
 | `matchmaking_mk8`, `ranking_mk8`, `datastore_smm`, `datastore_miitopia_3ds` | Wii U and 3DS games | no | not Switch |
+
+## The Eagle relay
+
+Tetris 99, Super Mario Bros. 35 and PAC-MAN 99 do not connect their players to each other. When a player joins a session, the server sends notification 200000 with the address of a relay and a ticket, and the match runs over that WebSocket. `src/eagle/` is the relay, on the same listener as everything else, at `wss://eagle.lp1.s.n.srv.nintendo.net/eagle/<session>`. It logs a player in by the ticket, tells the others who is there, keeps the 32 counters of a session and passes the games' own calls on without reading them.
+
+It speaks version 2 of the protocol, which the current versions of the three games use. Tetris 99 as first released (1.x) numbers its nodes differently and cannot connect.

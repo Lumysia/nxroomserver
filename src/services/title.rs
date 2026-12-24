@@ -12,6 +12,7 @@ pub struct Title {
     ids: Vec<String>,
     #[serde(default, deserialize_with = "numbered")]
     settings: Settings,
+    pub relay: Option<crate::eagle::Relay>,
     #[serde(default, flatten, deserialize_with = "described")]
     pub described: Described,
 }

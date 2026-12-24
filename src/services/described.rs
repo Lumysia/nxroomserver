@@ -11,6 +11,7 @@ use crate::nex::types::{datetime_from_unix, now_unix};
 use crate::server::Hub;
 
 pub const PREFIX: &str = "nex/own/";
+const SECTIONS: usize = 2;
 
 #[derive(Default)]
 pub struct Described {
@@ -43,12 +44,37 @@ impl Dictionary for Nex {
     }
 }
 
+fn names(value: &toml::Value) -> Vec<&str> {
+    let named = value.as_array().into_iter().flatten();
+    named.map(|name| name.as_str().unwrap_or("")).collect()
+}
+
+fn fill(own: &mut Table, shared: Table, depth: usize) {
+    for (name, value) in shared {
+        match (own.get_mut(&name), value) {
+            (Some(toml::Value::Table(own)), toml::Value::Table(shared)) if depth > 0 => {
+                fill(own, shared, depth - 1);
+            }
+            (None, value) => {
+                own.insert(name, value);
+            }
+            _ => {}
+        }
+    }
+}
+
 fn in_file(file: &str) -> impl Iterator<Item = &'static Protocol> {
     PROTOCOLS.iter().filter(move |p| p.file == file)
 }
 
 impl Described {
     pub fn read(mut from: Table) -> Result<Self, String> {
+        for name in from.remove("uses").iter().flat_map(names) {
+            let shared = crate::titles::NEX_SHARED.iter().find(|(n, _)| *n == name);
+            let (_, text) = shared.ok_or_else(|| format!("nothing shared is called {name}"))?;
+            let shared: Table = toml::from_str(text).map_err(|e| e.message().to_string())?;
+            fill(&mut from, shared, SECTIONS);
+        }
         let mut table = |key: &str| match from.remove(key) {
             None => Ok(Table::new()),
             Some(toml::Value::Table(table)) => Ok(table),

@@ -15,6 +15,7 @@ The `.proto` files here are the protocol definitions of [kinnay/NintendoClients]
 | `room/utility_ssbu.proto`, `room/matchmaking_ssbu.proto`, `room/datastore_ssbu.proto` | The layouts [FeReuss/ssbu-oof](https://github.com/FeReuss/ssbu-oof) (MIT) documents; names the notes lack are ours. The `Kept` structures are this server's own |
 | `room/utility_strikers.proto`, `room/matchmaking_strikers.proto`, `room/matchmaking_smb35.proto`, `room/matchmaking_sports.proto` | Which answer each method expects, as openpak/switch-nex documents it |
 | `room/house.proto` | Ours: what a title file may ask the room |
+| `room/matchmaking_eagle.proto` | The upstream structure again, so that it holds the Eagle kind of result |
 
 The integer settings in `src/titles/nex/` are the values openpak/switch-nex documents as read from each game, taken as facts.
 
@@ -26,5 +27,6 @@ What the definitions do not say comes from these places:
 | Which fields `UpdateMatchmakeSessionParam.modification_flags` and DataStore's `modifies_flag`, `comparison_flag` and `result_option` select; DataStore permissions, search targets and sort columns; Ranking modes, order and update modes; gathering flags; notification categories | The constants of [PretendoNetwork/nex-protocols-go](https://github.com/PretendoNetwork/nex-protocols-go) (AGPL-3.0), read as facts; no code was taken |
 | How a server behaves where the definitions leave it open (who is notified of a join, what a search with tags matches, when a worse score is kept) | [PretendoNetwork/nex-protocols-common-go](https://github.com/PretendoNetwork/nex-protocols-common-go) (AGPL-3.0) and [openpak/nex](https://github.com/openpak/nex) (AGPL-3.0-only), read for behaviour; the code here is written for this crate |
 | Which protocols and library versions a game links | The game's own binary (names of its protocol clients, its NEX and Pia version strings) |
+| The Eagle relay's packets, login and notices | The NintendoClients wiki, and openpak/switch-nex `eagle/` (AGPL-3.0) for what each game expects, as facts |
 
 The NintendoClients wiki and kinnay/NPLN-Protocols carry no licence and nothing is copied from them.

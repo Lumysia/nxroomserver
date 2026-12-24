@@ -1,5 +1,8 @@
 name = "Super Mario Bros. 35"
 ids = ["0100277011F1A000"]
+uses = ["eagle"]
+
+[relay]
 
 [settings.0]
 0 = 60
@@ -28,3 +31,26 @@ ids = ["0100277011F1A000"]
 
 [calls.matchmaking_smb35]
 reset_game_session = {}
+
+[calls.matchmaking_eagle]
+end_round = { steps = [{ do = "scored" }] }
+end_round_with_partial_report = { steps = [{ do = "scored" }] }
+
+[[steps.scored]]
+to = "matchmaking.end_round"
+with = { param = "request.param" }
+
+[[steps.scored]]
+find = "round"
+at = "request.param.round_id"
+
+[[steps.scored]]
+let = { coins = { nth = { each = "request.param.results", where = { "item.pid" = "caller" }, show = "item.event_id" }, at = 0 } }
+
+[[steps.scored]]
+let = { before = { ask = "ranking2.get_ranking_by_principal_id", with = { param = { category = "round.event_id" }, pids = ["caller"] }, show = "answer.info.data.0.score" } }
+
+[[steps.scored]]
+to = "ranking2.put_score"
+when = { "round.event_id" = true, coins = true }
+with = { socres = [{ category = "round.event_id", score = { most = ["coins", "before"] } }] }

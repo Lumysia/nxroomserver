@@ -11,7 +11,7 @@ use super::notify::{self, event};
 use crate::nex::proto::matchmaking::{Gathering, MatchmakeSession, PersistentGathering};
 use crate::nex::result;
 use crate::nex::types::{datetime_now, now_unix};
-use crate::nex::wire::AnyData;
+use crate::nex::wire::{AnyData, Variant};
 
 pub const FLAG_PERSISTENT: u32 = 0x1;
 pub const FLAG_MIGRATE_OWNER: u32 = 0x10;
@@ -246,6 +246,7 @@ pub fn join(
     g.participants.extend(&new);
     g.invited.retain(|i| !new.contains(&i.guest));
     let (owner, flags, participants) = (g.base.owner, g.base.flags, g.participants.clone());
+    let is_session = g.as_session().is_some();
     info!(
         "player {caller:#x} joined gathering {gid} ({} players)",
         participants.len()
@@ -261,6 +262,11 @@ pub fn join(
         notify::send(state, &[*p], &added);
     }
     let count = participants.len() as u64;
+    if is_session {
+        for p in &new {
+            hand_over(state, gid, *p);
+        }
+    }
     for p in &new {
         if all || caller != owner {
             let mut joined = notify::event(caller, event::PARTICIPATE, gid as u64, *p, message);
@@ -278,9 +284,22 @@ pub fn join(
     Ok(())
 }
 
+fn hand_over(state: &mut State, gid: u32, pid: u64) {
+    if let Some((url, token)) = state.eagle.ticket(gid, pid) {
+        let mut ready = notify::event(notify::RENDEZ_VOUS, event::RELAY_READY, gid as u64, 0, "");
+        ready.revision = 1;
+        ready.map = vec![
+            ("url".into(), Variant::Text(url)),
+            ("token".into(), Variant::Text(token)),
+        ];
+        notify::send(state, &[pid], &ready);
+    }
+}
+
 pub fn unregister(state: &mut State, gid: u32, by: u64) {
     if let Some(g) = state.gatherings.store.remove(&gid) {
         info!("gathering {gid} closed");
+        state.eagle.closed(gid);
         let others: Vec<u64> = g
             .participants
             .iter()
@@ -326,7 +345,9 @@ pub fn leave(state: &mut State, gid: u32, pid: u64, kind: u32, message: &str) {
         "player {pid:#x} left gathering {gid} ({} left)",
         participants.len()
     );
-    if flags & (FLAG_PERSISTENT | FLAG_ALLOW_NO_PARTICIPANT) != 0 || g.is_community() {
+    let is_community = g.is_community();
+    state.eagle.left(gid, pid);
+    if flags & (FLAG_PERSISTENT | FLAG_ALLOW_NO_PARTICIPANT) != 0 || is_community {
         return;
     }
     if participants.is_empty() {

@@ -65,6 +65,7 @@ pub struct State {
     pub misc: misc::Misc,
     pub subscriber: subscriber::Board,
     pub own: crate::blocks::plans::Shelf,
+    pub eagle: crate::eagle::Rooms,
 }
 
 impl State {
