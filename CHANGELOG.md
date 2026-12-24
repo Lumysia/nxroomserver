@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.10.0
+
 - The validation service games ask before an online trade or a rated battle (`*.vp.n.srv.nintendo.net`, `POST /v1/public_key` and `/v1/validate`) is answered. Without it link trades in Pokémon Scarlet and Violet end in "undergoing maintenance" (2-ALZXA-0019, 2-ALZYA-0019); checked against what the game reads, not yet tried in a trade. It signs whatever the room's players bring and checks nothing. Embedders: resolve that host to the room server; nothing to do when every name under `nintendo.net` already does.
 - A plain HTTP call no service answers is told once per server in the log, `first call HTTP POST <host><path> -> 503, no such service`, with path parts that could name a player shown as `*`. Nothing to do.
 
