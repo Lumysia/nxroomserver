@@ -13,6 +13,7 @@ use crate::nex::proto::matchmaking_mk8d::{
 use crate::nex::proto::messaging::{self as msg, message_delivery, messaging};
 use crate::nex::proto::ranking::{self as rk, ranking};
 use crate::nex::proto::ranking2::{Ranking2GetParam, Ranking2ScoreData, ranking2};
+use crate::nex::proto::subscriber::{self as sub, subscriber};
 use crate::nex::proto::utility::utility;
 use crate::nex::result;
 use crate::nex::wire::{AnyData, ResultRange};
@@ -896,4 +897,85 @@ fn players_who_share_a_pick_meet_on_it_whoever_searches_first() {
             assert_eq!(joined, waiting);
         }
     }
+}
+
+#[test]
+fn a_games_settings_reach_it_and_other_games_get_an_empty_table() {
+    let settings = |title: u64| {
+        let hub = hub_for(title);
+        let _p = player(&hub, 11);
+        let body = utility::request::get_integer_settings(&0);
+        let method = utility::method::GET_INTEGER_SETTINGS;
+        let given = ask(&hub, 11, utility::ID, method, body).unwrap();
+        utility::response::get_integer_settings(&given).unwrap()
+    };
+    assert_eq!(
+        settings(0x0100_6FE0_1347_2000),
+        [(0, 1000), (1, 1000), (2, 500), (3, 250), (4, 20), (5, 1)]
+    );
+    assert!(settings(1).is_empty());
+}
+
+#[test]
+fn subscriber_contents_are_found_by_topic_and_statuses_by_player() {
+    let hub = hub();
+    let _players = [player(&hub, 11), player(&hub, 22)];
+    let say = |pid, method, body| ask(&hub, pid, subscriber::ID, method, body);
+    let post = |pid, topic: &str, message: &str| {
+        let param = sub::SubscriberPostContentParam {
+            topics: vec![topic.into()],
+            message: message.into(),
+            ..Default::default()
+        };
+        let body = subscriber::request::post_content(&param);
+        let given = say(pid, subscriber::method::POST_CONTENT, body).unwrap();
+        subscriber::response::post_content(&given).unwrap()
+    };
+    let first = post(11, "red", "one");
+    post(11, "blue", "two");
+    let last = post(22, "red", "three");
+    let param = |minimum| sub::SubscriberGetContentParam {
+        topic: "red".into(),
+        size: 10,
+        minimum_content_id: minimum,
+        ..Default::default()
+    };
+    let read = |minimum| {
+        let body = subscriber::request::get_content(&param(minimum));
+        let given = say(22, subscriber::method::GET_CONTENT, body).unwrap();
+        let found = subscriber::response::get_content(&given).unwrap();
+        found.iter().map(|c| c.content_id).collect::<Vec<_>>()
+    };
+    assert_eq!(read(0), [last, first]);
+    assert_eq!(read(last), [last]);
+    let delete = |pid| {
+        let body = subscriber::request::delete_content(&vec!["red".into()], &first);
+        say(pid, subscriber::method::DELETE_CONTENT, body)
+    };
+    assert_eq!(delete(22), Err(result::ACCESS_DENIED));
+    delete(11).unwrap();
+    assert_eq!(read(0), [last]);
+
+    let value = |bytes: &[u8]| sub::SubscriberUserStatusParam {
+        revision: 0,
+        value: bytes.to_vec(),
+    };
+    let update = |keys: Vec<u8>| {
+        let body = subscriber::request::update_user_status(&vec![value(b"a"), value(b"b")], &keys);
+        say(11, subscriber::method::UPDATE_USER_STATUS, body)
+    };
+    update(vec![0, 7]).unwrap();
+    assert_eq!(update(vec![0, 8]), Err(result::INVALID_ARGUMENT));
+    let friends = |pid| {
+        let body = subscriber::request::get_friend_user_statuses(&vec![7, 3]);
+        let given = say(pid, subscriber::method::GET_FRIEND_USER_STATUSES, body).unwrap();
+        subscriber::response::get_friend_user_statuses(&given).unwrap()
+    };
+    let seen = friends(22);
+    assert_eq!(seen.len(), 1);
+    assert_eq!(
+        (seen[0].pid, &seen[0].values),
+        (11, &vec![b"b".to_vec(), vec![]])
+    );
+    assert!(friends(11).is_empty());
 }

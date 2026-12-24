@@ -10,8 +10,10 @@ mod ranking2;
 mod records;
 mod referee;
 mod secure;
+mod subscriber;
 #[cfg(test)]
 mod tests;
+mod title;
 mod utility;
 mod variants;
 
@@ -32,7 +34,8 @@ pub use datastore::OBJECT_PATH;
 pub use matchmaking::Gatherings;
 pub use ranking::Score as RankingScore;
 pub use records::take;
-pub use variants::Variant;
+pub use title::Title;
+use variants::Variant;
 
 pub const RANKING_SCORES: &str = "nex/ranking/scores/";
 pub const RANKING2_SCORES: &str = "nex/ranking2/scores/";
@@ -60,6 +63,7 @@ pub struct State {
     pub referee: referee::Rounds,
     pub utility: utility::UniqueIds,
     pub misc: misc::Misc,
+    pub subscriber: subscriber::Board,
     pub tournaments: variants::Tournaments,
 }
 
@@ -171,6 +175,7 @@ const COMMON: &[Served] = serve![
     remotelog::remote_log_device,
     screening::screening,
     aauser::aa_user,
+    subscriber::subscriber,
 ];
 
 fn served(variant: Variant, protocol: u16) -> impl Iterator<Item = &'static Served> {
@@ -200,7 +205,7 @@ fn describe(variant: Variant, port: u8, protocol: u16, method: u32) -> String {
 }
 
 fn answer(call: &mut Call, protocol: u16, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
-    served(call.hub.variant, protocol)
+    served(call.hub.title.protocols, protocol)
         .find_map(|s| (s.dispatch)(call, method, r, w))
         .unwrap_or(Err(result::NOT_IMPLEMENTED))
 }
@@ -236,7 +241,7 @@ pub fn call(
         records::settle(hub, &state, protocol, caller.pid);
         outcome
     };
-    let name = describe(hub.variant, port, protocol, method);
+    let name = describe(hub.title.protocols, port, protocol, method);
     match &outcome {
         Ok(()) => {
             info!("{:#x} {name} ok", caller.pid);

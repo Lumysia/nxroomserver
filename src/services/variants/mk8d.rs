@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::nex::proto::matchmaking::{SimplePlayingSession, matchmake_extension};
 use crate::nex::proto::matchmaking_mk8d::{
     SimpleSearchObject, SimpleSearchParam, matchmake_extension_mk8d,
     simple_search_condition_operator as operator,
@@ -150,6 +151,14 @@ impl matchmake_extension_mk8d::Handler for Call<'_> {
         check_passwords(self.state.gatherings.get(gid)?, "", "")?;
         join(self.state, gid, self.me, &[], &join_message)?;
         Ok(self.state.gatherings.session_key(gid))
+    }
+
+    fn custom_get_simple_playing_session(
+        &mut self,
+        pids: Vec<u64>,
+        include_login_user: bool,
+    ) -> Result<Vec<SimplePlayingSession>, u32> {
+        matchmake_extension::Handler::get_simple_playing_session(self, pids, include_login_user)
     }
 
     fn create_competition(

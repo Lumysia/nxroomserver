@@ -4,6 +4,9 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- Mario Party Superstars, Tetris 99, PAC-MAN 99, Super Mario Bros. 35 and Super Mario Maker 2 get the settings they ask for when they go online. With the empty table they got before, the first went back to its menu, Tetris 99 showed 2-ARZNA-0008 and Super Mario Maker 2 locked its online modes. Values from public notes on each game, not yet tried on a device. Nothing to do.
+- Mario Kart 8 Deluxe is told which of the players it asks about are in a race, and NEX Subscriber (Luigi's Mansion 3, Clubhouse Games) is answered: contents by topic and players' statuses. Nothing to do.
+
 ## 0.12.0
 
 - Splatoon 3's own services (`nn.npln.toyohr.v1`) are answered: the stage rotations, Salmon Run shifts and season, the cloud save, power and rank records, lockers and drawings, replay and scenario codes, lobby messages and player reports. No Splatfest runs. A new player's save starts with rank 3 and the weapon licence, so that private battles and Salmon Run are open in a room too small for the regular ones. Checked against public notes and with made-up data, not yet tried with the game. Embedders: saves, shared documents and tags are kept records under `npln/described/` and `npln/ugc/`; nothing to do when kept records are stored.

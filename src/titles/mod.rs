@@ -4,4 +4,13 @@ pub const DESCRIPTIONS: [&str; 2] = [
     include_str!("scarlet_violet.toml"),
     include_str!("splatoon_3.toml"),
 ];
-pub const NEX: &str = include_str!("nex.toml");
+pub const NEX: [&str; 8] = [
+    include_str!("nex/mario_kart_8_deluxe.toml"),
+    include_str!("nex/mario_party_superstars.toml"),
+    include_str!("nex/monster_hunter_generations_ultimate.toml"),
+    include_str!("nex/nintendo_switch_sports.toml"),
+    include_str!("nex/pac_man_99.toml"),
+    include_str!("nex/super_mario_bros_35.toml"),
+    include_str!("nex/super_mario_maker_2.toml"),
+    include_str!("nex/tetris_99.toml"),
+];

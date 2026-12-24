@@ -739,31 +739,56 @@ fn protocol(out: &mut String, p: &Protocol, id: u16) {
     writeln!(out, "    }}\n}}").unwrap();
 }
 
-pub fn generate(source: &Path, target: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    println!("cargo:rerun-if-changed={}", source.display());
-    println!("cargo:rerun-if-changed=build/nex.rs");
-    let mut paths: Vec<_> = std::fs::read_dir(source)?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|path| path.extension().is_some_and(|e| e == "proto"))
-        .collect();
-    paths.sort();
-    let mut files = Vec::new();
-    for path in paths {
+fn definitions(folder: &Path) -> std::io::Result<BTreeMap<String, Definitions>> {
+    let mut files = BTreeMap::new();
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.extension().is_none_or(|e| e != "proto") {
+            continue;
+        }
         let mut parser = Parser {
             tokens: tokens(&std::fs::read_to_string(&path)?),
             at: 0,
         };
-        let mut definitions = Definitions::default();
-        parser.file(&mut definitions);
-        let name = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or_default();
-        files.push((name.to_string(), definitions));
+        let mut found = Definitions::default();
+        parser.file(&mut found);
+        let name = path.file_stem().and_then(|s| s.to_str());
+        files.insert(name.unwrap_or_default().to_string(), found);
+    }
+    Ok(files)
+}
+
+impl Definitions {
+    fn add(&mut self, more: Definitions) {
+        self.imports.extend(more.imports);
+        self.structures
+            .retain(|s| more.structures.iter().all(|m| m.name != s.name));
+        self.structures.extend(more.structures);
+        self.enums.extend(more.enums);
+        for protocol in more.protocols {
+            match self.protocols.iter_mut().find(|p| p.name == protocol.name) {
+                Some(held) => {
+                    held.methods
+                        .retain(|m| protocol.methods.iter().all(|n| n.id != m.id));
+                    held.methods.extend(protocol.methods);
+                    held.methods.sort_by_key(|m| m.id);
+                }
+                None => self.protocols.push(protocol),
+            }
+        }
+    }
+}
+
+pub fn generate(source: &Path, target: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-changed={}", source.display());
+    println!("cargo:rerun-if-changed=build/nex.rs");
+    let mut files = definitions(source)?;
+    for (name, more) in definitions(&source.join("room"))? {
+        files.entry(name).or_default().add(more);
     }
     let ids: BTreeMap<String, u16> = files
-        .iter()
-        .flat_map(|(_, d)| &d.protocols)
+        .values()
+        .flat_map(|d| &d.protocols)
         .filter_map(|p| p.id.map(|id| (p.name.clone(), id)))
         .collect();
     let mut out = String::new();

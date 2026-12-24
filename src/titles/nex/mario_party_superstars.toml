@@ -1,0 +1,10 @@
+name = "Mario Party Superstars"
+ids = ["01006FE013472000"]
+
+[settings.0]
+0 = 1000
+1 = 1000
+2 = 500
+3 = 250
+4 = 20
+5 = 1
