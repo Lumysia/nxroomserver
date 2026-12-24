@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.10.1
+
 - Surprise trades in Pokémon Scarlet and Violet: a game that asks for its trade box is told there is none, or how the box stands, instead of an error, so it goes on to hand its Pokémon in. Two players of the room each hand one in and get the other's. Checked against what the game reads, not yet tried in a trade. Nothing to do.
 
 ## 0.10.0
