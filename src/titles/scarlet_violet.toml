@@ -114,4 +114,4 @@ FinishCompetitionUserBattleRecord = { do = "finish", record = "battle_record" }
 CreateTradeBox = { do = "create", record = "trade_box", from = "trade_box", id = "trade_box_id", set = { state = "TRADING", timestamp = "now" } }
 DeleteTradeBox = { do = "delete", record = "trade_box" }
 CancelTradeBox = { do = "delete", record = "trade_box", unless = { state = "TRADED" }, strict = true }
-TrackTradeBox = { do = "watch", record = "trade_box", until = { state = "TRADED" }, done = { trade_box = "record", traded = true }, idle = { keep_alive = {} } }
+TrackTradeBox = { do = "watch", record = "trade_box", until = { state = "TRADED" }, start = { trade_box = "record" }, done = { trade_box = "record" }, absent = { absent = true }, idle = { keep_alive = {} } }

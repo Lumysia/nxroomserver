@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use nxroomserver::npln::proto::nn::npln::timber::v1::{
     self as pb, competition_service_client::CompetitionServiceClient,
-    trade_box_service_client::TradeBoxServiceClient,
+    track_trade_box_response::News, trade_box_service_client::TradeBoxServiceClient,
 };
 use tokio_stream::StreamExt;
 use tonic::Code;
@@ -343,13 +343,18 @@ async fn a_surprise_trade_box_is_cancelled_only_while_it_waits() {
         })
     )
     .unwrap();
+    let Some(News::TradeBox(waiting)) = next(&mut tracked).await.unwrap().news else {
+        panic!("the box as it stands comes first");
+    };
+    assert_eq!(waiting.state, pb::trade_box::State::Trading as i32);
     let matched = rpc!(violet, theirs.create_trade_box(offer(b"c"))).unwrap();
     assert_eq!(matched.state, pb::trade_box::State::Traded as i32);
     assert_eq!(matched.payload, b"a");
     assert_eq!(matched.signature, b"a-signed");
-    let told = next(&mut tracked).await.unwrap();
-    assert!(told.traded);
-    let got = told.trade_box.unwrap();
+    let Some(News::TradeBox(got)) = next(&mut tracked).await.unwrap().news else {
+        panic!("the traded box ends the stream");
+    };
+    assert_eq!(got.state, pb::trade_box::State::Traded as i32);
     assert_eq!(
         (got.payload.as_slice(), got.signature.as_slice()),
         (&b"c"[..], &b"c-signed"[..])
@@ -375,5 +380,8 @@ async fn a_surprise_trade_box_is_cancelled_only_while_it_waits() {
         mine.track_trade_box(pb::TrackTradeBoxRequest { name: first.name })
     )
     .unwrap();
-    assert_eq!(next(&mut nothing).await.unwrap_err().code(), Code::NotFound);
+    assert_eq!(
+        next(&mut nothing).await.unwrap().news,
+        Some(News::Absent(true))
+    );
 }

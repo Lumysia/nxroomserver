@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- Surprise trades in Pokémon Scarlet and Violet: a game that asks for its trade box is told there is none, or how the box stands, instead of an error, so it goes on to hand its Pokémon in. Two players of the room each hand one in and get the other's. Checked against what the game reads, not yet tried in a trade. Nothing to do.
+
 ## 0.10.0
 
 - The validation service games ask before an online trade or a rated battle (`*.vp.n.srv.nintendo.net`, `POST /v1/public_key` and `/v1/validate`) is answered. Without it link trades in Pokémon Scarlet and Violet end in "undergoing maintenance" (2-ALZXA-0019, 2-ALZYA-0019); checked against what the game reads, not yet tried in a trade. It signs whatever the room's players bring and checks nothing. Embedders: resolve that host to the room server; nothing to do when every name under `nintendo.net` already does.

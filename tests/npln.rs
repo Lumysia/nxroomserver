@@ -465,7 +465,10 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
         .unwrap()
         .unwrap()
         .unwrap();
-    assert_eq!(got.trade_box.unwrap().payload, b"fuecoco");
+    let Some(timber::v1::track_trade_box_response::News::TradeBox(got)) = got.news else {
+        panic!("a traded box is told as the box itself");
+    };
+    assert_eq!(got.payload, b"fuecoco");
 
     let mut other_title =
         timber::v1::trade_box_service_client::TradeBoxServiceClient::new(scarlet.channel.clone());

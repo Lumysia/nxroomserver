@@ -157,6 +157,42 @@ fn two_waiting_records_of_different_makers_exchange() {
 }
 
 #[test]
+fn a_watch_tells_what_it_starts_on_and_that_a_record_is_absent() {
+    let mut game = game();
+    let (ann, bob) = (player("ann"), player("bob"));
+    let name = "tenants/t-made/users/ann/gifts/ann1";
+    let Ok(Look::Changed(absent, news)) = game.look(&ann, "FollowGift", name, None) else {
+        panic!("an absent record is told, not refused");
+    };
+    assert!(flag(&news, "gone") && !news.has_field_by_name("gift"));
+    let still = game.look(&ann, "FollowGift", name, Some(&absent));
+    assert!(matches!(still, Ok(Look::Same(_))));
+
+    game.ask(&ann, "Offer", "gift = { item = \"apple\" }")
+        .unwrap();
+    let Ok(Look::Changed(started, news)) = game.look(&ann, "FollowGift", name, Some(&absent))
+    else {
+        panic!("the record is told once it is there");
+    };
+    assert_eq!(
+        fields::get(&news, "gift.item"),
+        Some(Value::Bytes("apple".into()))
+    );
+    let still = game.look(&ann, "FollowGift", name, Some(&started));
+    assert!(matches!(still, Ok(Look::Same(_))));
+
+    game.ask(&bob, "Offer", "gift = { item = \"plum\" }")
+        .unwrap();
+    let Ok(Look::Done(news)) = game.look(&ann, "FollowGift", name, Some(&started)) else {
+        panic!("the exchange ends the watch");
+    };
+    assert_eq!(
+        fields::get(&news, "gift.item"),
+        Some(Value::Bytes("plum".into()))
+    );
+}
+
+#[test]
 fn a_finished_record_counts_on_its_persons_tally() {
     let mut game = game();
     let (ann, bob) = (player("ann"), player("bob"));

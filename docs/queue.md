@@ -16,3 +16,4 @@
 - Mario Kart 8 Deluxe tournaments, a room's messages, account custom data and block lists end with the room.
 - Super Mario Maker 2's DataStore protocol is generated and unanswered.
 - NEX DataStore has no size limit per object beyond the listener's 64 MB, and expired objects are only dropped when a new one is posted.
+- The log tells a stream's opening, not an error sent inside it: a watch refused in the stream reads `-> ok`.

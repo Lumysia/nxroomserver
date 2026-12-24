@@ -25,6 +25,7 @@ service ClubService {
   rpc Offer(OfferRequest) returns (Gift);
   rpc Withdraw(Named) returns (google.protobuf.Empty);
   rpc WatchGift(Named) returns (stream GiftNews);
+  rpc FollowGift(Named) returns (stream GiftTale);
   rpc CreateCard(CreateCardRequest) returns (Card);
   rpc StartRound(StartRoundRequest) returns (Round);
   rpc EndRound(Named) returns (Round);
@@ -177,6 +178,14 @@ message GiftNews {
   Gift gift = 1;
   bool given = 2;
   Tick waiting = 3;
+}
+
+message GiftTale {
+  oneof news {
+    Gift gift = 1;
+    bool gone = 2;
+    Tick waiting = 3;
+  }
 }
 
 message CreateCardRequest {
