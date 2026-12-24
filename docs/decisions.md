@@ -67,8 +67,9 @@
 
 ## Plain HTTP calls
 
-- Animal Crossing's own service is a module, not a description: it is plain HTTP with MessagePack bodies, and descriptions are built on protobuf descriptors. It is picked by the host name's ending, as the environment part of the name varies.
+- Animal Crossing's own service is a description of its own kind (`src/blocks/http/`): it is plain HTTP with MessagePack bodies and has no protobuf descriptors for the other blocks to work on. It is picked by the host name's ending, as the environment part of the name varies.
 - An island's and an islander's id and password come from a hash of the player id: the game may keep what it was given at its first registration, while every room is a new server, so every room gives the same ones. The server trusts the room and accepts any password.
+- A token a game is given is signed when the signed one fits the size its description states, and unsigned when only that fits: nothing in a room checks the signature, and a game that finds the token too long signs nobody in.
 - Nobody is a best friend of anybody there, though NEX and NPLN treat the whole room as friends: a best friend may use tools on the island.
 - Validation (`src/validation.rs`) has nothing per game: a question states how many records follow, so their size, which differs between games, comes from its length. The signature covers the records, the game version and the mode as sent.
 - The validation key is one RSA key in the repository (`ca/validation-key.pem`), public on purpose like the room CA's: a game keeps the public key and its version in its save and checks other players' records with it, so every room must sign with the same one, and a secret key would add nothing, since the server signs for anyone in the room. Its version is far from the small numbers a real service would count up from, so a save that goes elsewhere still reads as holding another key.

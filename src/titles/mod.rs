@@ -1,5 +1,3 @@
-pub mod animal_crossing;
-
 pub const DESCRIPTIONS: [&str; 3] = [
     include_str!("application_config.toml"),
     include_str!("scarlet_violet.toml"),
@@ -15,3 +13,7 @@ pub const NEX: [&str; 8] = [
     include_str!("nex/super_mario_maker_2.toml"),
     include_str!("nex/tetris_99.toml"),
 ];
+pub const HTTP: [&str; 1] = [include_str!("animal_crossing.toml")];
+
+#[cfg(test)]
+mod tests;

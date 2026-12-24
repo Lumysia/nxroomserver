@@ -158,6 +158,30 @@ most = ["difficulty"]
 
 `[search.<configuration>]` says which configuration's rooms (`of`) a session search lists, with the same keys.
 
+## Plain HTTP services
+
+A game whose own service is plain HTTP with MessagePack bodies gets a file of its own kind, listed in `HTTP` in `src/titles/mod.rs` and run by `src/blocks/http/`. `src/titles/animal_crossing.toml` is the worked example. It is checked when it is read, and a value that does not fit is refused with its place.
+
+| Key | Meaning |
+|---|---|
+| `host`, `path` | The ending of the host names it answers, and what every path starts with |
+| `log` | What its log lines start with |
+| `ids`, `seed` | The kinds of id a player has. Each id and its password are hashes of the seed, the kind and the player, so they are the same in every room; changing either word gives every player new ones |
+| `records` | The one kept record of each player: `kept` is the start of its key and `id` the kind of id it is kept under |
+| `token` | `hours` it lives and the most `bytes` the game has room for; it is signed when that fits |
+| `refused` | The body of a refusal: `malformed` (400), `missing` (404), `stranger` (401, no usable token) |
+
+`[calls."<METHOD> <path>"]` describes one call; `*` stands for one path part. A call that is not described is `missing`.
+
+| Key | Meaning |
+|---|---|
+| `needs` | The fields the request must have, each `text`, `natural`, `integer` or `list`. Without it the body is not read |
+| `keep` | Fields written to the caller's record |
+| `find` | Looks up records: `ids` and `since` name the request fields that hold the ids and the earliest change, `having` the field a record must have, and `each` is what is told of one |
+| `reply` | The answer's fields, an empty map when left out |
+
+Values are plain, or one of: `now`, `token`, `token.expires`, `request.<field>`, `path.<n>` (the number at the n-th `*`), `body.sha1`, `caller.<kind>.id`, `caller.<kind>.password`, `found` (what `find` found), and inside `each` `record.id` and `record.<field>`. Any other text with a dot is refused.
+
 ## What a game still carries
 
 - Its `.proto`: service, method and field names and numbers are facts of the game.
