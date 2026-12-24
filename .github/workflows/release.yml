@@ -37,6 +37,10 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -qm "chore: RoomServerFFI.xcframework for v$VERSION" Package.swift
           git tag "v$VERSION"
-          git push --atomic origin HEAD:main "refs/tags/v$VERSION"
+          for attempt in 1 2 3 4 5; do
+            git pull -q --rebase origin main
+            git push --atomic origin HEAD:main "refs/tags/v$VERSION" && break
+            [ "$attempt" -lt 5 ]
+          done
           awk -v head="## $VERSION" '$0 == head {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
           gh release create "v$VERSION" RoomServerFFI.xcframework.zip --title "v$VERSION" --notes-file notes.md
