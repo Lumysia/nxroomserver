@@ -1,6 +1,7 @@
 pub mod animal_crossing;
 
-pub const DESCRIPTIONS: [&str; 2] = [
+pub const DESCRIPTIONS: [&str; 3] = [
+    include_str!("application_config.toml"),
     include_str!("scarlet_violet.toml"),
     include_str!("splatoon_3.toml"),
 ];

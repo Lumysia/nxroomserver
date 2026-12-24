@@ -7,7 +7,7 @@ use super::super::call::{Caller, last, new_id, page, user_id_of};
 use super::super::proto::nn::npln::globalcounter::v1::{
     self as pb, Count, Counter, Holder, Season,
 };
-use super::super::{Npln, now, timestamp};
+use super::super::{Npln, now, timestamp, unix};
 use super::{Reply, ok};
 
 #[derive(Default)]
@@ -15,6 +15,8 @@ pub struct Counters {
     pub holders: BTreeMap<String, Holder>,
     pub counts: BTreeMap<String, Count>,
 }
+
+const DAY: i64 = 86400;
 
 fn season_of(count: &str) -> &str {
     count
@@ -39,13 +41,21 @@ impl Counters {
             .collect();
         let users: std::collections::BTreeSet<&str> =
             counts.iter().map(|c| c.holder.as_str()).collect();
+        let today = unix(now()) / DAY * DAY;
+        let day = |days: i64| prost_types::Timestamp {
+            seconds: today + days * DAY,
+            nanos: 0,
+        };
         Season {
             name: name.to_string(),
             count: counts.iter().map(|c| c.count).sum(),
             uniq_user: users.len() as i64,
+            season_start_time: Some(day(-30)),
+            season_end_time: Some(day(30)),
             read_final_permission: true,
             write_final_permission: true,
-            ..Season::default()
+            read_setting_permission: Some(true),
+            write_setting_permission: Some(false),
         }
     }
 

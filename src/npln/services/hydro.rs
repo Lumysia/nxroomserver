@@ -329,14 +329,11 @@ impl pb::datastore_server::Datastore for DatastoreService {
             .get_ref()
             .requests
             .iter()
-            .flat_map(|batch| batch.requests.iter())
-            .map(|_| pb::TransformContentResponse {
-                status: Some(rpc_status(Err(Status::unimplemented(
-                    "nested batch transform",
-                )))),
+            .map(|t| pb::TransformContentResponse {
+                status: Some(rpc_status(self.0.transform_content(&caller, t))),
             })
             .collect();
-        drop(caller);
+        self.0.emit(Event::Store(STORE));
         ok(pb::BatchTransformContentResponse { responses })
     }
 

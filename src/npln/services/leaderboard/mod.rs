@@ -1,86 +1,28 @@
-use std::collections::BTreeMap;
+mod boards;
+
+use std::cmp::Ordering;
 use std::sync::Arc;
 
 use tonic::{Request, Status};
 
 use super::super::call::{Caller, last, new_id, page, user_id_of};
-use super::super::kept::named_user;
 use super::super::proto::nn::npln::leaderboard::v1::{
-    self as pb, Holder, Leaderboard, Rank, Score, browse_leaderboard_request::Filter,
+    self as pb, Holder, Score, browse_leaderboard_request::Filter,
 };
 use super::super::{Npln, now, timestamp};
 use super::{Reply, State, ok};
+pub use boards::{Boards, Order, season_of};
+use boards::{board, chart, window};
 
-#[derive(Default)]
-pub struct Boards {
-    pub holders: BTreeMap<String, Holder>,
-    pub scores: BTreeMap<String, Score>,
-}
-
-pub fn season_of(score_name: &str) -> &str {
-    score_name
-        .find("/scores/")
-        .map(|at| &score_name[..at])
-        .unwrap_or(score_name)
-}
-
-impl Boards {
-    pub fn owner<'a>(&'a self, score: &'a Score) -> &'a str {
-        self.holders
-            .get(&score.holder)
-            .map_or(&score.holder, |h| &h.owner)
-    }
-
-    pub fn ranked(&self, season: &str, only: Option<&str>) -> Vec<Score> {
-        let mut list: Vec<Score> = self
-            .scores
-            .values()
-            .filter(|s| season_of(&s.name) == season)
-            .filter(|s| only.is_none() || named_user(self.owner(s)) == only)
-            .cloned()
-            .collect();
-        list.sort_by(|a, b| {
-            b.score.cmp(&a.score).then_with(|| {
-                let at = |s: &Score| {
-                    s.update_time
-                        .map(|t| (t.seconds, t.nanos))
-                        .unwrap_or_default()
-                };
-                at(a).cmp(&at(b))
-            })
-        });
-        let mut rank = 0;
-        let mut previous = None;
-        for (index, score) in list.iter_mut().enumerate() {
-            if previous != Some(score.score) {
-                rank = index as i32 + 1;
-                previous = Some(score.score);
-            }
-            score.rank = Some(Rank {
-                rank,
-                index: index as i32,
-            });
-            score.holder_detail = self.holders.get(&score.holder).cloned();
-        }
-        list
-    }
-}
-
-fn board(
-    season: &str,
-    total: usize,
-    scores: Vec<Score>,
-    prev: String,
-    next: String,
-) -> Leaderboard {
-    Leaderboard {
-        season: season.to_string(),
-        total_count: total as i32,
-        scores,
-        prev_page_token: prev,
-        next_page_token: next,
-        rank_update_time: Some(timestamp(now())),
-        ..Leaderboard::default()
+fn resolve(caller: &Caller, name: &str) -> String {
+    let name = caller.resolve(name);
+    let own = |collection: &str| {
+        let parent = name.strip_suffix("/default")?;
+        (last(parent) == collection).then(|| parent.to_string())
+    };
+    match (own("holders").or_else(|| own("scores")), caller.user_id()) {
+        (Some(parent), Ok(me)) => format!("{parent}/{me}"),
+        _ => name,
     }
 }
 
@@ -90,7 +32,13 @@ impl LeaderboardService {
     fn ranked(&self, state: &State, caller: &Caller, season: &str) -> Vec<Score> {
         let me = caller.user_id().ok();
         let own_only = self.0.own_only.contains(state.account_of(me));
-        state.leaderboards.ranked(season, me.filter(|_| own_only))
+        state
+            .leaderboards
+            .ranked(season, self.order(caller), me.filter(|_| own_only))
+    }
+
+    fn order(&self, caller: &Caller) -> Order {
+        self.0.title_for(&caller.tenant).score_order
     }
 }
 
@@ -108,7 +56,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         };
         holder.name = format!(
             "{}/holders/{id}",
-            caller.resolve(&r.parent).trim_end_matches('/')
+            resolve(&caller, &r.parent).trim_end_matches('/')
         );
         if holder.owner.is_empty() {
             holder.owner = caller.user_name(&me);
@@ -128,7 +76,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
         let input = r.holder.unwrap_or_default();
-        let name = caller.resolve(&input.name);
+        let name = resolve(&caller, &input.name);
         if name.is_empty() {
             return Err(Status::invalid_argument("a holder needs a name"));
         }
@@ -174,7 +122,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
 
     async fn get_holder(&self, request: Request<pb::NameRequest>) -> Reply<Holder> {
         let caller = Caller::of(&self.0, &request)?;
-        let name = caller.resolve(&request.get_ref().name);
+        let name = resolve(&caller, &request.get_ref().name);
         self.0
             .state()
             .leaderboards
@@ -191,11 +139,11 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
     ) -> Reply<pb::SearchHoldersResponse> {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
-        let parent = caller.resolve(&r.parent);
+        let parent = resolve(&caller, &r.parent);
         let owners: Vec<String> = r
             .owners
             .iter()
-            .map(|o| user_id_of(&caller.resolve(o)).to_string())
+            .map(|o| user_id_of(&resolve(&caller, o)).to_string())
             .collect();
         let found: Vec<Holder> = self
             .0
@@ -216,7 +164,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
 
     async fn delete_holder(&self, request: Request<pb::NameRequest>) -> Reply<()> {
         let caller = Caller::of(&self.0, &request)?;
-        let name = caller.resolve(&request.get_ref().name);
+        let name = resolve(&caller, &request.get_ref().name);
         let mut state = self.0.state();
         state.leaderboards.holders.remove(&name);
         state.leaderboards.scores.retain(|_, s| s.holder != name);
@@ -230,8 +178,8 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         caller.user_id()?;
         let r = request.into_inner();
         let mut score = r.score.unwrap_or_default();
-        score.name = caller.resolve(&score.name);
-        score.holder = caller.resolve(&score.holder);
+        score.name = resolve(&caller, &score.name);
+        score.holder = resolve(&caller, &score.holder);
         if !score.name.contains("/scores/") {
             score.name = format!(
                 "{}/scores/{}",
@@ -241,13 +189,14 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         }
         score.update_time = Some(timestamp(now()));
         score.rank = None;
+        let order = self.order(&caller);
         let mut state = self.0.state();
         let boards = &mut state.leaderboards;
         let keep_old = !r.force
             && boards
                 .scores
                 .get(&score.name)
-                .is_some_and(|old| old.score >= score.score);
+                .is_some_and(|old| order.better(old.score, score.score) != Ordering::Greater);
         if !keep_old {
             boards.scores.insert(score.name.clone(), score.clone());
         }
@@ -262,7 +211,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
 
     async fn get_score(&self, request: Request<pb::NameRequest>) -> Reply<Score> {
         let caller = Caller::of(&self.0, &request)?;
-        let name = caller.resolve(&request.get_ref().name);
+        let name = resolve(&caller, &request.get_ref().name);
         let state = self.0.state();
         self.ranked(&state, &caller, season_of(&name))
             .into_iter()
@@ -273,7 +222,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
 
     async fn delete_score(&self, request: Request<pb::NameRequest>) -> Reply<()> {
         let caller = Caller::of(&self.0, &request)?;
-        let name = caller.resolve(&request.get_ref().name);
+        let name = resolve(&caller, &request.get_ref().name);
         self.0.state().leaderboards.scores.remove(&name);
         self.0.keep_leaderboards(&caller);
         ok(())
@@ -285,80 +234,34 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
     ) -> Reply<pb::LeaderboardResponse> {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
-        let season = caller.resolve(&r.season);
+        let season = resolve(&caller, &r.season);
         let state = self.0.state();
         let ranked = self.ranked(&state, &caller, &season);
-        let total = ranked.len();
+        let order = self.order(&caller);
         let board = match r.filter {
             Some(Filter::Holders(f)) => {
-                let holders: Vec<String> = f.holders.iter().map(|h| caller.resolve(h)).collect();
-                board(
-                    &season,
-                    total,
-                    ranked
-                        .into_iter()
-                        .filter(|s| holders.contains(&s.holder))
-                        .collect(),
-                    String::new(),
-                    String::new(),
-                )
+                let holders: Vec<String> = f.holders.iter().map(|h| resolve(&caller, h)).collect();
+                let total = ranked.len();
+                let scores = ranked
+                    .into_iter()
+                    .filter(|s| holders.contains(&s.holder))
+                    .collect();
+                board(&season, order, total, scores)
             }
             Some(Filter::Near(f)) => {
-                let target = caller.resolve(&f.target_holder);
-                let size = if f.page_size > 0 {
-                    f.page_size as usize
-                } else {
-                    10
-                };
-                let at = ranked.iter().position(|s| s.holder == target).unwrap_or(0);
-                let start = f
-                    .page_token
-                    .parse()
-                    .unwrap_or_else(|_| at.saturating_sub(size / 2));
-                let end = (start + size).min(ranked.len());
-                let next = if end < ranked.len() {
-                    end.to_string()
-                } else {
-                    String::new()
-                };
-                let prev = if start > 0 {
-                    start.saturating_sub(size).to_string()
-                } else {
-                    String::new()
-                };
-                board(
-                    &season,
-                    total,
-                    ranked[start.min(end)..end].to_vec(),
-                    prev,
-                    next,
-                )
+                let target = resolve(&caller, &f.target_holder);
+                let start = f.page_token.parse().unwrap_or_else(|_| {
+                    let at = ranked.iter().position(|s| s.holder == target);
+                    at.unwrap_or(0)
+                        .saturating_sub(f.page_size.max(0) as usize / 2)
+                });
+                window(&season, order, &ranked, start, f.page_size)
             }
             Some(Filter::Range(f)) => {
-                let size = if f.page_size > 0 {
-                    f.page_size as usize
-                } else {
-                    10
-                };
-                let start = f
-                    .page_token
-                    .parse()
-                    .unwrap_or(f.offset.max(0) as usize)
-                    .min(ranked.len());
-                let end = (start + size).min(ranked.len());
-                let next = if end < ranked.len() {
-                    end.to_string()
-                } else {
-                    String::new()
-                };
-                let prev = if start > 0 {
-                    start.saturating_sub(size).to_string()
-                } else {
-                    String::new()
-                };
-                board(&season, total, ranked[start..end].to_vec(), prev, next)
+                let start = f.page_token.parse().unwrap_or(f.offset.max(0) as usize);
+                window(&season, order, &ranked, start, f.page_size)
             }
-            None => board(&season, total, ranked, String::new(), String::new()),
+            None => board(&season, order, ranked.len(), ranked),
         };
         ok(pb::LeaderboardResponse {
             leaderboard: Some(board),
@@ -371,7 +274,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
     ) -> Reply<pb::LeaderboardResponse> {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
-        let season = caller.resolve(&r.season);
+        let season = resolve(&caller, &r.season);
         let state = self.0.state();
         let ranked = self.ranked(&state, &caller, &season);
         let scores = r
@@ -380,13 +283,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
             .filter_map(|i| ranked.get(*i as usize).cloned())
             .collect();
         ok(pb::LeaderboardResponse {
-            leaderboard: Some(board(
-                &season,
-                ranked.len(),
-                scores,
-                String::new(),
-                String::new(),
-            )),
+            leaderboard: Some(board(&season, self.order(&caller), ranked.len(), scores)),
         })
     }
 
@@ -396,8 +293,8 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
     ) -> Reply<pb::PurgeResponse> {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
-        let season = caller.resolve(&r.season);
-        let holder = caller.resolve(&r.holder);
+        let season = resolve(&caller, &r.season);
+        let holder = resolve(&caller, &r.holder);
         let mut state = self.0.state();
         let gone: Vec<String> = state
             .leaderboards
@@ -422,7 +319,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         request: Request<pb::PurgeUserScoresRequest>,
     ) -> Reply<pb::PurgeResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        let user = user_id_of(&caller.resolve(&request.get_ref().user)).to_string();
+        let user = user_id_of(&resolve(&caller, &request.get_ref().user)).to_string();
         let mut state = self.0.state();
         let boards = &mut state.leaderboards;
         let owned: Vec<String> = boards
@@ -451,7 +348,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
     async fn get_category(&self, request: Request<pb::NameRequest>) -> Reply<pb::Category> {
         let caller = Caller::of(&self.0, &request)?;
         ok(pb::Category {
-            name: caller.resolve(&request.get_ref().name),
+            name: resolve(&caller, &request.get_ref().name),
             current_season: 1,
             min_season: 1,
         })
@@ -459,7 +356,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
 
     async fn get_chart(&self, request: Request<pb::NameRequest>) -> Reply<pb::Chart> {
         let caller = Caller::of(&self.0, &request)?;
-        let name = caller.resolve(&request.get_ref().name);
+        let name = resolve(&caller, &request.get_ref().name);
         let state = self.0.state();
         ok(chart(&name, |season| self.ranked(&state, &caller, season)))
     }
@@ -475,7 +372,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
             .names
             .iter()
             .map(|n| {
-                chart(&caller.resolve(n), |season| {
+                chart(&resolve(&caller, n), |season| {
                     self.ranked(&state, &caller, season)
                 })
             })
@@ -488,7 +385,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         request: Request<pb::FetchRankScoreRequest>,
     ) -> Reply<pb::FetchRankScoreResponse> {
         let caller = Caller::of(&self.0, &request)?;
-        let name = caller.resolve(&request.get_ref().score);
+        let name = resolve(&caller, &request.get_ref().score);
         let state = self.0.state();
         let rank_score = self
             .ranked(&state, &caller, season_of(&name))
@@ -504,12 +401,12 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
         let state = self.0.state();
-        let ranked = self.ranked(&state, &caller, &caller.resolve(&r.season));
+        let ranked = self.ranked(&state, &caller, &resolve(&caller, &r.season));
         let find_rank_scores = r
             .names
             .iter()
             .map(|n| {
-                let name = caller.resolve(n);
+                let name = resolve(&caller, n);
                 let found = ranked
                     .iter()
                     .find(|s| s.name == name || s.holder == name)
@@ -531,7 +428,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
         let state = self.0.state();
-        let ranked = self.ranked(&state, &caller, &caller.resolve(&r.season));
+        let ranked = self.ranked(&state, &caller, &resolve(&caller, &r.season));
         let index = ((r.percentile / 100.0) * ranked.len() as f64).floor() as usize;
         let score = ranked
             .get(index.min(ranked.len().saturating_sub(1)))
@@ -557,9 +454,9 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
             .into_iter()
             .map(|mut q| {
                 let season = if q.season.is_empty() {
-                    caller.resolve(&r.season)
+                    resolve(&caller, &r.season)
                 } else {
-                    caller.resolve(&q.season)
+                    resolve(&caller, &q.season)
                 };
                 let ranked = self.ranked(&state, &caller, &season);
                 let index = (q.quantile.clamp(0.0, 1.0) * ranked.len().saturating_sub(1) as f64)
@@ -575,7 +472,7 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
 
     async fn get_season(&self, request: Request<pb::NameRequest>) -> Reply<pb::Season> {
         let caller = Caller::of(&self.0, &request)?;
-        let name = caller.resolve(&request.get_ref().name);
+        let name = resolve(&caller, &request.get_ref().name);
         let count = self.ranked(&self.0.state(), &caller, &name).len() as i32;
         ok(pb::Season {
             name,
@@ -594,10 +491,11 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
         let state = self.0.state();
+        let order = self.order(&caller);
         let better = self
-            .ranked(&state, &caller, &caller.resolve(&r.season))
+            .ranked(&state, &caller, &resolve(&caller, &r.season))
             .iter()
-            .filter(|s| s.score > r.score)
+            .filter(|s| order.better(s.score, r.score) == Ordering::Less)
             .count();
         ok(pb::EstimateScoreRankResponse {
             estimated_score_rank: Some(pb::estimate_score_rank_response::Estimate {
@@ -605,35 +503,5 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
                 estimated_rank: better as i64 + 1,
             }),
         })
-    }
-}
-
-fn chart(name: &str, ranked: impl Fn(&str) -> Vec<Score>) -> pb::Chart {
-    let season = name.find("/charts/").map(|at| &name[..at]).unwrap_or(name);
-    let ranked = ranked(season);
-    let highest = ranked.first().map(|s| s.score).unwrap_or(0);
-    let lowest = ranked.last().map(|s| s.score).unwrap_or(0);
-    let bins = 10i64;
-    let width = ((highest - lowest) / bins).max(1);
-    let mut quantities = vec![0i64; bins as usize];
-    for s in &ranked {
-        let bin = (((s.score - lowest) / width).min(bins - 1)) as usize;
-        quantities[bin] += 1;
-    }
-    let median = ranked.get(ranked.len() / 2).map(|s| s.score).unwrap_or(0);
-    pb::Chart {
-        name: name.to_string(),
-        bins_size: bins as i32,
-        highest_bin_score: highest,
-        lowest_bin_score: lowest,
-        bins_width: width,
-        quantities,
-        chart_update_time: Some(timestamp(now())),
-        rank_update_time: Some(timestamp(now())),
-        total_count: ranked.len() as i32,
-        highest_score: highest,
-        lowest_score: lowest,
-        median_score: median,
-        ..pb::Chart::default()
     }
 }

@@ -1,11 +1,14 @@
 use serde_json::Value;
 
+use super::services::leaderboard::Order;
+
 pub struct Title {
     pub name: String,
     pub tenant: String,
     pub title_ids: Vec<u64>,
     pub config_name: Option<String>,
     pub evidence: String,
+    pub score_order: Order,
 }
 
 pub struct Titles {
@@ -42,6 +45,11 @@ impl Titles {
                 title_ids,
                 config_name: t["config"]["mcn"].as_str().map(str::to_string),
                 evidence: text("evidence"),
+                score_order: match t["scores"].as_str() {
+                    None | Some("highest_first") => Order::HighestFirst,
+                    Some("lowest_first") => Order::LowestFirst,
+                    Some(other) => return Err(format!("no score order {other}")),
+                },
             });
         }
         Ok(Self {
@@ -52,6 +60,7 @@ impl Titles {
                 title_ids: Vec::new(),
                 config_name: None,
                 evidence: String::new(),
+                score_order: Order::default(),
             },
         })
     }

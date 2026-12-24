@@ -38,7 +38,7 @@ message BatchDeleteContentRequest {
 
 message BatchTransformContentRequest {
   string parent = 1;
-  repeated BatchTransformContentRequest requests = 2;
+  repeated TransformContentRequest requests = 2;
 }
 
 message BatchTransformContentResponse {

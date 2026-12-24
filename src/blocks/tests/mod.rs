@@ -173,7 +173,7 @@ fn named(name: &str) -> String {
 
 #[test]
 fn the_bundled_descriptions_fit_their_services() {
-    assert_eq!(crate::npln::described::bundled().len(), 3);
+    assert_eq!(crate::npln::described::bundled().len(), 4);
 }
 
 #[test]
