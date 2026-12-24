@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.13.0
+
 - Mario Party Superstars, Tetris 99, PAC-MAN 99, Super Mario Bros. 35 and Super Mario Maker 2 get the settings they ask for when they go online. With the empty table they got before, the first went back to its menu, Tetris 99 showed 2-ARZNA-0008 and Super Mario Maker 2 locked its online modes. Values from public notes on each game, not yet tried on a device. Nothing to do.
 - Mario Kart 8 Deluxe is told which of the players it asks about are in a race, and NEX Subscriber (Luigi's Mansion 3, Clubhouse Games) is answered: contents by topic and players' statuses. Nothing to do.
 - `nn.npln.appconfig.v1` is answered: Super Mario Party Jamboree asks for its network settings and gets none, which means no cut-off by connection delay. Not yet tried.
