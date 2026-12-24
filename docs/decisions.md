@@ -74,6 +74,7 @@
 - Validation (`src/validation.rs`) has nothing per game: a question states how many records follow, so their size, which differs between games, comes from its length. The signature covers the records, the game version and the mode as sent.
 - The validation key is one RSA key in the repository (`ca/validation-key.pem`), public on purpose like the room CA's: a game keeps the public key and its version in its save and checks other players' records with it, so every room must sign with the same one, and a secret key would add nothing, since the server signs for anyone in the room. Its version is far from the small numbers a real service would count up from, so a save that goes elsewhere still reads as holding another key.
 - Validation accepts every record: whether a record is a legal one is the players' business in a room of friends, and knowing would take each game's own data.
+- The `g<id>-lp1.p.srv.nintendo.net` hosts are not served: games send peer-to-peer statistics there as UDP datagrams and wait for no answer.
 - A game's plain HTTP calls on the listener (the ZNC server, api-lp1.znc) are logged by request line and answered 503: consoles call ZNC only for the phone app's voice chat, which a room has no counterpart for, and games play on after the 503.
 
 ## TLS

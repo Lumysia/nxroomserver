@@ -6,7 +6,7 @@ Every protocol in `nex-proto/` is generated; this is which of them the server an
 |---|---|---|---|---|
 | Authentication | 10 | yes (the Switch methods) | | |
 | Secure Connection | 11 | yes | | |
-| NAT Traversal | 3 | yes | | the relay key is empty: every player is directly reachable in a room |
+| NAT Traversal | 3 | yes | | no relay is offered: every player is directly reachable in a room |
 | Notification | 14 | sent to games | | invitations are stored but not announced: their event numbers are not known |
 | Health, Monitoring | 18, 19 | yes | | |
 | Match Making, Match Making Ext | 21, 50 | yes | | `find_by_description_regex`, `find_by_sql_query` |

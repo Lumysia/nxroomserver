@@ -331,6 +331,25 @@ fn a_ranking_orders_scores_shares_ranks_on_ties_and_keeps_the_better_score() {
 }
 
 #[test]
+fn a_board_and_its_chart_say_the_same_order() {
+    let hub = hub();
+    let _player = player(&hub, 11);
+    let on_board = |method, body| ask(&hub, 11, ranking2::ID, method, body).unwrap();
+    let setting = on_board(
+        ranking2::method::GET_CATEGORY_SETTING,
+        ranking2::request::get_category_setting(&5),
+    );
+    let chart = on_board(
+        ranking2::method::GET_RANKING_CHART,
+        ranking2::request::get_ranking_chart(&Default::default()),
+    );
+    let setting = ranking2::response::get_category_setting(&setting).unwrap();
+    let chart = ranking2::response::get_ranking_chart(&chart).unwrap();
+    assert!(setting.score_order);
+    assert!(chart.score_order);
+}
+
+#[test]
 fn a_player_shown_own_scores_only_has_the_board_alone_and_the_others_keep_it_whole() {
     let hub = hub();
     let _players = [player(&hub, 11), player(&hub, 22), player(&hub, 33)];

@@ -1,6 +1,6 @@
 use super::Call;
 use crate::nex::proto::nattraversal::nat_traversal;
-use crate::nex::types::StationUrl;
+use crate::nex::types::{StationUrl, datetime_now};
 
 impl Call<'_> {
     fn probe(&self, targets: &[String], probe: &str) {
@@ -48,7 +48,7 @@ impl nat_traversal::Handler for Call<'_> {
     }
 
     fn get_relay_signature_key(&mut self) -> Result<(i32, u64, String, u16, i32, u32), u32> {
-        Ok((0, 0, String::new(), 0, 0, 0))
+        Ok((0, datetime_now(), String::new(), 0, 0, 0))
     }
 
     fn report_nat_traversal_result_detail(
