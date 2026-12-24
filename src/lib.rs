@@ -15,6 +15,7 @@ pub mod stun;
 mod sync;
 pub mod titles;
 pub mod tls;
+mod validation;
 mod websocket;
 
 use std::collections::BTreeSet;

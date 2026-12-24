@@ -150,8 +150,43 @@ fn describe(request: &Request) {
     );
 }
 
+const PATH_LIMIT: usize = 160;
+
+fn call(request: &Request) -> String {
+    let path = request.path.split('?').next().unwrap_or_default();
+    let named = path.split('/').map(|part| {
+        let version = part.strip_prefix('v').is_some_and(|n| n.len() < 3);
+        let plain = part
+            .chars()
+            .all(|c| c.is_ascii_alphabetic() || matches!(c, '_' | '-' | '.'));
+        let version = version && part.chars().skip(1).all(|c| c.is_ascii_digit());
+        if plain || version { part } else { "*" }
+    });
+    let path = named.collect::<Vec<_>>().join("/");
+    let host = request.host.chars().filter(char::is_ascii_graphic);
+    let method = request.method.chars().filter(char::is_ascii_graphic);
+    let mut call = format!("HTTP {} ", method.take(8).collect::<String>());
+    call.extend(host.chain(path.chars()).take(PATH_LIMIT));
+    call
+}
+
 pub fn answer(npln: &crate::npln::Npln, request: Request) -> Option<Reply> {
+    let named = call(&request);
+    let validates = request.host.ends_with(crate::validation::HOST);
+    let reply = route(npln, request);
+    match &reply {
+        Some(reply) if validates => npln.rpc_log.note(&named, &reply.code.to_string()),
+        Some(_) => {}
+        None => npln.rpc_log.note(&named, "503, no such service"),
+    }
+    reply
+}
+
+fn route(npln: &crate::npln::Npln, request: Request) -> Option<Reply> {
     describe(&request);
+    if request.host.ends_with(crate::validation::HOST) {
+        return Some(crate::validation::answer(&request));
+    }
     if request.host.ends_with(crate::titles::animal_crossing::HOST) {
         return Some(npln.islands.answer(&npln.signer, &npln.keeper, &request));
     }
@@ -187,6 +222,28 @@ pub fn answer(npln: &crate::npln::Npln, request: Request) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_call_is_named_by_host_and_path_without_ids() {
+        let named = |path: &str| {
+            super::call(&Request {
+                host: "v1-lp1.new.srv.example".into(),
+                method: "POST".into(),
+                path: path.into(),
+                headers: Vec::new(),
+                content_type: String::new(),
+                body: Vec::new(),
+            })
+        };
+        assert_eq!(
+            named("/v1/check_all?user=7"),
+            "HTTP POST v1-lp1.new.srv.example/v1/check_all"
+        );
+        assert_eq!(
+            named("/v2/users/u-4f2a\n9/x"),
+            "HTTP POST v1-lp1.new.srv.example/v2/users/*/x"
+        );
+    }
 
     #[test]
     fn a_form_upload_stores_its_file_part() {

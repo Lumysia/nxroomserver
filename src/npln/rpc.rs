@@ -66,6 +66,10 @@ pub struct Log {
 }
 
 impl Log {
+    pub fn note(&self, call: &str, outcome: &str) {
+        self.calls.note(call, outcome);
+    }
+
     pub fn finish(&self, path: String, headers: &http::HeaderMap, started: Instant) {
         let call = CALL.with(|c| c.take());
         let code = headers
