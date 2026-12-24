@@ -206,6 +206,49 @@ async fn competitions_are_searched_changed_and_invited_to() {
 }
 
 #[tokio::test]
+async fn current_names_the_player_who_asks() {
+    let server = serve().await;
+    let port = server.address.port();
+    let scarlet = sign_in(port, 0x4e58_0000_0000_0041, 0xaa).await;
+    let violet = sign_in(port, 0x4e58_0000_0000_0042, 0xbb).await;
+    let current = "tenants/current/competitionUsers/current";
+    for (player, area) in [(&scarlet, 3), (&violet, 9)] {
+        let mut client = CompetitionServiceClient::new(player.channel.clone());
+        let wanted = pb::GetCompetitionUserRequest {
+            name: current.into(),
+            read_mask: None,
+        };
+        let early = rpc!(player, client.get_competition_user(wanted));
+        assert_eq!(early.unwrap_err().code(), Code::NotFound);
+        rpc!(
+            player,
+            client.update_competition_user(pb::UpdateCompetitionUserRequest {
+                competition_user: Some(pb::CompetitionUser {
+                    name: current.into(),
+                    area,
+                    ..Default::default()
+                }),
+                update_mask: mask(&["area"]),
+            })
+        )
+        .unwrap();
+    }
+    for (player, area) in [(&scarlet, 3), (&violet, 9)] {
+        let mut client = CompetitionServiceClient::new(player.channel.clone());
+        let id = player.user.rsplit('/').next().unwrap();
+        let name = format!("tenants/{SV}/competitionUsers/{id}");
+        for asked in [current, name.as_str()] {
+            let wanted = pb::GetCompetitionUserRequest {
+                name: asked.into(),
+                read_mask: None,
+            };
+            let user = rpc!(player, client.get_competition_user(wanted)).unwrap();
+            assert_eq!((user.name.as_str(), user.area), (name.as_str(), area));
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_finished_battle_counts_for_its_player() {
     let server = serve().await;
     let scarlet = sign_in(server.address.port(), 0x4e58_0000_0000_0031, 0xaa).await;
@@ -222,12 +265,13 @@ async fn a_finished_battle_counts_for_its_player() {
         })
     )
     .unwrap();
-    assert_eq!(user.name, format!("{}/competitionUser", scarlet.user));
+    let id = scarlet.user.rsplit('/').next().unwrap();
+    assert_eq!(user.name, format!("tenants/{SV}/competitionUsers/{id}"));
     let changed = rpc!(
         scarlet,
         client.update_competition_user(pb::UpdateCompetitionUserRequest {
             competition_user: Some(pb::CompetitionUser {
-                name: "tenants/current/users/current/competitionUser".into(),
+                name: format!("tenants/current/competitionUsers/{id}"),
                 area: 7,
                 language_code: "fr".into(),
                 ..Default::default()

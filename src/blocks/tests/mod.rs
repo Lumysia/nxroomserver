@@ -33,11 +33,6 @@ impl Names for Player {
         format!("{TENANT}/users/{id}")
     }
 
-    fn user_in(&self, name: &str) -> String {
-        let mut parts = name.split('/').skip_while(|part| *part != "users");
-        parts.nth(1).unwrap_or_default().to_string()
-    }
-
     fn resolve(&self, name: &str) -> String {
         name.replace("tenants/current", TENANT)
             .replace("users/current", &format!("users/{}", self.id))

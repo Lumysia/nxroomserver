@@ -11,7 +11,7 @@ use tonic::codegen::Service;
 use tonic::server::{Grpc, ServerStreamingService, UnaryService};
 use tonic::{Request, Response, Status};
 
-use super::call::{Caller, new_id, user_id_of};
+use super::call::{Caller, new_id};
 use super::rpc::{self, Summary};
 use super::services::{KEEP_ALIVE, Stream, next_event, stream};
 use super::{Event, Npln};
@@ -37,10 +37,6 @@ impl Names for Caller {
 
     fn user_name(&self, id: &str) -> String {
         Caller::user_name(self, id)
-    }
-
-    fn user_in(&self, name: &str) -> String {
-        user_id_of(name).to_string()
     }
 
     fn resolve(&self, name: &str) -> String {

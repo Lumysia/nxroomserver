@@ -14,7 +14,6 @@ pub trait Names {
     fn tenant(&self) -> String;
     fn user(&self) -> Option<String>;
     fn user_name(&self, id: &str) -> String;
-    fn user_in(&self, name: &str) -> String;
     fn resolve(&self, name: &str) -> String;
     fn fresh_id(&self) -> String;
 }

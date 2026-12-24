@@ -182,6 +182,11 @@ impl Described {
         &self.description.records[name]
     }
 
+    pub fn owned(&self, collection: &str) -> bool {
+        let mut kinds = self.description.records.values();
+        kinds.any(|k| k.id.is_some() && k.collection.as_deref() == Some(collection))
+    }
+
     pub fn message(&self, kind: &str) -> MessageDescriptor {
         self.message_named(&self.kind(kind).message)
             .expect("checked when the description was read")

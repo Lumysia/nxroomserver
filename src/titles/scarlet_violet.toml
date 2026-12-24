@@ -79,8 +79,9 @@ stamp = { create = ["create_time"] }
 
 [records.competition_user]
 message = "CompetitionUser"
-singleton = "competitionUser"
-parent = "user"
+collection = "competitionUsers"
+parent = "tenant"
+id = "caller"
 given_name = true
 mutable = ["category", "birthmonth", "area", "language_code", "current_official_competition", "current_friendly_competition", "current_ranked_singles_competition", "current_ranked_doubles_competition", "battle_stats"]
 

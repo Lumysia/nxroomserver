@@ -44,11 +44,11 @@ impl Run<'_> {
             ("", Some("tenant")) => self.who.tenant(),
             ("", Some("user")) => self.who.user_name(&signed()?),
             ("", _) => return Err(Status::invalid_argument("parent is missing")),
-            (given, _) => self.who.resolve(given),
+            (given, _) => self.full(given),
         };
         let given = fields::name(&message);
         let name = match (&kind.singleton, &kind.collection) {
-            _ if kind.given_name && !given.is_empty() => self.who.resolve(&given),
+            _ if kind.given_name && !given.is_empty() => self.full(&given),
             (Some(part), _) => format!("{parent}/{part}"),
             (None, collection) => {
                 let id = match id {
@@ -175,7 +175,7 @@ impl Run<'_> {
         let call = self.call;
         let kind = self.title.kind(&call.record);
         let input = self.input(self.request, &call.record, call.from.as_deref());
-        let name = self.who.resolve(&fields::name(&input));
+        let name = self.full(&fields::name(&input));
         if !self.store.has(self.title, &call.record, &name) {
             if !call.upsert {
                 return Err(missing(&call.record));
@@ -297,10 +297,9 @@ impl Run<'_> {
             .remove(&call.record, &name)
             .ok_or_else(|| missing(&call.record))?;
         if let Some(rule) = &self.title.kind(&call.record).finish {
-            let user = self.who.user_in(&name);
             let tallies = self
                 .store
-                .names(&rule.tally, |n, _| self.who.user_in(n) == user);
+                .names(&rule.tally, |n, _| name.starts_with(&format!("{n}/")));
             for tally in tallies {
                 self.edit(&rule.tally, &tally, |m| {
                     fields::bump(m, &rule.count);
