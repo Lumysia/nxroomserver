@@ -188,7 +188,7 @@ fn route(npln: &crate::npln::Npln, request: Request) -> Option<Reply> {
         return Some(crate::validation::answer(&request));
     }
     if request.host.ends_with(crate::titles::animal_crossing::HOST) {
-        return Some(npln.islands.answer(&npln.signer, &npln.keeper, &request));
+        return Some(npln.islands.answer(&npln.keeper, &request));
     }
     use crate::npln::services::ugcstore::ATTACHMENT_PATH;
     use crate::services::OBJECT_PATH;
