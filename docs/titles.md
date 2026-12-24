@@ -1,6 +1,6 @@
 # A game's own services
 
-Most games need nothing here: NEX games use the shared protocols in `src/services/`, and NPLN games use the standard services in `src/npln/services/`. A game that also calls services of its own gets a description: a TOML file in `src/titles/` that maps each of its calls onto the shared blocks in `src/blocks/`. A game has no Rust code.
+Most games need nothing here: NEX games use the shared protocols in `src/services/` (one with methods of its own: `docs/nex-titles.md`), and NPLN games use the standard services in `src/npln/services/`. A game that also calls services of its own gets a description: a TOML file in `src/titles/` that maps each of its calls onto the shared blocks in `src/blocks/`. A game has no Rust code.
 
 Adding a game:
 

@@ -1,5 +1,7 @@
 mod auth;
 mod datastore;
+mod described;
+mod house;
 pub mod matchmaking;
 mod messaging;
 mod misc;
@@ -15,7 +17,6 @@ mod subscriber;
 mod tests;
 mod title;
 mod utility;
-mod variants;
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -35,7 +36,6 @@ pub use matchmaking::Gatherings;
 pub use ranking::Score as RankingScore;
 pub use records::take;
 pub use title::Title;
-use variants::Variant;
 
 pub const RANKING_SCORES: &str = "nex/ranking/scores/";
 pub const RANKING2_SCORES: &str = "nex/ranking2/scores/";
@@ -64,7 +64,7 @@ pub struct State {
     pub utility: utility::UniqueIds,
     pub misc: misc::Misc,
     pub subscriber: subscriber::Board,
-    pub tournaments: variants::Tournaments,
+    pub own: crate::blocks::plans::Shelf,
 }
 
 impl State {
@@ -153,8 +153,6 @@ macro_rules! serve {
     };
 }
 
-pub(crate) use serve;
-
 const COMMON: &[Served] = serve![
     secure::secure_connection,
     nattraversal::nat_traversal,
@@ -178,14 +176,13 @@ const COMMON: &[Served] = serve![
     subscriber::subscriber,
 ];
 
-fn served(variant: Variant, protocol: u16) -> impl Iterator<Item = &'static Served> {
-    variants::served(variant)
-        .iter()
-        .chain(COMMON)
-        .filter(move |s| s.id == protocol)
+const HOUSE: &[Served] = serve![house::house];
+
+fn served(protocol: u16) -> impl Iterator<Item = &'static Served> {
+    COMMON.iter().filter(move |s| s.id == protocol)
 }
 
-fn describe(variant: Variant, port: u8, protocol: u16, method: u32) -> String {
+fn describe(title: &Title, port: u8, protocol: u16, method: u32) -> String {
     use proto::authentication::authentication_nx as login;
     if port == AUTH_PORT && protocol == login::ID {
         return match login::method_name(method) {
@@ -193,21 +190,31 @@ fn describe(variant: Variant, port: u8, protocol: u16, method: u32) -> String {
             None => format!("Authentication.{method}"),
         };
     }
-    let named = served(variant, protocol)
-        .find_map(|s| (s.method_name)(method).map(|method| format!("{}.{method}", s.name)));
-    named
-        .or_else(|| {
-            served(variant, protocol)
-                .next()
-                .map(|s| format!("{}.{method}", s.name))
-        })
+    let served = served(protocol).next();
+    let own = title.described.method_name(protocol, method);
+    own.or_else(|| served.map(|s| spoken(s, method)))
         .unwrap_or_else(|| format!("{protocol}.{method}"))
 }
 
-fn answer(call: &mut Call, protocol: u16, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
-    served(call.hub.title.protocols, protocol)
+fn spoken(served: &Served, method: u32) -> String {
+    let name = (served.method_name)(method).map(str::to_string);
+    let name = name.unwrap_or_else(|| method.to_string());
+    format!("{}.{name}", served.name)
+}
+
+fn general(call: &mut Call, protocol: u16, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
+    served(protocol)
+        .chain(HOUSE.iter().filter(|s| s.id == protocol))
         .find_map(|s| (s.dispatch)(call, method, r, w))
         .unwrap_or(Err(result::NOT_IMPLEMENTED))
+}
+
+fn answer(call: &mut Call, protocol: u16, method: u32, r: &mut Reader, w: &mut Writer) -> Handled {
+    if HOUSE.iter().any(|s| s.id == protocol) {
+        return Err(result::NOT_IMPLEMENTED);
+    }
+    described::answer(call, protocol, method, r, w)
+        .unwrap_or_else(|| general(call, protocol, method, r, w))
 }
 
 pub fn call(
@@ -241,7 +248,7 @@ pub fn call(
         records::settle(hub, &state, protocol, caller.pid);
         outcome
     };
-    let name = describe(hub.title.protocols, port, protocol, method);
+    let name = describe(&hub.title, port, protocol, method);
     match &outcome {
         Ok(()) => {
             info!("{:#x} {name} ok", caller.pid);

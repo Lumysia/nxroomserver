@@ -20,7 +20,6 @@ pub struct Misc {
     statuses: BTreeMap<u64, String>,
     applications: BTreeMap<u64, Vec<ApplicationInfo>>,
     recording: bool,
-    pub profile_names: BTreeMap<u64, String>,
 }
 
 impl Call<'_> {

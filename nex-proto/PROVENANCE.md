@@ -2,9 +2,9 @@
 
 The `.proto` files here are the protocol definitions of [kinnay/NintendoClients](https://github.com/kinnay/NintendoClients) (`nintendo/files/proto/`, commit e604db2f7b0d3b9eca0fa61100200b40eca03dcc), copied unchanged under its MIT licence (`LICENSE` in this folder, © 2017 Yannik Marchand). They describe every NEX protocol that project knows: methods, their ids, parameters and results, and the structures they carry, with the game-specific variants (Mario Kart 8 Deluxe, Super Mario Maker 2, Monster Hunter, the "eagle" library).
 
-`build/nex.rs` reads them at build time and writes the Rust in `nex::proto`: a structure per definition, and per protocol a handler trait with every method, the dispatch from a method id, and the request and response encodings. Conditions on the NEX version are settled for 4.0.0, the oldest version a Switch title speaks; structure revisions are read from each structure's own header.
+`build/nex/` reads them at build time and writes the Rust in `nex::proto`: a structure per definition, and per protocol a handler trait with every method, the dispatch from a method id, and the request and response encodings. Conditions on the NEX version are settled for 4.0.0, the oldest version a Switch title speaks; structure revisions are read from each structure's own header.
 
-`room/` holds what those definitions lack, in the same notation: `build/nex.rs` adds each file there to the one of the same name here, and a method in it replaces the one with the same number. Its files were written for this crate from facts:
+`room/` holds what those definitions lack, in the same notation: `build/nex/` adds each file there to the one of the same name here, and a method in it replaces the one with the same number. Its files were written for this crate from facts:
 
 | File | Where the shapes come from |
 |---|---|

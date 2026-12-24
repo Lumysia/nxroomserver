@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- Mario Kart 8 Deluxe's tournaments, their scores and score packs outlive the room, as kept records under `nex/own/`. An embedder that stores kept records has nothing to do.
+
 ## 0.13.0
 
 - Mario Party Superstars, Tetris 99, PAC-MAN 99, Super Mario Bros. 35 and Super Mario Maker 2 get the settings they ask for when they go online. With the empty table they got before, the first went back to its menu, Tetris 99 showed 2-ARZNA-0008 and Super Mario Maker 2 locked its online modes. Values from public notes on each game, not yet tried on a device. Nothing to do.

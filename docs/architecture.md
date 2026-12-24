@@ -6,8 +6,8 @@
 |---|---|
 | `src/nex/` | Protocol core: PRUDP Lite packets, RMC messages, Kerberos tickets, the wire types |
 | `src/server.rs`, `src/tls.rs`, `src/websocket.rs` | The listener: WebSocket over TLS with a certificate for the name each client asks for, signed by the room CA (`ca/room-ca.pem`), the virtual connections, the secure login |
-| `nex-proto/`, `build/nex.rs` | The NEX protocol definitions and their build-time compilation into `nex::proto`: structures, one handler trait per protocol with every method, the dispatch by method id, request and response encodings |
-| `src/services/` | The handlers of the protocols a game calls, one file per family (`docs/nex-protocols.md`); `records.rs` lists what is kept; `variants/` holds the protocols only some games speak |
+| `nex-proto/`, `build/nex/` | The NEX protocol definitions and their build-time compilation into `nex::proto`: structures, one handler trait per protocol with every method, the dispatch by method id, request and response encodings |
+| `src/services/` | The handlers of the protocols a game calls, one file per family (`docs/nex-protocols.md`); `records.rs` lists what is kept; `described.rs` answers what only some games ask, from their files in `src/titles/nex/` |
 | `src/plain.rs` | Plain HTTP on the listener, for HTTP/1 and HTTP/2 alike: the files of NEX DataStore objects and NPLN UGC attachments, and the calls to a game's own HTTP service |
 | `src/validation.rs` | The validation service games ask before online trades and rated battles: hands out its public key and signs the records a game sends |
 | `src/placeholder.rs` | Under the HTTP/2 server: a client's header blocks rewritten with `lp1` where a host name carries the Switch environment placeholder `%`, which an HTTP/2 library refuses |

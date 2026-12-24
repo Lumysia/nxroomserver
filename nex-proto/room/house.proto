@@ -1,0 +1,11 @@
+import matchmaking;
+
+protocol House : 65535 {
+	method(1) find_community_by_owner(pid owner, ResultRange range) {
+		list<PersistentGathering> communities;
+	}
+
+	method(2) get_ranking_common_data(pid pid) {
+		qbuffer data;
+	}
+}

@@ -1,12 +1,12 @@
 use std::path::Path;
 
-#[path = "build/nex.rs"]
+#[path = "build/nex/mod.rs"]
 mod nex;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     nex::generate(
         Path::new("nex-proto"),
-        &Path::new(&std::env::var("OUT_DIR")?).join("nex.rs"),
+        Path::new(&std::env::var("OUT_DIR")?),
     )?;
     let root = Path::new("npln-proto");
     let mut files = Vec::new();

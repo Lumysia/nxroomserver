@@ -28,7 +28,7 @@ Every protocol in `nex-proto/` is generated; this is which of them the server an
 
 | Definitions | Game | Answered | Open |
 |---|---|---|---|
-| `matchmaking_mk8d`, `ranking_mk8d` | Mario Kart 8 Deluxe | tournaments (search objects, competitions, favourites), competition scores, score packs | `get_team_participants`, `find_community_by_owner`, `execute_delete_score_job` (no parameters in the definitions); tournaments end with the room |
+| `matchmaking_mk8d`, `ranking_mk8d` | Mario Kart 8 Deluxe | tournaments (search objects, competitions, favourites), competition scores, score packs | `get_team_participants`, `find_community_by_owner`, `execute_delete_score_job` (no parameters in the definitions) |
 | `matchmaking_mhxx` | Monster Hunter Generations Ultimate | friends as the room's players, communities by owner | |
 | `matchmaking_eagle`, `ranking2_eagle` | Nintendo Switch Sports | rounds and stats, the player's own estimated rank | event points (no parameters in the definitions); other games on the same library are not listed yet |
 | `datastore_smm2` | Super Mario Maker 2 | no | a course world of its own (about 80 methods) |
