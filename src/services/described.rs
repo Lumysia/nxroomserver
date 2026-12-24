@@ -55,13 +55,13 @@ impl Described {
             Some(other) => Err(format!("{key} = {other} is not a table")),
         };
         let (records, views) = (table("records")?, table("views")?);
-        let (calls, pass) = (table("calls")?, table("pass")?);
+        let (shared, calls, pass) = (table("steps")?, table("calls")?, table("pass")?);
         if let Some(key) = from.keys().next() {
             return Err(format!("{key} means nothing here"));
         }
         let files: Vec<String> = calls.keys().chain(pass.keys()).cloned().collect();
         let mut described = Self {
-            plans: Plans::read(&Nex, records, views, calls)?,
+            plans: Plans::read(&Nex, records, views, shared, calls)?,
             protocols: files.iter().flat_map(|file| in_file(file)).collect(),
             pass: Vec::new(),
         };

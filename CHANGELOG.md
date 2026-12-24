@@ -5,6 +5,7 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 ## Unreleased
 
 - Mario Kart 8 Deluxe's tournaments, their scores and score packs outlive the room, as kept records under `nex/own/`. An embedder that stores kept records has nothing to do.
+- Super Mario Maker 2's course world is answered: uploading and downloading courses, searches and rankings, likes, comments, Endless Challenge, versus and co-op results, notifications and super worlds. There are no Ninji Speedruns. Written from public notes and tested with made-up data, not yet tried with the game. Everything is a kept record under `nex/own/` and `nex/datastore/`, course files included; an embedder that stores kept records has nothing to do.
 
 ## 0.13.0
 

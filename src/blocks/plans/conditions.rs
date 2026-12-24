@@ -57,6 +57,7 @@ impl<'a> Run<'a> {
 fn contains(list: &Value, item: &Value) -> bool {
     match (list, item) {
         (Value::List(items), item) => items.iter().any(|held| same(held, item)),
+        (Value::Bytes(bytes), item) => bytes.iter().any(|b| number(item) == Some(*b as i128)),
         (Value::String(text), Value::String(part)) => text.contains(part),
         _ => false,
     }

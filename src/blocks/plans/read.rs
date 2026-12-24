@@ -157,6 +157,8 @@ fn step(words: &mut Words, from: &mut Taken) -> Read<Option<Step>> {
     } else if let Some(source) = from.take("for") {
         let select = words.select(source, from)?;
         Verb::For(Box::new(select), steps(words, from.take("do"))?)
+    } else if let Some(block) = from.take("do") {
+        Verb::Do(steps(words, Some(block))?)
     } else if let Some(name) = from.text("to")? {
         let method = words.method(&name)?;
         let with = words.fields(&method.input(), from.table("with")?)?;
@@ -185,8 +187,16 @@ fn step(words: &mut Words, from: &mut Taken) -> Read<Option<Step>> {
 }
 
 fn steps(words: &mut Words, value: Option<Toml>) -> Read<Vec<Step>> {
-    let Some(Toml::Array(items)) = value else {
-        return Err("steps are a list".into());
+    let items = match value {
+        Some(Toml::Array(items)) => items,
+        Some(Toml::String(name)) => {
+            let shared = words.shared.remove(&name);
+            let shared = shared.ok_or_else(|| format!("no steps are called {name} here"))?;
+            let read = at(&name, steps(words, Some(shared.clone())));
+            words.shared.insert(name, shared);
+            return read;
+        }
+        _ => return Err("steps are a list".into()),
     };
     let mut steps = Vec::new();
     for (index, item) in items.into_iter().enumerate() {
@@ -212,6 +222,10 @@ fn plan(words: &mut Words, value: Toml, reply: &MessageDescriptor) -> Read<Plan>
 
 fn view(words: &mut Words, value: Toml) -> Read<Expr> {
     let mut from = Taken::new(value)?;
+    if let Some(value) = from.take("value") {
+        from.done()?;
+        return words.expr(value, None);
+    }
     let name = from.text("message")?.ok_or("a view needs its message")?;
     let message = words.message(&name)?;
     let fields = words.fields(&message, from.table("fields")?)?;
@@ -229,12 +243,14 @@ impl Plans {
         dictionary: &dyn Dictionary,
         records: Table,
         views: Table,
+        shared: Table,
         calls: Table,
     ) -> Read<Self> {
         let mut words = Words {
             dictionary,
             kinds: BTreeMap::new(),
             views: views.keys().cloned().collect(),
+            shared: shared.into_iter().collect(),
             names: BTreeSet::new(),
             request: None,
             answer: None,
@@ -254,11 +270,12 @@ impl Plans {
             let read = at(&name, kind(&mut words, &name, table))?;
             plans.kinds.insert(name, read);
         }
+        plans.calls = Self::read_calls(&mut words, calls)?;
+        (words.request, words.answer) = (None, None);
         for (name, value) in views {
             let read = at(&name, view(&mut words, value))?;
             plans.views.insert(name, read);
         }
-        plans.calls = Self::read_calls(&mut words, calls)?;
         Ok(plans)
     }
 

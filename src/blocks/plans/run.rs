@@ -139,6 +139,7 @@ impl<'a> Run<'a> {
             "request" => return within(&self.request, rest).map(Cow::into_owned),
             "caller" => Value::U64(self.world.caller()),
             "now" => Value::U64(self.world.time(0)),
+            "random" => Value::U64(rand::random()),
             "players" => Value::List(self.world.players().into_iter().map(Value::U64).collect()),
             _ => return None,
         })

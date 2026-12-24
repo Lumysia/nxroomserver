@@ -8,4 +8,10 @@ protocol House : 65535 {
 	method(2) get_ranking_common_data(pid pid) {
 		qbuffer data;
 	}
+
+	method(3) get_file(uint64 data_id) {
+		string url;
+		uint32 size;
+		buffer root_ca_cert;
+	}
 }

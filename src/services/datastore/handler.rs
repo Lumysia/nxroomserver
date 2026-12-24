@@ -79,6 +79,13 @@ fn root_ca() -> Vec<u8> {
 }
 
 impl Call<'_> {
+    pub fn file(&self, id: u64) -> Result<(String, u32, Vec<u8>), u32> {
+        let object = self.state.datastore.objects.get(&id);
+        let object = object.filter(|o| o.complete && o.meta.size != 0);
+        let object = object.ok_or(error::NOT_FOUND)?;
+        Ok((url(id, object.version), object.meta.size, root_ca()))
+    }
+
     fn resolve(&self, id: u64, target: &DataStorePersistenceTarget) -> Result<u64, u32> {
         if target.persistence_id == NO_SLOT {
             return Ok(id);

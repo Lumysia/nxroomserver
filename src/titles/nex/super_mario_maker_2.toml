@@ -27,3 +27,1129 @@ ids = ["01009B90006DC000"]
 35 = 1000
 36 = 20
 37 = 1
+
+[records.maker]
+kept = true
+message = "datastore_smm2.KeptMaker"
+owner = "pid"
+code = { field = "code", length = 9, letters = "0123456789BCDFGHJKLMNPQRSTVWXY" }
+start = { comments = true, tags = true, active = "now" }
+
+[records.clothes]
+kept = true
+message = "datastore_smm2.KeptClothes"
+
+[records.draft]
+message = "datastore_smm2.KeptCourse"
+owner = "owner"
+start = { difficulty = 1 }
+
+[records.course]
+kept = true
+message = "datastore_smm2.KeptCourse"
+owner = "owner"
+made = "made"
+code = { field = "code", length = 9, letters = "0123456789BCDFGHJKLMNPQRSTVWXY" }
+
+[records.play]
+kept = true
+message = "datastore_smm2.KeptPlay"
+under = "course"
+
+[records.relation]
+message = "datastore_smm2.KeptRelation"
+owner = "owner"
+
+[records.comment]
+kept = true
+message = "datastore_smm2.KeptComment"
+under = "course"
+id = "id"
+owner = "owner"
+made = "made"
+code = { field = "code", length = 16, letters = "0123456789abcdef" }
+
+[records.follow]
+kept = true
+parts = 2
+
+[records.news]
+kept = true
+message = "datastore_smm2.KeptNews"
+under = "maker"
+id = "id"
+made = "made"
+code = { field = "code", length = 16, letters = "0123456789abcdef" }
+
+[records.run]
+kept = true
+message = "datastore_smm2.KeptRun"
+parts = 2
+changed = "updated"
+
+[records.world]
+kept = true
+message = "datastore_smm2.KeptWorld"
+id = "id"
+owner = "owner"
+made = "made"
+code = { field = "code", length = 16, letters = "0123456789abcdef" }
+
+[records.progress]
+kept = true
+message = "datastore_smm2.KeptProgress"
+parts = 2
+changed = "updated"
+
+[views.region.value]
+if = { "maker.country" = false }
+then = { if = { "maker.language" = { from = 1, upto = 4 } }, then = 1, other = { if = { "maker.language" = { from = 5, upto = 12 } }, then = 2, other = 0 } }
+
+[views.region.value.other]
+if = { of = { text = "JP KR TW HK CN SG MY TH ID PH VN" }, has = "maker.country" }
+then = 0
+
+[views.region.value.other.other]
+if = { of = { text = "US CA MX BR AR CL CO PE VE EC GT CR PA UY PY BO SV HN NI DO JM TT BS BB BZ GY SR HT PR" }, has = "maker.country" }
+then = 1
+
+[views.region.value.other.other.other]
+if = { of = { text = "GB DE FR IT ES PT NL BE LU IE AT CH SE NO DK FI PL CZ SK HU RO BG GR HR SI EE LV LT MT CY RU UA TR IS" }, has = "maker.country" }
+then = 2
+other = 3
+
+[views.near.value]
+if = { any = [{ regions = false }, { of = { view = "region" }, in = "regions" }] }
+then = true
+
+[views.fits.value]
+if = [
+    { any = [{ level = { above = 3 } }, { "course.difficulty" = "level" }] },
+    { any = [{ regions = false }, { none = { of = { look = "maker", at = "course.owner", show = { view = "region" } }, in = "regions" } }] },
+]
+then = true
+
+[views.rate.value]
+over = [{ times = ["course.clears", 1000] }, "course.attempts"]
+
+[views.week.value]
+count = "play"
+under = "course"
+where = { "play.vote" = 1, "play.voted" = { above = { time = "-7d" } } }
+
+[views.maker_week.value]
+sum = "course"
+where = { "course.owner" = "maker.pid" }
+of = { view = "week" }
+
+[views.first_clears.value]
+count = "course"
+where = { "course.first_clear" = "maker.pid" }
+
+[views.world_records.value]
+count = "course"
+where = { "course.record_holder" = "maker.pid" }
+
+[views.lives.value]
+nth = [5, 5, 15, 30]
+at = "difficulty"
+
+[views.users.value]
+each = "maker"
+ids = "found"
+show = { view = "user" }
+
+[views.courses.value]
+each = "course"
+ids = "found"
+show = { view = "course" }
+
+[views.ranks.value]
+each = "found"
+show = { plus = ["range.offset", "place", 1] }
+
+[views.last.value]
+if = { of = { count = "found" }, below = "range.size" }
+then = true
+
+[views.my_vote.value]
+look = "play"
+at = "caller"
+show = "play.vote"
+other = 0
+
+[views.played.value]
+look = "play"
+at = "caller"
+show = { if = { "play.clears" = true }, then = 3, other = { if = { "play.attempts" = true }, then = 2, other = 0 } }
+other = 0
+
+[views.voting.value]
+pick = { view = "my_vote" }
+among = { 1 = 3, 2 = 4 }
+other = { if = { of = { view = "played" }, is = 0 }, then = 1, other = 2 }
+
+[views.user]
+message = "datastore_smm2.UserInfo"
+
+[views.user.fields]
+revision = 3
+pid = "maker.pid"
+code = "maker.code"
+name = "maker.name"
+unk1 = "maker.clothes"
+unk2 = "maker.mii"
+country = "maker.country"
+region = { view = "region" }
+last_active = "maker.active"
+unk3 = true
+unk4 = "maker.comments"
+unk5 = "maker.tags"
+play_stats = [
+    { key = 0, value = "maker.plays" },
+    { key = 1, value = "maker.clears" },
+    { key = 2, value = "maker.attempts" },
+    { key = 3, value = "maker.deaths" },
+]
+maker_stats = [{ key = 0, value = "maker.likes" }, { key = 1, value = "maker.points" }]
+multiplayer_stats = [
+    { key = 0, value = "maker.rating" },
+    { key = 1, value = { plus = [1, { least = [5, { over = ["maker.rating", 1000] }] }] } },
+    { key = 2, value = "maker.versus_plays" },
+    { key = 3, value = "maker.versus_wins" },
+    { key = 4, value = "maker.versus_losses" },
+    { key = 5, value = "maker.win_streak" },
+    { key = 6, value = "maker.lose_streak" },
+    { key = 7, value = "maker.disconnects" },
+    { key = 8, value = "maker.kills" },
+    { key = 9, value = "maker.killed" },
+    { key = 10, value = "maker.coop_plays" },
+    { key = 11, value = "maker.coop_clears" },
+    { key = 12, value = 0 },
+    { key = 13, value = 0 },
+    { key = 14, value = 0 },
+]
+unk7 = [{ key = 0, value = { view = "maker_week" } }]
+unk8 = [{ key = 0, value = { view = "first_clears" } }, { key = 1, value = { view = "world_records" } }]
+unk9 = [{ key = 0, value = "maker.uploads" }, { key = 1, value = 100 }]
+unk11 = "maker.uploaded"
+unk13 = { unk2 = "now" }
+unk14 = "maker.world"
+unk15 = [{ key = 0, value = { count = "progress", under = "maker.pid", where = { "progress.cleared" = true } } }]
+unk16 = true
+
+[views.user.fields.endless_challenge_high_scores]
+each = [0, 1, 2, 3]
+as = "difficulty"
+show = { key = "difficulty", value = { look = "run", at = ["maker.pid", "difficulty"], show = "run.high_score", other = 0 } }
+
+[views.course]
+message = "datastore_smm2.CourseInfo"
+
+[views.course.fields]
+data_id = "course.data_id"
+code = "course.code"
+owner_id = "course.owner"
+name = "course.course.name"
+description = "course.course.description"
+game_style = "course.course.game_style"
+course_theme = "course.course.course_theme"
+upload_time = "course.made"
+difficulty = "course.difficulty"
+tag1 = "course.tag1"
+tag2 = "course.tag2"
+unk1 = "course.course.unk4"
+clear_condition = "course.course.clear_condition"
+clear_condition_magnitude = "course.course.clear_condition_magnitude"
+unk2 = "course.course.unk5"
+unk3 = "course.course.meta"
+play_stats = [
+    { key = 0, value = "course.plays" },
+    { key = 1, value = "course.attempts" },
+    { key = 2, value = "course.coop_plays" },
+    { key = 3, value = "course.clears" },
+    { key = 4, value = "course.versus_plays" },
+]
+ratings = [
+    { key = 0, value = "course.hearts" },
+    { key = 1, value = 0 },
+    { key = 2, value = { plus = ["course.plays", "course.versus_plays"] } },
+]
+unk4 = [
+    { key = 0, value = { view = "week" } },
+    { key = 1, value = { count = "play", under = "course", where = { "play.played" = { above = { time = "-7d" } } } } },
+]
+comment_stats = [{ key = 0, value = { count = "comment", under = "course", where = { "comment.published" = true } } }]
+unk9 = { view = "played" }
+unk10 = { view = "voting" }
+unk11 = { view = "played" }
+unk12 = { view = "voting" }
+
+[views.course.fields.time_stats]
+first_completion = "course.first_clear"
+world_record_holder = "course.record_holder"
+world_record = "course.record"
+upload_time = "course.course.clear_check_time"
+
+[views.course.fields.one_screen_thumbnail]
+ask = "house.get_file"
+with = { data_id = "course.one_screen" }
+show = { url = "answer.url", data_type = 2, size = "answer.size", unk = "answer.root_ca_cert", filename = { join = ["course.data_id", { text = "_one_screen.jpg" }] } }
+
+[views.course.fields.entire_thumbnail]
+ask = "house.get_file"
+with = { data_id = "course.entire" }
+show = { url = "answer.url", data_type = 3, size = "answer.size", unk = "answer.root_ca_cert", filename = { join = ["course.data_id", { text = "_entire.jpg" }] } }
+
+[views.comment]
+message = "datastore_smm2.CommentInfo"
+
+[views.comment.fields]
+unk1 = "comment.comment.data_id"
+unk2 = "comment.code"
+unk3 = "comment.comment.context"
+unk4 = "comment.kind"
+unk5 = "comment.owner"
+unk6 = "comment.comment.x"
+unk7 = "comment.comment.y"
+unk8 = "comment.comment.is_subworld"
+unk9 = "comment.comment.face"
+unk10 = "comment.comment.unk1"
+unk11 = "comment.comment.has_beaten"
+unk12 = "comment.comment.unk2"
+unk13 = "comment.made"
+unk14 = "comment.comment.custom"
+unk15 = "comment.text"
+unk16 = "comment.stamp"
+
+[views.comment.fields.picture]
+ask = "house.get_file"
+with = { data_id = "comment.picture" }
+show = { url = "answer.url", data_type = 10, unk1 = "answer.size", unk2 = "answer.root_ca_cert", filename = "comment.code" }
+
+[views.item]
+message = "datastore_smm2.NotificationItem"
+fields = { id = "news.code", kind = "news.kind", is_read = "news.is_read", subject = "news.subject", time = "news.made" }
+
+[views.world]
+message = "datastore_smm2.WorldMapInfo"
+
+[views.world.fields]
+id = "world.code"
+owner_id = "world.owner"
+unk1 = "world.world.map"
+worlds = "world.world.worlds"
+levels = { count = "world.world.data_ids" }
+unk2 = "world.world.planet"
+unk3 = "world.made"
+data_ids = "world.world.data_ids"
+unk4 = [
+    { key = 0, value = { count = "progress", where = { "progress.@key.1" = "world.code" } } },
+    { key = 1, value = { count = "progress", where = { "progress.@key.1" = "world.code", "progress.cleared" = true } } },
+]
+unk5 = "world.world.unk"
+
+[views.world.fields.thumbnail]
+ask = "house.get_file"
+with = { data_id = "world.thumbnail" }
+show = { url = "answer.url", data_type = 2, size = "answer.size", unk = "answer.root_ca_cert", filename = { join = ["world.code", { text = ".jpg" }] } }
+
+[[steps.told]]
+for = ["reader"]
+as = "target"
+where = { target = { not = "caller" } }
+do = [
+    { find = "maker", at = "target" },
+    { drop = "news", under = "maker", where = { "news.made" = { below = { time = "-30d" } } } },
+    { make = "news", set = { kind = "about", subject = "subject" } },
+]
+
+[[steps.published]]
+to = "datastore.complete_post_object"
+with = { param = { data_id = "id", success = "success" } }
+
+[[steps.published]]
+find = "draft"
+at = "id"
+
+[[steps.published]]
+make = "course"
+at = "id"
+from = "draft"
+when = { draft = true, success = true }
+
+[steps.published.set.one_screen]
+nth = { each = "relation", where = { "relation.owner" = "caller", "relation.type" = 1 }, sort = [{ if = { "relation.code" = { in = "shots" } }, then = 0, other = 1 }, { down = "relation.@order" }], show = "relation.@key" }
+at = 0
+
+[steps.published.set.entire]
+nth = { each = "relation", where = { "relation.owner" = "caller", "relation.type" = 2 }, sort = [{ if = { "relation.code" = { in = "shots" } }, then = 0, other = 1 }, { down = "relation.@order" }], show = "relation.@key" }
+at = 0
+
+[[steps.published]]
+change = "maker"
+at = "caller"
+when = { course = true }
+add = { uploads = 1, points = 10 }
+set = { uploaded = "now" }
+
+[[steps.published]]
+drop = "relation"
+where = { "relation.owner" = "caller", "relation.type" = { in = [1, 2] } }
+when = { course = true }
+
+[[steps.published]]
+drop = "draft"
+at = "id"
+
+[[steps.played]]
+find = "course"
+at = "result.data_id"
+when = { "result.attempts" = { above = 0 } }
+
+[[steps.played]]
+let = { subject = "result.data_id", again = { view = "played" }, clear = { if = { "result.result" = 1, "result.time" = { above = 0, below = 0x80000000 } }, then = true, other = false }, died = { first = ["result.deaths", { if = { "result.death.data_id" = true }, then = 1 }] } }
+when = { course = true }
+
+[[steps.played]]
+change = "maker"
+at = "caller"
+when = { course = true }
+add = { attempts = "result.attempts", deaths = "died", plays = { if = { again = 0 }, then = 1 }, clears = { if = { again = { not = 3 }, clear = true }, then = 1 } }
+
+[[steps.played]]
+change = "course"
+when = { course = true }
+add = { attempts = "result.attempts", clears = "clear", plays = { if = { again = 0 }, then = 1 } }
+
+[[steps.played]]
+change = "course"
+when = { course = true, "result.death.data_id" = true }
+add = { died = 1 }
+set = { deaths = { at = { minus = ["course.died", { times = [{ over = ["course.died", 200] }, 200] }] }, by = "result.death" } }
+
+[[steps.played]]
+change = "course"
+when = { course = true }
+set = { difficulty = { if = { "course.attempts" = { below = 20 } }, then = 1, other = { if = { of = { view = "rate" }, from = 300 }, then = 0, other = { if = { of = { view = "rate" }, from = 100 }, then = 1, other = { if = { of = { view = "rate" }, from = 20 }, then = 2, other = 3 } } } } }
+
+[[steps.played]]
+change = "play"
+at = "caller"
+missing = true
+when = { course = true }
+add = { attempts = "result.attempts", clears = "clear" }
+least = { best_time = { if = { clear = true }, then = "result.time" } }
+set = { played = "now" }
+
+[[steps.played]]
+let = { first = { if = { "course.first_clear" = false }, then = true, other = false }, record = { if = { any = [{ "course.record" = false }, { "course.record" = { above = "result.time" } }] }, then = true, other = false }, reader = "course.owner" }
+when = { course = true }
+
+[[steps.played]]
+for = [{ if = { first = true }, then = 2 }, { if = { record = true }, then = 3 }]
+as = "about"
+when = { course = true, clear = true, "course.owner" = { not = "caller" } }
+do = [
+    { change = "course", when = { about = 2 }, set = { first_clear = "caller" } },
+    { change = "course", when = { about = 3 }, set = { record_holder = "caller", record = "result.time" } },
+    { change = "maker", at = "caller", add = { points = 5 } },
+    { do = "told" },
+]
+
+[[steps.voted]]
+find = "course"
+at = "info.data_id"
+
+[[steps.voted]]
+let = { vote = { view = "my_vote" } }
+
+[[steps.voted]]
+let = { subject = "info.data_id", reader = "course.owner", counts = { if = { course = true, "info.rating" = { in = [1, 2] }, "course.owner" = { not = "caller" }, vote = 0 }, then = true, other = false } }
+
+[[steps.voted]]
+change = "play"
+at = "caller"
+missing = true
+when = { counts = true }
+set = { vote = "info.rating", voted = "now" }
+
+[[steps.voted]]
+for = [0]
+as = "about"
+when = { counts = true, "info.rating" = 1 }
+do = [
+    { change = "course", add = { hearts = 1 } },
+    { change = "maker", at = "reader", add = { likes = 1, points = 100 } },
+    { do = "told" },
+]
+
+[[steps.pictured]]
+find = "comment"
+where = { "comment.code" = "request.param.comment_id" }
+own = "access denied"
+else = "object not found"
+
+[[steps.pictured]]
+to = "datastore.complete_post_object"
+with = { param = { data_id = "comment.picture", success = "success" } }
+
+[[steps.pictured]]
+drop = "comment"
+when = { success = false }
+
+[[steps.pictured]]
+change = "comment"
+when = { success = true }
+set = { published = true }
+
+[[steps.pictured]]
+let = { subject = "comment.@key.0", about = 1, reader = { look = "course", at = "comment.@key.0", show = "course.owner" } }
+
+[[steps.pictured]]
+do = "told"
+when = { success = true }
+
+[[steps.begun]]
+change = "run"
+at = ["caller", "difficulty"]
+missing = true
+when = { of = { look = "run", at = ["caller", "difficulty"], show = "run.state" }, not = 1 }
+set = { state = 1, score = 0, data_id = 0, played = [], started = "now", lives = { view = "lives" } }
+
+[[steps.co_op]]
+change = "maker"
+at = "caller"
+add = { coop_plays = 1, coop_clears = { if = { "request.param.result" = { in = "cleared" } }, then = 1 } }
+
+[calls.datastore_smm2]
+get_username_ng_type = {}
+update_last_login_info = {}
+post_activity_quest = {}
+search_courses_event = {}
+read_event_course_list = {}
+get_event_course_stamp = {}
+read_event_course_result = {}
+get_event_course_ghost = {}
+get_event_course_friend_ghost = {}
+debug_upload_event_course_ghost = {}
+post_play_result_battle_mode_personal = {}
+post_play_result_friend_personal = {}
+post_rating_info_battle_mode_entire = {}
+suspend_endless_mode = {}
+start_multi_clear = {}
+get_ng_course_notification = {}
+get_additional_mii_clothes = {}
+get_additional_mii_clothes_req_get_infos = {}
+can_report_from_course_info = {}
+can_report_from_comment_info = {}
+can_report_from_user_info = {}
+can_report_from_bug_detection = {}
+report_from_course_info = {}
+report_from_comment_info = {}
+report_from_user_info = {}
+report_from_bug_detection = {}
+search_users_official = { reply = { result = true } }
+get_event_course_status = { reply = { info = { unk3 = "now" } } }
+get_event_course_histogram = { refuse = "object not found" }
+get_operating_information = { reply = { information = { fields = { id = "request.param.id", time = "now" } } } }
+get_req_get_info_headers_info = { reply = { result = { headers = [{ key = { text = "X-Rel" }, value = { text = "1" } }], expiration = 3600 } } }
+get_courses_event = { reply = { results = { each = "request.param.data_ids", show = 0x80690004 } } }
+update_last_login_time = { change = "maker", at = "caller", set = { active = "now" } }
+login_check = { change = "maker", at = "caller", set = { active = "now" } }
+update_mii_clothes = { change = "clothes", at = "caller", missing = true, set = { clothes = "request.clothes" } }
+get_mii_clothes = { reply = { clothes = { look = "clothes", at = "caller", show = "clothes.clothes" } } }
+
+[calls.datastore_smm2.register_user]
+change = "maker"
+at = "caller"
+missing = true
+set = { name = "request.param.name", clothes = "request.param.unk1", mii = "request.param.unk2", language = "request.param.language", country = "request.param.country", active = "now" }
+
+[calls.datastore_smm2.sync_user_profile]
+change = "maker"
+at = "caller"
+missing = true
+
+[calls.datastore_smm2.sync_user_profile.set]
+name = "request.param.username"
+clothes = "request.param.unk1"
+mii = "request.param.unk2"
+language = "request.param.unk3"
+country = "request.param.country"
+comments = { if = { "request.param.unk6" = { bits = 0x20 } }, then = "request.param.unk4" }
+tags = { if = { "request.param.unk6" = { bits = 0x40 } }, then = "request.param.unk5" }
+
+[calls.datastore_smm2.sync_user_profile.reply.result]
+pid = "caller"
+username = "maker.name"
+unk1 = "maker.clothes"
+unk2 = "maker.mii"
+unk3 = "maker.language"
+country = "maker.country"
+unk4 = { view = "region" }
+unk5 = "maker.comments"
+unk6 = "maker.tags"
+
+[calls.datastore_smm2.get_users]
+let = { found = { if = { "request.param.pids" = true }, then = "request.param.pids", other = ["caller"] } }
+
+[calls.datastore_smm2.get_users.reply]
+users = { view = "users" }
+results = { each = "found", as = "player", show = { look = "maker", at = "player", show = 0x10001, other = 0x80690004 } }
+
+[calls.datastore_smm2.get_user_or_course]
+steps = [
+    { find = "course", where = { "course.code" = "request.param.code" } },
+    { find = "maker", where = { "maker.code" = "request.param.code" }, when = { course = false } },
+    { refuse = "object not found", when = { course = false, maker = false } },
+]
+reply = { user = { if = { maker = true }, then = { view = "user" } }, course = { if = { course = true }, then = { view = "course" } } }
+
+[calls.datastore_smm2.search_users_user_point]
+steps = [
+    { let = { range = "request.param.range", regions = "request.param.buffer" } },
+    { let = { found = { each = "maker", where = [{ of = "maker.points", above = 0 }, { of = { view = "near" }, is = true }], sort = { down = "maker.points" }, show = "maker.pid", range = "range" } } },
+]
+reply = { users = { view = "users" }, ranks = { view = "ranks" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_users_endless_mode]
+steps = [
+    { let = { range = "request.param.range", regions = "request.param.regions", difficulty = "request.param.difficulty" } },
+    { let = { found = { each = "maker", where = [{ of = { look = "run", at = ["maker.pid", "difficulty"], show = "run.high_score" }, above = 0 }, { of = { view = "near" }, is = true }], sort = { down = { look = "run", at = ["maker.pid", "difficulty"], show = "run.high_score" } }, show = "maker.pid", range = "range" } } },
+]
+reply = { users = { view = "users" }, ranks = { view = "ranks" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_users_battle_mode]
+steps = [
+    { let = { range = "request.param.range", regions = "request.param.regions" } },
+    { let = { found = { each = "maker", where = [{ of = "maker.rating", above = 0 }, { of = { view = "near" }, is = true }], sort = { down = "maker.rating" }, show = "maker.pid", range = "range" } } },
+]
+reply = { users = { view = "users" }, ranks = { view = "ranks" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_users_clear_ranking]
+steps = [
+    { let = { range = "request.param.range", regions = "request.param.regions", kind = "request.param.kind" } },
+    { let = { found = { each = "maker", where = [{ of = { pick = "kind", among = { 1 = { view = "first_clears" }, 2 = { view = "world_records" } }, other = "maker.clears" }, above = 0 }, { of = { view = "near" }, is = true }], sort = { down = { pick = "kind", among = { 1 = { view = "first_clears" }, 2 = { view = "world_records" } }, other = "maker.clears" } }, show = "maker.pid", range = "range" } } },
+]
+reply = { users = { view = "users" }, ranks = { view = "ranks" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_users_terms_ranking]
+steps = [
+    { let = { range = "request.param.range", regions = "request.param.reject_regions" } },
+    { let = { found = { each = "maker", where = [{ of = { view = "maker_week" }, above = 0 }, { any = [{ regions = false }, { none = { of = { view = "region" }, in = "regions" } }] }], sort = { down = { view = "maker_week" } }, show = "maker.pid", range = "range" } } },
+]
+reply = { users = { view = "users" }, ranks = { view = "ranks" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_users_followee]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "follow", under = "caller", show = "follow.@key.1", range = "range" } } },
+]
+reply = { users = { view = "users" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_users_followee_v2]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "follow", under = "caller", show = "follow.@key.1", range = "range" } } },
+]
+reply = { users = { view = "users" }, result = { view = "last" } }
+
+[calls.datastore_smm2.get_users_friend]
+let = { found = { first = ["request.param.pids", { each = "maker", where = { "maker.pid" = { not = "caller" } }, show = "maker.pid" }] } }
+reply = { users = { view = "users" } }
+
+[calls.datastore_smm2.search_users_played_course]
+let = { found = { each = "play", under = "request.param.data_id", where = { "play.attempts" = true }, sort = { down = "play.played" }, limit = "request.param.count", show = "play.@key.1" } }
+reply = { users = { view = "users" } }
+
+[calls.datastore_smm2.search_users_cleared_course]
+let = { found = { each = "play", under = "request.param.data_id", where = { "play.clears" = true }, sort = { down = "play.played" }, limit = "request.param.count", show = "play.@key.1" } }
+reply = { users = { view = "users" } }
+
+[calls.datastore_smm2.search_users_positive_rated_course]
+let = { found = { each = "play", under = "request.param.data_id", where = { "play.vote" = 1 }, sort = { down = "play.played" }, limit = "request.param.count", show = "play.@key.1" } }
+reply = { users = { view = "users" } }
+
+[calls.datastore_smm2.follow_user]
+steps = [
+    { find = "maker", at = "request.pid", else = "object not found" },
+    { let = { subject = "caller", reader = "request.pid", new = { if = { of = { look = "follow", at = ["caller", "request.pid"] }, is = false }, then = 4 } } },
+    { make = "follow", at = ["caller", "request.pid"] },
+    { for = ["new"], as = "about", do = "told" },
+]
+
+[calls.datastore_smm2.unfollow_user]
+drop = "follow"
+at = ["caller", "request.pid"]
+
+[calls.datastore_smm2.can_post_course]
+reply = { result = { if = { of = { count = "course", where = { "course.owner" = "caller" } }, below = 100 }, then = true } }
+
+[calls.datastore_smm2.prepare_post_object_course]
+steps = [
+    { refuse = "access denied", when = { of = { count = "course", where = { "course.owner" = "caller" } }, from = 100 } },
+    { to = "datastore.prepare_post_object", with = { param = { name = "request.param.name", size = "request.param.size" } } },
+    { make = "draft", at = "answer.info.data_id", set = { data_id = "answer.info.data_id", course = "request.param" } },
+]
+reply = { info = "answer.info" }
+
+[calls.datastore_smm2.complete_post_object_course]
+steps = [
+    { let = { id = "request.param.data_id", success = "request.param.success", shots = [] } },
+    { do = "published" },
+]
+
+[calls.datastore_smm2.complete_post_objects_course]
+steps = [
+    { let = { id = "request.param.data_id", success = true, shots = ["request.param.relation1", "request.param.relation2", "request.param.relation3", "request.param.relation4", "request.param.relation5"] } },
+    { do = "published" },
+    { change = "course", at = "id", own = "access denied", when = { "request.param.course.name" = true }, set = { course = "request.param.course" } },
+]
+
+[calls.datastore_smm2.update_course_tag]
+change = "course"
+at = "request.param.data_id"
+own = "access denied"
+else = "object not found"
+set = { tag1 = "request.param.tag1", tag2 = "request.param.tag2" }
+
+[calls.datastore.delete_object]
+steps = [
+    { find = "course", at = "request.param.data_id", own = "access denied" },
+    { to = "datastore.delete_object", with = { param = "request.param" } },
+    { let = { gone = { each = ["course.one_screen", "course.entire"], show = { ask = "datastore.delete_object", with = { param = { data_id = "item" } } } } } },
+    { drop = "course", at = "request.param.data_id" },
+    { change = "maker", at = "caller", when = { course = true }, set = { uploads = { count = "course", where = { "course.owner" = "caller" } } } },
+]
+
+[calls.datastore_smm2.prepare_post_relation_object]
+steps = [
+    { to = "datastore.prepare_post_object", with = { param = { size = "request.param.size", data_type = "request.param.type", period = { if = { any = [{ "request.param.type" = { in = [1, 2] } }, { "request.param.type" = { from = 20, upto = 29 } }] }, then = 0, other = 1 } } } },
+    { make = "relation", at = "answer.info.data_id", set = { code = "answer.info.data_id", type = "request.param.type" } },
+]
+reply = { info = { data_id = "answer.info.data_id", url = "answer.info.url", headers = "answer.info.headers", form = "answer.info.form", root_ca_cert = "answer.info.root_ca_cert" } }
+
+[calls.datastore_smm2.complete_post_relation_object]
+steps = [
+    { find = "relation", where = { "relation.code" = "request.param.data_id" }, own = "access denied", else = "object not found" },
+    { to = "datastore.complete_post_object", with = { param = { data_id = "relation.@key", success = "request.param.success" } } },
+    { drop = "relation", when = { "request.param.success" = false } },
+]
+
+[calls.datastore_smm2.get_courses]
+let = { found = "request.param.data_ids" }
+
+[calls.datastore_smm2.get_courses.reply]
+courses = { view = "courses" }
+results = { each = "found", as = "id", show = { look = "course", at = "id", show = 0x10001, other = 0x80690004 } }
+
+[calls.datastore_smm2.search_courses_point_ranking]
+steps = [
+    { let = { range = "request.param.range", level = "request.param.difficulty", regions = "request.param.reject_regions" } },
+    { let = { found = { each = "course", where = { of = { view = "fits" }, is = true }, sort = [{ down = "course.hearts" }, { down = "course.plays" }], show = "course.data_id", range = "range" } } },
+]
+reply = { courses = { view = "courses" }, ranks = { view = "ranks" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_terms_ranking]
+steps = [
+    { let = { range = "request.param.range", level = "request.param.difficulty", regions = "request.param.reject_regions" } },
+    { let = { found = { each = "course", where = [{ of = { view = "fits" }, is = true }, { of = { view = "week" }, above = 0 }], sort = { down = { view = "week" } }, show = "course.data_id", range = "range" } } },
+]
+reply = { courses = { view = "courses" }, ranks = { view = "ranks" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_advanced]
+steps = [
+    { let = { range = "request.param.range", level = "request.param.difficulty", regions = "request.param.reject_regions", tags = "request.param.tags" } },
+    { let = { found = { each = "course", range = "range", show = "course.data_id", where = [
+        { of = { view = "fits" }, is = true },
+        { any = [{ "request.param.game_style" = { above = 4 } }, { "course.course.game_style" = "request.param.game_style" }] },
+        { any = [{ "request.param.course_theme" = { above = 9 } }, { "course.course.course_theme" = "request.param.course_theme" }] },
+        { any = [{ tags = false }, { "course.tag1" = { in = "tags" } }, { "course.tag2" = { in = "tags" } }] },
+    ], sort = [
+        { pick = "request.param.sort", among = { 2 = { view = "rate" } } },
+        { down = { pick = "request.param.sort", among = { 1 = "course.@order", 2 = 0, 3 = { view = "rate" } }, other = "course.hearts" } },
+        { down = "course.plays" },
+    ] } } },
+]
+reply = { courses = { view = "courses" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_latest]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "course", sort = { down = "course.@order" }, show = "course.data_id", range = "range" } } },
+]
+reply = { courses = { view = "courses" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_posted_by]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "course", where = { "course.owner" = { in = "request.param.pids" } }, sort = { down = "course.@order" }, show = "course.data_id", range = "range" } } },
+]
+reply = { courses = { view = "courses" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_followee_posted_by]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "course", where = { of = { look = "follow", at = ["caller", "course.owner"] }, is = true }, sort = { down = "course.@order" }, show = "course.data_id", range = "range" } } },
+]
+reply = { courses = { view = "courses" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_first_clear]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "course", where = { "course.first_clear" = "request.param.pid" }, sort = { down = "course.@order" }, show = "course.data_id", range = "range" } } },
+]
+reply = { courses = { view = "courses" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_best_time]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "course", where = { "course.record_holder" = "request.param.pid" }, sort = { down = "course.@order" }, show = "course.data_id", range = "range" } } },
+]
+reply = { courses = { view = "courses" }, result = { view = "last" } }
+
+[calls.datastore_smm2.search_courses_positive_rated_by]
+let = { found = { each = "play", where = { "request.param.pid" = "caller", "play.@key.1" = "caller", "play.vote" = 1 }, sort = { down = "play.voted" }, limit = "request.param.count", show = "play.@key.0" } }
+reply = { courses = { view = "courses" } }
+
+[calls.datastore_smm2.search_courses_played_by]
+let = { found = { each = "play", where = { "request.param.pid" = "caller", "play.@key.1" = "caller", "play.attempts" = true }, sort = { down = "play.played" }, limit = "request.param.count", show = "play.@key.0" } }
+reply = { courses = { view = "courses" } }
+
+[calls.datastore_smm2.search_courses_battle_mode]
+let = { found = { each = "course", sort = "random", limit = "request.param.count", show = "course.data_id" } }
+reply = { courses = { view = "courses" } }
+
+[calls.datastore_smm2.search_courses_battle_mode_by_difficulty]
+steps = [{ let = { level = "request.param.difficulty", regions = false } }, { let = { found = { each = "course", where = { of = { view = "fits" }, is = true }, sort = "random", limit = "request.param.count", show = "course.data_id" } } }]
+reply = { courses = { view = "courses" } }
+
+[calls.datastore_smm2.search_courses_pick_up]
+steps = [{ let = { level = "request.param.difficulty", regions = false } }, { let = { found = { each = "course", where = { of = { view = "fits" }, is = true }, sort = "random", limit = "request.param.count", show = "course.data_id" } } }]
+reply = { courses = { view = "courses" } }
+
+[calls.datastore_smm2.search_courses_endless_mode]
+steps = [
+    { let = { level = "request.param.difficulty", regions = false, played = { look = "run", at = ["caller", "request.param.difficulty"], show = "run.played" } } },
+    { let = { found = { first = [
+        { each = "course", where = [{ of = { view = "fits" }, is = true }, { "course.owner" = { not = "caller" }, none = { "course.data_id" = { in = "played" } } }], sort = "random", limit = "request.param.count", show = "course.data_id" },
+        { each = "course", where = { of = { view = "fits" }, is = true }, sort = "random", limit = "request.param.count", show = "course.data_id" },
+        { each = "course", sort = "random", limit = "request.param.count", show = "course.data_id" },
+    ] } } },
+]
+reply = { courses = { view = "courses" } }
+
+[calls.datastore_smm2.get_death_positions]
+reply = { positions = { look = "course", at = "request.data_id", show = "course.deaths" } }
+
+[calls.datastore_smm2.post_play_result]
+for = ["request.param"]
+as = "result"
+do = "played"
+
+[calls.datastore_smm2.post_play_result_event_course]
+for = ["request.param.base"]
+as = "result"
+do = "played"
+
+[calls.datastore_smm2.post_play_results]
+for = "request.params"
+as = "result"
+do = "played"
+
+[calls.datastore_smm2.post_play_results_accumulated]
+for = "request.params"
+as = "result"
+do = "played"
+
+[calls.datastore_smm2.post_play_result_battle_mode_entire]
+change = "course"
+at = "request.param.data_id"
+add = { versus_plays = 1 }
+
+[calls.datastore_smm2.post_play_result_friend_entire]
+change = "course"
+at = "request.param.data_id"
+add = { versus_plays = 1 }
+
+[calls.datastore_smm2.post_play_result_multi_clear]
+change = "course"
+at = "request.param.data_id"
+add = { coop_plays = 1 }
+
+[calls.datastore_smm2.post_play_result_coop]
+steps = [
+    { change = "course", at = "request.param.data_id", add = { coop_plays = 1 } },
+    { let = { cleared = [1] } },
+    { do = "co_op" },
+]
+
+[calls.datastore_smm2.end_multi_clear]
+steps = [
+    { let = { cleared = [0, 1] } },
+    { do = "co_op" },
+]
+
+[calls.datastore_smm2.can_post_rating_and_comment]
+steps = [
+    { find = "course", at = "request.param.data_id", else = "object not found" },
+    { let = { rates = { if = [{ "course.owner" = { not = "caller" } }, { of = { view = "my_vote" }, is = 0 }], then = true, other = false }, comments = { look = "maker", at = "course.owner", show = "maker.comments", other = true } } },
+]
+
+[calls.datastore_smm2.can_post_rating_and_comment.reply.result]
+data_id = "course.data_id"
+can_rate = "rates"
+rate_reason = { if = { rates = false }, then = 2 }
+can_comment = "comments"
+comment_reason = { if = { comments = false }, then = 2 }
+comment_limits = { if = { comments = true }, then = [{ key = 0, value = 50 }, { key = 1, value = 50 }] }
+
+[calls.datastore_smm2.post_rating_info]
+for = ["request.info"]
+as = "info"
+do = "voted"
+
+[calls.datastore_smm2.post_rating_infos]
+for = "request.infos"
+as = "info"
+do = "voted"
+
+[calls.datastore_smm2.post_rating_info_battle_mode_personal]
+for = ["request.info"]
+as = "info"
+do = "voted"
+
+[calls.datastore_smm2.prepare_post_object_comment_picture]
+steps = [
+    { let = { note = "request.param.base" } },
+    { find = "course", at = "note.data_id", else = "object not found" },
+    { refuse = "access denied", when = { of = { look = "maker", at = "course.owner", show = "maker.comments", other = true }, is = false } },
+    { to = "datastore.prepare_post_object", with = { param = { size = "request.param.size", data_type = 10 } } },
+    { make = "comment", set = { comment = "note", picture = "answer.info.data_id" } },
+]
+reply = { info = { data_id = "comment.code", url = "answer.info.url", headers = "answer.info.headers", form = "answer.info.form", root_ca_cert = "answer.info.root_ca_cert" } }
+
+[calls.datastore_smm2.complete_post_object_comment_picture]
+steps = [
+    { let = { success = "request.param.success" } },
+    { do = "pictured" },
+]
+
+[calls.datastore_smm2.complete_post_objects_comment_picture]
+steps = [
+    { let = { success = true } },
+    { do = "pictured" },
+]
+
+[calls.datastore_smm2.post_comment_text]
+steps = [
+    { let = { note = "request.param.base", kind = 1, text = "request.param.text" } },
+    { find = "course", at = "note.data_id", else = "object not found" },
+    { refuse = "access denied", when = { of = { look = "maker", at = "course.owner", show = "maker.comments", other = true }, is = false } },
+    { make = "comment", set = { comment = "note", kind = "kind", text = "text", published = true } },
+    { let = { subject = "note.data_id", reader = "course.owner", about = 1 } },
+    { do = "told" },
+]
+reply = { comment_id = "comment.code" }
+
+[calls.datastore_smm2.post_comment_stamp]
+steps = [
+    { let = { note = "request.param.base", kind = 2, stamp = "request.param.stamp" } },
+    { find = "course", at = "note.data_id", else = "object not found" },
+    { refuse = "access denied", when = { of = { look = "maker", at = "course.owner", show = "maker.comments", other = true }, is = false } },
+    { make = "comment", set = { comment = "note", kind = "kind", stamp = "stamp", published = true } },
+    { let = { subject = "note.data_id", reader = "course.owner", about = 1 } },
+    { do = "told" },
+]
+reply = { comment_id = "comment.code" }
+
+[calls.datastore_smm2.delete_comment]
+steps = [
+    { find = "comment", where = { "comment.code" = "request.comment_id" }, else = "object not found" },
+    { refuse = "access denied", when = [{ "comment.owner" = { not = "caller" } }, { of = { look = "course", at = "comment.@key.0", show = "course.owner" }, not = "caller" }] },
+    { let = { gone = { ask = "datastore.delete_object", with = { param = { data_id = "comment.picture" } } } } },
+    { drop = "comment" },
+]
+
+[calls.datastore_smm2.search_comments_in_order]
+steps = [
+    { let = { range = "request.param.range" } },
+    { let = { found = { each = "comment", under = "request.param.data_id", where = { "comment.published" = true }, sort = { down = "comment.@order" }, range = "range", show = { view = "comment" } } } },
+]
+reply = { comments = "found", result = { view = "last" } }
+
+[calls.datastore_smm2.search_comments.reply.comments]
+each = "comment"
+under = "request.data_id"
+where = { "comment.published" = true }
+sort = { down = "comment.@order" }
+limit = 100
+show = { view = "comment" }
+
+[calls.datastore_smm2.get_endless_mode_status.reply.status.runs]
+each = [0, 1, 2, 3]
+as = "difficulty"
+
+[calls.datastore_smm2.get_endless_mode_status.reply.status.runs.show]
+key = "difficulty"
+value = { look = "run", at = ["caller", "difficulty"], show = { difficulty = "difficulty", lives = "run.lives", score = "run.score", started = "run.started", updated = "run.updated", state = "run.state", first_lives = { view = "lives" } }, other = { difficulty = "difficulty", lives = { view = "lives" }, first_lives = { view = "lives" } } }
+
+[calls.datastore_smm2.get_endless_mode_status.reply.status.high_scores]
+each = [0, 1, 2, 3]
+as = "difficulty"
+show = { key = "difficulty", value = { difficulty = "difficulty", score = { look = "run", at = ["caller", "difficulty"], show = "run.high_score", other = 0 } } }
+
+[calls.datastore_smm2.init_endless_mode]
+steps = [
+    { let = { difficulty = "request.param.difficulty" } },
+    { refuse = "invalid argument", when = { difficulty = { above = 3 } } },
+    { change = "run", at = ["caller", "difficulty"], set = { state = 0 } },
+    { do = "begun" },
+]
+
+[calls.datastore_smm2.start_endless_mode_course]
+steps = [
+    { let = { difficulty = "request.param.difficulty" } },
+    { refuse = "invalid argument", when = { difficulty = { above = 3 } } },
+    { do = "begun" },
+    { change = "run", at = ["caller", "difficulty"], set = { data_id = "request.param.data_id", lives = { if = { "run.data_id" = "request.param.data_id", "run.lives" = { above = 1 } }, then = { minus = ["run.lives", 1] } } }, push = { played = "request.param.data_id" } },
+]
+reply = { record = { lives = "run.lives", score = "run.score" } }
+
+[calls.datastore_smm2.dominate_endless_mode_course]
+steps = [
+    { find = "run", at = ["caller", "request.param.difficulty"], else = "object not found" },
+    { change = "run", when = { "run.state" = 1, "run.data_id" = "request.param.data_id" }, set = { data_id = 0, lives = { least = [99, { plus = ["run.lives", { least = [3, "request.param.lives"] }] }] } }, add = { score = 1 }, most = { high_score = { plus = ["run.score", 1] } } },
+]
+reply = { record = { lives = "run.lives", score = "run.score" } }
+
+[calls.datastore_smm2.pass_endless_mode_course]
+change = "run"
+at = ["caller", "request.param.difficulty"]
+set = { data_id = 0 }
+
+[calls.datastore_smm2.finish_endless_mode]
+change = "run"
+at = ["caller", "request.param.difficulty"]
+set = { state = 0, data_id = 0 }
+
+[calls.datastore_smm2.get_endless_mode_play_info.reply.info.courses]
+each = "run"
+under = "caller"
+where = { "run.state" = 1, "run.data_id" = true }
+show = { key = "run.@key.1", value = [{ data_id = "run.data_id", score = "run.score", difficulty = "run.@key.1" }] }
+
+[calls.datastore_smm2.get_endless_mode_rank]
+let = { mine = { look = "run", at = ["caller", "request.difficulty"], show = "run.high_score", other = 0 } }
+reply = { rank = { plus = [1, { count = "run", where = { "run.@key.1" = "request.difficulty", "run.high_score" = { above = "mine" } } }] } }
+
+[calls.datastore_smm2.get_battle_mode_rating]
+steps = [
+    { find = "maker", at = "caller" },
+    { let = { penalty = "maker.in_versus", before = { first = ["maker.rating", 0] } } },
+    { change = "maker", when = { penalty = true }, set = { in_versus = false, win_streak = 0, rating = { most = [0, { minus = ["maker.rating", 50] }] } }, add = { disconnects = 1 } },
+]
+
+[calls.datastore_smm2.get_battle_mode_rating.reply]
+penalty = "penalty"
+before = { rating = "before", rank = { plus = [1, { least = [5, { over = ["before", 1000] }] }] } }
+after = { rating = "maker.rating", rank = { plus = [1, { least = [5, { over = ["maker.rating", 1000] }] }] } }
+
+[calls.datastore_smm2.start_battle_mode]
+change = "maker"
+at = "caller"
+set = { in_versus = true }
+
+[calls.datastore_smm2.force_end_battle_mode]
+change = "maker"
+at = "caller"
+set = { in_versus = false }
+
+[calls.datastore_smm2.end_battle_mode]
+steps = [
+    { find = "maker", at = "caller" },
+    { let = { before = { first = ["maker.rating", 0] }, mine = { nth = { each = "request.param.results", where = { "item.key" = "caller" }, show = "item.value" }, at = 0 } } },
+    { let = { gain = { pick = "mine", among = { 0 = -20, 1 = 60, 3 = 0, 7 = 10 }, other = -50 }, won = { if = { mine = 1 }, then = 1 }, lost = { if = { mine = { in = [0, 5, 6, 7] } }, then = 1 } } },
+    { change = "maker", when = { mine = { from = 0 } }, set = { in_versus = false, rating = { least = [8000, { most = [0, { plus = ["maker.rating", "gain"] }] }] }, win_streak = { if = { won = 1 }, then = { plus = ["maker.win_streak", 1] }, other = 0 }, lose_streak = { if = { lost = 1 }, then = { plus = ["maker.lose_streak", 1] }, other = 0 } }, add = { versus_plays = 1, versus_wins = "won", versus_losses = "lost", disconnects = { if = { mine = 5 }, then = 1 }, kills = "request.param.kills", killed = "request.param.killed" } },
+]
+
+[calls.datastore_smm2.end_battle_mode.reply]
+before = { rating = "before", rank = { plus = [1, { least = [5, { over = ["before", 1000] }] }] } }
+after = { rating = "maker.rating", rank = { plus = [1, { least = [5, { over = ["maker.rating", 1000] }] }] } }
+
+[calls.datastore_smm2.get_new_notification]
+find = "maker"
+at = "caller"
+reply = { notification = { news = { count = "news", under = "maker", where = { "news.made" = { above = "maker.noticed" } } } } }
+
+[calls.datastore_smm2.read_new_notification]
+change = "maker"
+at = "caller"
+set = { noticed = "now" }
+
+[calls.datastore_smm2.get_notification]
+find = "maker"
+at = "caller"
+
+[calls.datastore_smm2.get_notification.reply.notifications]
+courses = { each = "news", under = "maker", where = { "news.kind" = { below = 4 } }, sort = { down = "news.@order" }, limit = 100, show = { view = "item" } }
+players = { each = "news", under = "maker", where = { "news.kind" = 4 }, sort = { down = "news.@order" }, limit = 100, show = { view = "item" } }
+
+[calls.datastore_smm2.read_notification]
+for = "news"
+under = "caller"
+where = { "news.code" = { in = ["request.param.id1", "request.param.id2", "request.param.id3", "request.param.id4"] } }
+do = [{ change = "news", set = { is_read = true } }]
+
+[calls.datastore_smm2.register_world_map]
+steps = [
+    { refuse = "invalid argument", when = { of = { count = "request.param.data_ids" }, above = 40 } },
+    { find = "relation", where = { "relation.code" = "request.param.thumbnail" }, own = "access denied" },
+    { drop = "world", where = { "world.owner" = "caller" } },
+    { make = "world", set = { world = "request.param", thumbnail = "relation.@key" } },
+    { drop = "relation" },
+    { change = "maker", at = "caller", set = { world = "world.code" } },
+]
+
+[calls.datastore_smm2.delete_world_map]
+steps = [
+    { drop = "world", where = { "world.owner" = "caller" } },
+    { change = "maker", at = "caller", set = { world = "" } },
+]
+
+[calls.datastore_smm2.get_world_map.reply]
+maps = { each = "world", where = { "world.code" = { in = "request.param.ids" } }, show = { view = "world" } }
+results = { each = "request.param.ids", as = "id", show = { if = { of = { count = "world", where = { "world.code" = "id" } }, above = 0 }, then = 0x10001, other = 0x80690004 } }
+
+[calls.datastore_smm2.search_world_map_played_by.reply.maps]
+each = "world"
+where = { of = { look = "progress", at = ["caller", "world.code"] }, is = true }
+sort = { down = { look = "progress", at = ["caller", "world.code"], show = "progress.updated" } }
+limit = "request.param.unk2"
+show = { view = "world" }
+
+[calls.datastore_smm2.search_world_map_pick_up.reply.maps]
+each = "world"
+where = { "world.owner" = { not = "caller" } }
+sort = "random"
+limit = "request.param.count"
+show = { view = "world" }
+
+[calls.datastore_smm2.get_world_map_progress]
+find = "progress"
+at = ["caller", "request.param.id"]
+else = "object not found"
+reply = { progress = "progress.progress" }
+
+[calls.datastore_smm2.initialize_world_map_progress]
+change = "progress"
+at = ["caller", "request.param.id"]
+missing = true
+set = { progress = { id = "request.param.id", lives = "request.param.lives" } }
+
+[calls.datastore_smm2.update_world_map_progress]
+change = "progress"
+at = ["caller", "request.param.id"]
+missing = true
+set = { progress = "request.param", cleared = { if = { "request.param.state" = 2 }, then = true } }

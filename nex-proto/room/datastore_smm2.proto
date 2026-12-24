@@ -1,0 +1,866 @@
+struct SearchUsersEndlessModeParam {
+	uint8 difficulty;
+	uint32 option;
+	list<uint8> regions;
+	ResultRange range;
+}
+
+struct SearchUsersBattleModeParam {
+	uint32 option;
+	list<uint8> regions;
+	ResultRange range;
+}
+
+struct SearchUsersFolloweeParam {
+	uint32 option;
+	ResultRange range;
+}
+
+struct SearchUsersClearRankingParam {
+	uint8 kind;
+	uint32 option;
+	list<uint8> regions;
+	ResultRange range;
+}
+
+struct SearchUsersTermsRankingParam {
+	uint32 option;
+	ResultRange range;
+	list<uint8> reject_regions;
+}
+
+struct SearchUsersOfficialParam {
+	uint32 option;
+	ResultRange range;
+}
+
+struct GetUsersFriendParam {
+	list<pid> pids;
+	uint32 option;
+}
+
+struct CanPostRatingAndCommentParam {
+	uint64 data_id;
+	uint32 option;
+}
+
+struct CanPostRatingAndCommentResult {
+	uint64 data_id;
+	bool can_rate;
+	uint32 rate_reason;
+	map<uint8, uint32> rate_limits;
+	bool can_comment;
+	uint32 comment_reason;
+	map<uint8, uint32> comment_limits;
+}
+
+struct MiiClothes {
+	uint16 id;
+	uint16 category;
+	bool is_new;
+}
+
+struct PreparePostCourseParam {
+	string name;
+	string description;
+	uint32 clear_check_tries;
+	bool unk1;
+	uint8 game_style;
+	uint8 course_theme;
+	uint32 unk2;
+	uint32 unk3;
+	uint32 game_version;
+	uint32 clear_check_time;
+	qbuffer meta;
+	uint8 unk4;
+	uint32 clear_condition;
+	uint16 clear_condition_magnitude;
+	uint16 unk5;
+	bool unk6;
+	uint32 size;
+	uint32 extra_size;
+	list<string> extra;
+}
+
+struct CompletePostObjectsCourseParam {
+	string relation1;
+	string relation2;
+	string relation3;
+	string relation4;
+	string relation5;
+	uint64 data_id;
+	PreparePostCourseParam course;
+}
+
+struct UpdateCourseTagParam {
+	uint64 data_id;
+	uint8 tag1;
+	uint8 tag2;
+}
+
+struct SearchCoursesAdvancedParam {
+	uint32 option;
+	ResultRange range;
+	uint8 difficulty;
+	uint8 game_style;
+	uint8 course_theme;
+	list<uint8> tags;
+	list<uint8> reject_regions;
+	uint8 sort;
+}
+
+struct SearchCoursesBattleModeParam {
+	uint32 option;
+	uint32 count;
+}
+
+struct SearchCoursesBattleModeByDifficultyParam {
+	uint32 option;
+	uint32 count;
+	uint8 difficulty;
+}
+
+struct SearchCoursesFolloweePostedByParam {
+	uint32 option;
+	ResultRange range;
+}
+
+struct SearchCoursesTermsRankingParam {
+	uint32 option;
+	ResultRange range;
+	uint8 difficulty;
+	list<uint8> reject_regions;
+}
+
+struct SearchCoursesPickUpParam {
+	uint32 option;
+	uint32 count;
+	uint8 difficulty;
+}
+
+struct ReadEventCourseListParam {
+	datetime time;
+}
+
+struct PostCommentParam {
+	uint64 data_id;
+	uint8 context;
+	uint16 x;
+	uint16 y;
+	uint8 is_subworld;
+	uint8 face;
+	uint16 unk1;
+	bool has_beaten;
+	qbuffer custom;
+	bool unk2;
+	bool unk3;
+}
+
+struct PreparePostCommentPictureParam : PostCommentParam {
+	uint32 size;
+	uint32 extra_size;
+	list<string> extra;
+}
+
+struct PostCommentTextParam : PostCommentParam {
+	string text;
+}
+
+struct PostCommentStampParam : PostCommentParam {
+	uint16 stamp;
+}
+
+struct CompletePostCommentPictureParam {
+	string comment_id;
+	bool success;
+}
+
+struct CompletePostObjectsCommentPictureParam {
+	string comment_id;
+	string relation_id;
+	PreparePostCommentPictureParam comment;
+}
+
+struct RelationObjectReqPostInfo {
+	string data_id;
+	string url;
+	list<DataStoreKeyValue> headers;
+	list<DataStoreKeyValue> form;
+	buffer root_ca_cert;
+}
+
+struct PostPlayResultParam {
+	uint64 data_id;
+	uint32 attempts;
+	uint32 time;
+	uint8 result;
+	DeathPositionInfo death;
+	string replay;
+	uint32 unk1;
+	bool unk2;
+
+	revision 1 {
+		string record_replay;
+	}
+}
+
+struct PostPlayResultAccumulatedParam {
+	uint64 data_id;
+	uint32 attempts;
+	uint32 deaths;
+	uint32 time;
+	uint8 result;
+	DeathPositionInfo death;
+	string replay;
+	uint32 unk1;
+	bool unk2;
+
+	revision 1 {
+		string record_replay;
+	}
+}
+
+struct PostPlayResultEventCourseParam : PostPlayResultParam {
+	string ghost;
+	uint32 unk3;
+}
+
+struct MultiplayerPlayResult {
+	uint64 data_id;
+	uint8 result;
+}
+
+struct PostPlayResultCoopParam {
+	uint64 data_id;
+	uint8 result;
+	bool unk;
+	string replay;
+}
+
+struct RatingInfo {
+	uint64 data_id;
+	uint8 rating;
+	uint8 play_mode;
+	bool unk;
+}
+
+struct MultiplayerRatingInfo {
+	uint64 data_id;
+	uint8 rating;
+}
+
+struct EndlessModeRun {
+	uint8 difficulty;
+	uint8 lives;
+	uint32 score;
+	datetime started;
+	datetime updated;
+	uint8 state;
+	uint8 first_lives;
+}
+
+struct EndlessModeHighScore {
+	uint8 difficulty;
+	uint32 score;
+}
+
+struct EndlessModeStatus {
+	map<uint8, EndlessModeRun> runs;
+	map<uint8, EndlessModeHighScore> high_scores;
+}
+
+struct EndlessModeParam {
+	uint8 difficulty;
+}
+
+struct EndlessModeCourseParam {
+	uint8 difficulty;
+	uint64 data_id;
+}
+
+struct DominateEndlessModeCourseParam {
+	uint8 difficulty;
+	uint64 data_id;
+	uint8 lives;
+	uint8 unk;
+}
+
+struct EndlessModePlayRecord {
+	uint8 lives;
+	uint32 score;
+}
+
+struct EndlessModeCourse {
+	uint64 data_id;
+	uint8 state;
+	uint32 score;
+	uint8 difficulty;
+}
+
+struct EndlessModePlayInfo {
+	map<uint8, list<EndlessModeCourse>> courses;
+}
+
+struct BattleModeRating {
+	uint32 rating;
+	uint8 rank;
+}
+
+struct StartBattleModeParam {
+	uint64 data_id;
+	uint32 gid;
+	list<pid> pids;
+}
+
+struct EndBattleModeParam {
+	map<uint64, uint8> results;
+	uint32 kills;
+	uint32 killed;
+	uint32 rate;
+	uint32 deviation;
+	uint32 volatility;
+
+	revision 1 {
+		uint32 unk;
+	}
+}
+
+struct ForceEndBattleModeParam {
+	uint64 unk;
+}
+
+struct NewNotification {
+	bool news;
+	bool system;
+	bool event;
+}
+
+struct ReadNewNotificationParam {
+	uint32 kinds;
+}
+
+struct GetNotificationParam {
+	bool unk;
+}
+
+struct NotificationItem {
+	string id;
+	uint8 kind;
+	bool is_read;
+	uint64 subject;
+	string message;
+	uint8 unk;
+	datetime time;
+}
+
+struct NotificationList {
+	list<NotificationItem> courses;
+	list<NotificationItem> system;
+	list<NotificationItem> players;
+}
+
+struct ReadNotificationParam {
+	string id1;
+	string id2;
+	string id3;
+	string id4;
+}
+
+struct NgCourseNotification {
+	uint64 data_id;
+	uint32 reason;
+	string id;
+	bool is_read;
+	string message;
+}
+
+struct GetOperatingInformationParam {
+	uint32 id;
+}
+
+struct OperatingInformation {
+	uint32 id;
+	string title;
+	string message;
+	bool active;
+	datetime time;
+}
+
+struct PreparePostRelationObjectParam {
+	string data_id;
+	uint32 type;
+	uint32 size;
+	uint32 unk1;
+	uint32 unk2;
+	list<string> extra;
+}
+
+struct CompletePostRelationObjectParam {
+	string data_id;
+	bool success;
+}
+
+struct ReportCourseParam {
+	uint64 data_id;
+	uint8 reason;
+	string detail;
+	uint32 unk;
+}
+
+struct ReportCommentParam {
+	string comment_id;
+	uint8 reason;
+	string detail;
+}
+
+struct ReportUserParam {
+	uint64 pid;
+	uint8 reason;
+	string detail;
+	string world_id;
+}
+
+struct ReportBugParam {
+	uint64 data_id;
+	uint8 reason;
+	string detail;
+}
+
+struct DebugUploadEventCourseGhostParam {
+	uint64 data_id;
+	uint32 time;
+	string ghost;
+}
+
+struct GetEventCourseFriendGhostParam {
+	uint64 data_id;
+	list<pid> pids;
+	uint16 count;
+}
+
+struct RegisterWorldMapParam {
+	qbuffer map;
+	list<uint64> data_ids;
+	string thumbnail;
+	uint8 worlds;
+	uint8 planet;
+	uint32 unk;
+}
+
+struct GetWorldMapProgressParam {
+	string id;
+}
+
+struct WorldMapProgressInfo {
+	string id;
+	uint8 state;
+	uint8 unk2;
+	uint8 unk3;
+	uint32 lives;
+	uint8 unk4;
+	uint8 unk5;
+	uint8 unk6;
+	uint64 unk7;
+	uint64 unk8;
+	qbuffer data;
+	uint32 unk9;
+}
+
+struct InitializeWorldMapProgressParam {
+	string id;
+	uint32 lives;
+}
+
+struct UpdateWorldMapProgressParam {
+	string id;
+	uint64 unk7;
+	uint64 unk8;
+	uint8 state;
+	uint8 unk2;
+	uint8 unk3;
+	uint8 unk4;
+	uint8 unk5;
+	uint8 unk6;
+	uint32 lives;
+	uint32 unk9;
+	qbuffer data;
+}
+
+struct KeptMaker {
+	pid pid;
+	string code;
+	string name;
+	UnknownStruct1 clothes;
+	qbuffer mii;
+	uint8 language;
+	string country;
+	bool comments;
+	bool tags;
+	datetime active;
+	datetime noticed;
+	uint32 uploads;
+	datetime uploaded;
+	uint32 likes;
+	uint32 points;
+	uint32 plays;
+	uint32 attempts;
+	uint32 clears;
+	uint32 deaths;
+	uint32 rating;
+	bool in_versus;
+	uint32 versus_plays;
+	uint32 versus_wins;
+	uint32 versus_losses;
+	uint32 win_streak;
+	uint32 lose_streak;
+	uint32 disconnects;
+	uint32 kills;
+	uint32 killed;
+	uint32 coop_plays;
+	uint32 coop_clears;
+	string world;
+}
+
+struct KeptClothes {
+	list<MiiClothes> clothes;
+}
+
+struct KeptCourse {
+	uint64 data_id;
+	string code;
+	pid owner;
+	PreparePostCourseParam course;
+	uint8 tag1;
+	uint8 tag2;
+	uint8 difficulty;
+	datetime made;
+	uint64 one_screen;
+	uint64 entire;
+	uint32 hearts;
+	uint32 plays;
+	uint32 attempts;
+	uint32 clears;
+	uint32 versus_plays;
+	uint32 coop_plays;
+	pid first_clear;
+	pid record_holder;
+	uint32 record;
+	uint32 died;
+	list<DeathPositionInfo> deaths;
+}
+
+struct KeptPlay {
+	uint32 attempts;
+	uint32 clears;
+	uint32 best_time;
+	datetime played;
+	uint8 vote;
+	datetime voted;
+}
+
+struct KeptRelation {
+	string code;
+	pid owner;
+	uint32 type;
+}
+
+struct KeptComment {
+	uint64 id;
+	string code;
+	pid owner;
+	uint8 kind;
+	PostCommentParam comment;
+	string text;
+	uint16 stamp;
+	uint64 picture;
+	bool published;
+	datetime made;
+}
+
+struct KeptRun {
+	uint8 lives;
+	uint32 score;
+	uint32 high_score;
+	uint64 data_id;
+	uint8 state;
+	list<uint64> played;
+	datetime started;
+	datetime updated;
+}
+
+struct KeptNews {
+	uint64 id;
+	string code;
+	uint8 kind;
+	uint64 subject;
+	bool is_read;
+	datetime made;
+}
+
+struct KeptWorld {
+	uint64 id;
+	string code;
+	pid owner;
+	RegisterWorldMapParam world;
+	uint64 thumbnail;
+	datetime made;
+}
+
+struct KeptProgress {
+	WorldMapProgressInfo progress;
+	bool cleared;
+	datetime updated;
+}
+
+protocol DataStore_SMM2 : DataStore {
+	method(51) search_users_endless_mode(SearchUsersEndlessModeParam param) {
+		list<UserInfo> users;
+		list<uint32> ranks;
+		bool result;
+	}
+
+	method(52) search_users_battle_mode(SearchUsersBattleModeParam param) {
+		list<UserInfo> users;
+		list<uint32> ranks;
+		bool result;
+	}
+
+	method(56) search_users_followee(SearchUsersFolloweeParam param) {
+		list<UserInfo> users;
+		bool result;
+	}
+
+	method(57) search_users_clear_ranking(SearchUsersClearRankingParam param) {
+		list<UserInfo> users;
+		list<uint32> ranks;
+		bool result;
+	}
+
+	method(58) search_users_terms_ranking(SearchUsersTermsRankingParam param) {
+		list<UserInfo> users;
+		list<uint32> ranks;
+		bool result;
+	}
+
+	method(60) can_post_course() {
+		bool result;
+		uint32 reason;
+	}
+
+	method(61) can_post_rating_and_comment(CanPostRatingAndCommentParam param) {
+		CanPostRatingAndCommentResult result;
+	}
+
+	method(62) update_mii_clothes(list<MiiClothes> clothes) {}
+
+	method(63) get_mii_clothes() {
+		list<MiiClothes> clothes;
+	}
+
+	method(64) post_activity_quest(list<uint32> quests) {}
+
+	method(66) prepare_post_object_course(PreparePostCourseParam param) {
+		DataStoreReqPostInfo info;
+	}
+
+	method(67) complete_post_object_course(DataStoreCompletePostParam param) {}
+	method(68) complete_post_objects_course(CompletePostObjectsCourseParam param) {}
+	method(69) update_course_tag(UpdateCourseTagParam param) {}
+
+	method(72) search_courses_advanced(SearchCoursesAdvancedParam param) {
+		list<CourseInfo> courses;
+		bool result;
+	}
+
+	method(77) search_courses_battle_mode(SearchCoursesBattleModeParam param) {
+		list<CourseInfo> courses;
+	}
+
+	method(78) search_courses_battle_mode_by_difficulty(SearchCoursesBattleModeByDifficultyParam param) {
+		list<CourseInfo> courses;
+	}
+
+	method(82) search_courses_followee_posted_by(SearchCoursesFolloweePostedByParam param) {
+		list<CourseInfo> courses;
+		bool result;
+	}
+
+	method(83) search_courses_terms_ranking(SearchCoursesTermsRankingParam param) {
+		list<CourseInfo> courses;
+		list<uint32> ranks;
+		bool result;
+	}
+
+	method(84) search_courses_pick_up(SearchCoursesPickUpParam param) {
+		list<CourseInfo> courses;
+	}
+
+	method(87) read_event_course_list(ReadEventCourseListParam param) {}
+
+	method(88) prepare_post_object_comment_picture(PreparePostCommentPictureParam param) {
+		RelationObjectReqPostInfo info;
+	}
+
+	method(89) complete_post_object_comment_picture(CompletePostCommentPictureParam param) {}
+	method(90) complete_post_objects_comment_picture(CompletePostObjectsCommentPictureParam param) {}
+
+	method(91) post_comment_text(PostCommentTextParam param) {
+		string comment_id;
+	}
+
+	method(92) post_comment_stamp(PostCommentStampParam param) {
+		string comment_id;
+	}
+
+	method(93) delete_comment(string comment_id) {}
+	method(96) post_play_result(PostPlayResultParam param) {}
+	method(97) post_play_results(list<PostPlayResultParam> params) {}
+	method(98) post_play_results_accumulated(list<PostPlayResultAccumulatedParam> params) {}
+	method(99) post_play_result_battle_mode_personal(MultiplayerPlayResult param) {}
+	method(100) post_play_result_battle_mode_entire(MultiplayerPlayResult param) {}
+	method(101) post_play_result_multi_clear(MultiplayerPlayResult param) {}
+	method(102) post_play_result_event_course(PostPlayResultEventCourseParam param) {}
+	method(104) post_rating_info(RatingInfo info) {}
+	method(105) post_rating_infos(list<RatingInfo> infos) {}
+	method(106) post_rating_info_battle_mode_personal(MultiplayerRatingInfo info) {}
+	method(107) post_rating_info_battle_mode_entire(MultiplayerRatingInfo info) {}
+
+	method(108) get_endless_mode_status() {
+		EndlessModeStatus status;
+	}
+
+	method(109) init_endless_mode(EndlessModeParam param) {}
+
+	method(110) start_endless_mode_course(EndlessModeCourseParam param) {
+		EndlessModePlayRecord record;
+	}
+
+	method(111) dominate_endless_mode_course(DominateEndlessModeCourseParam param) {
+		EndlessModePlayRecord record;
+	}
+
+	method(112) pass_endless_mode_course(EndlessModeCourseParam param) {}
+	method(113) suspend_endless_mode(EndlessModeParam param) {}
+	method(114) finish_endless_mode(EndlessModeParam param) {}
+
+	method(115) get_endless_mode_play_info() {
+		EndlessModePlayInfo info;
+	}
+
+	method(116) get_endless_mode_rank(uint8 difficulty) {
+		uint32 rank;
+	}
+
+	method(117) get_battle_mode_rating() {
+		bool penalty;
+		BattleModeRating before;
+		BattleModeRating after;
+	}
+
+	method(118) start_battle_mode(StartBattleModeParam param) {}
+
+	method(119) end_battle_mode(EndBattleModeParam param) {
+		BattleModeRating before;
+		BattleModeRating after;
+	}
+
+	method(120) force_end_battle_mode(ForceEndBattleModeParam param) {}
+	method(121) start_multi_clear() {}
+	method(122) end_multi_clear(MultiplayerPlayResult param) {}
+	method(123) follow_user(pid pid) {}
+	method(124) unfollow_user(pid pid) {}
+
+	method(125) get_new_notification() {
+		NewNotification notification;
+	}
+
+	method(126) read_new_notification(ReadNewNotificationParam param) {}
+
+	method(127) get_notification(GetNotificationParam param) {
+		NotificationList notifications;
+	}
+
+	method(128) read_notification(ReadNotificationParam param) {}
+
+	method(129) get_ng_course_notification() {
+		list<NgCourseNotification> notifications;
+	}
+
+	method(130) get_operating_information(GetOperatingInformationParam param) {
+		OperatingInformation information;
+	}
+
+	method(132) prepare_post_relation_object(PreparePostRelationObjectParam param) {
+		RelationObjectReqPostInfo info;
+	}
+
+	method(133) complete_post_relation_object(CompletePostRelationObjectParam param) {}
+
+	method(135) can_report_from_course_info(uint64 data_id) {
+		uint32 reason;
+	}
+
+	method(136) can_report_from_comment_info(string comment_id) {
+		uint32 reason;
+	}
+
+	method(137) can_report_from_user_info(uint64 pid, string world_id) {
+		uint32 reason;
+	}
+
+	method(138) can_report_from_bug_detection(uint64 data_id) {
+		uint32 reason;
+	}
+
+	method(139) report_from_course_info(ReportCourseParam param) {}
+	method(140) report_from_comment_info(ReportCommentParam param) {}
+	method(141) report_from_user_info(ReportUserParam param) {}
+	method(142) report_from_bug_detection(ReportBugParam param) {}
+
+	method(143) get_additional_mii_clothes() {
+		list<MiiClothes> clothes;
+	}
+
+	method(144) get_additional_mii_clothes_req_get_infos() {
+		list<RelationObjectReqGetInfo> infos;
+	}
+
+	method(147) search_users_official(SearchUsersOfficialParam param) {
+		list<UserInfo> users;
+		bool result;
+	}
+
+	method(148) post_play_result_coop(PostPlayResultCoopParam param) {}
+	method(149) post_play_result_friend_personal(MultiplayerPlayResult param) {}
+	method(150) post_play_result_friend_entire(MultiplayerPlayResult param) {}
+	method(151) login_check() {}
+	method(152) update_last_login_info() {}
+	method(155) read_event_course_result(uint64 data_id) {}
+	method(158) debug_upload_event_course_ghost(DebugUploadEventCourseGhostParam param) {}
+	method(159) register_world_map(RegisterWorldMapParam param) {}
+
+	method(161) search_world_map_played_by(SearchWorldMapPlayedByParam param) {
+		list<WorldMapInfo> maps;
+	}
+
+	method(163) get_world_map_progress(GetWorldMapProgressParam param) {
+		WorldMapProgressInfo progress;
+	}
+
+	method(164) delete_world_map() {}
+	method(165) initialize_world_map_progress(InitializeWorldMapProgressParam param) {}
+	method(166) update_world_map_progress(UpdateWorldMapProgressParam param) {}
+
+	method(167) get_users_friend(GetUsersFriendParam param) {
+		list<UserInfo> users;
+	}
+
+	method(168) search_users_followee_v2(SearchUsersFolloweeParam param) {
+		list<UserInfo> users;
+		bool result;
+	}
+
+	method(169) get_event_course_friend_ghost(GetEventCourseFriendGhostParam param) {
+		list<EventCourseGhostInfo> ghosts;
+	}
+}
