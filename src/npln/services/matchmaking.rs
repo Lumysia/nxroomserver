@@ -8,7 +8,7 @@ mod query;
 use serde_json::json;
 use tonic::{Request, Status};
 
-use super::super::call::{Caller, last, new_id, page, user_id_of};
+use super::super::call::{Caller, code_in, fresh_code, last, new_id, page, user_id_of};
 use super::super::meeting::Meeting;
 use super::super::proto::nn::npln::common::MapValue;
 use super::super::proto::nn::npln::matchmaking::v1::{
@@ -22,7 +22,6 @@ use super::{Reply, Stream, next_event, ok, stream};
 
 pub const DEFAULT_CAPACITY: i32 = 4;
 const ALIAS_LIFE: Duration = Duration::from_secs(60 * 60);
-const CODE_LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXY";
 
 pub struct Room {
     pub session: GameSession,
@@ -685,23 +684,9 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
             .game_session_short_alias
             .unwrap_or_default();
         let gs = caller.named("gameSessions", last(&caller.resolve(&input.game_session)));
-        let wanted = last(&input.name).to_ascii_uppercase();
         let mut state = self.0.state();
         let aliases = &mut state.sessions.aliases;
-        let code = if !wanted.is_empty() && !aliases.contains_key(&wanted) {
-            wanted
-        } else {
-            loop {
-                let code: String = (0..6)
-                    .map(|_| {
-                        CODE_LETTERS[rand::random::<u32>() as usize % CODE_LETTERS.len()] as char
-                    })
-                    .collect();
-                if !aliases.contains_key(&code) {
-                    break code;
-                }
-            }
-        };
+        let code = fresh_code(&input.name, |code| aliases.contains_key(code));
         let expiry = now() + ALIAS_LIFE;
         aliases.insert(code.clone(), (gs.clone(), expiry));
         ok(GameSessionShortAlias {
@@ -717,7 +702,7 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
     ) -> Reply<GameSessionShortAlias> {
         let caller = Caller::of(&self.0, &request)?;
         let name = request.into_inner().name;
-        let code = last(&name).to_ascii_uppercase();
+        let code = code_in(&name);
         let state = self.0.state();
         match state.sessions.aliases.get(&code) {
             Some((gs, expiry)) if *expiry > now() => ok(GameSessionShortAlias {

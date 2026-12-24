@@ -4,7 +4,7 @@ use prost::Message;
 
 use super::call::Caller;
 use super::proto::nn::npln::leaderboard::v1::{Holder, Score};
-use super::proto::nn::npln::ugcstore::v1::{Document, SetAttachmentRequest};
+use super::proto::nn::npln::ugcstore::v1::{Document, DocumentShortAlias, SetAttachmentRequest};
 use super::services::State;
 use super::services::ugcstore::Attachment;
 use super::{Npln, timestamp};
@@ -16,6 +16,7 @@ const HOLDERS: &str = "npln/leaderboard/holders/";
 pub const SCORES: &str = "npln/leaderboard/scores/";
 const UGC: &str = "npln/ugc/";
 const DOCUMENTS: &str = "npln/ugc/documents/";
+const ALIASES: &str = "npln/ugc/aliases/";
 const ATTACHMENTS: &str = "npln/ugc/attachments/";
 
 pub fn named_user(name: &str) -> Option<&str> {
@@ -79,7 +80,14 @@ impl State {
             };
             (format!("{ATTACHMENTS}{name}"), entry)
         });
-        documents.chain(attachments).collect()
+        let aliases = self.ugc.aliases.iter().map(|(code, alias)| {
+            let entry = Entry {
+                owner: self.account_of(named_user(&alias.document)),
+                value: alias.encode_to_vec(),
+            };
+            (format!("{ALIASES}{code}"), entry)
+        });
+        documents.chain(attachments).chain(aliases).collect()
     }
 
     fn take(&mut self, key: &str, value: Option<&[u8]>) -> Option<()> {
@@ -116,6 +124,16 @@ impl State {
                 }
                 None => {
                     self.ugc.documents.remove(name);
+                }
+            }
+        } else if let Some(code) = key.strip_prefix(ALIASES) {
+            match value {
+                Some(bytes) => {
+                    let alias = DocumentShortAlias::decode(bytes).ok()?;
+                    self.ugc.aliases.insert(code.to_string(), alias);
+                }
+                None => {
+                    self.ugc.aliases.remove(code);
                 }
             }
         } else {

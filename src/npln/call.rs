@@ -125,6 +125,26 @@ pub fn user_id_of(name: &str) -> &str {
         .unwrap_or_else(|| last(name))
 }
 
+const CODE_LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXY";
+
+pub fn code_in(name: &str) -> String {
+    last(name).to_ascii_uppercase()
+}
+
+pub fn fresh_code(asked: &str, taken: impl Fn(&str) -> bool) -> String {
+    let asked = code_in(asked);
+    if !asked.is_empty() && !taken(&asked) {
+        return asked;
+    }
+    let letter = |byte: u8| CODE_LETTERS[byte as usize % CODE_LETTERS.len()] as char;
+    loop {
+        let code: String = rand::random::<[u8; 6]>().map(letter).iter().collect();
+        if !taken(&code) {
+            return code;
+        }
+    }
+}
+
 pub fn new_id() -> String {
     let b: [u8; 16] = rand::random();
     format!(
