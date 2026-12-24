@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- Animal Crossing: New Horizons gets a sign-in token that fits its 128-byte buffer, and the fields it requires after changing a user or uploading a profile; with either wrong the game stops with 2219-0021. Checked against what the game reads, not yet tried past registering an island. Nothing to do.
+
 ## 0.11.0
 
 - Pokémon Scarlet and Violet players meet as the game expects: a search with a link code only meets the same code, a multi battle waits for its four players, and a public Tera raid takes a host and up to three joiners who asked for such a raid. The list of public raids is no longer always empty. Checked against what the game reads, not yet tried on two devices. Nothing to do.

@@ -2,13 +2,15 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use log::info;
 use rmpv::Value;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::kept::{Entries, Entry, Keeper, Record};
-use crate::npln::token::{self, Signer};
+use crate::npln::token;
 use crate::npln::unix;
 use crate::plain::{Reply, Request};
 
@@ -85,6 +87,18 @@ impl Caller {
         })
     }
 
+    fn session_token(&self, expires: i64) -> String {
+        let header = json!({"alg": "none"});
+        let claims = json!({
+            "sub": format!("{:016x}", self.account),
+            "di": self.device,
+            "exp": expires,
+        });
+        let [header, claims] =
+            [header, claims].map(|part| URL_SAFE_NO_PAD.encode(part.to_string()));
+        format!("{header}.{claims}.")
+    }
+
     fn digest(&self, kind: &str) -> [u8; 32] {
         let seed = format!("acnh-{kind}:{:016x}", self.player);
         let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, seed.as_bytes());
@@ -139,6 +153,15 @@ fn field<'a, T>(
     kind(&value[name]).ok_or(Refusal::BadRequest)
 }
 
+fn numbered(part: &str) -> Result<u64, Refusal> {
+    part.parse().map_err(|_| Refusal::NotFound)
+}
+
+fn upload_digest(body: &[u8]) -> String {
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, body);
+    token::hex(digest.as_ref())
+}
+
 fn line(request: &Request, code: u16) -> String {
     let path = request.path.split('?').next().unwrap_or_default();
     let shape: Vec<&str> = path
@@ -167,20 +190,15 @@ fn line(request: &Request, code: u16) -> String {
 }
 
 impl Islands {
-    pub fn answer(&self, signer: &Signer, keeper: &Keeper, request: &Request) -> Reply {
+    pub fn answer(&self, keeper: &Keeper, request: &Request) -> Reply {
         let reply = self
-            .answered(signer, keeper, request)
+            .answered(keeper, request)
             .unwrap_or_else(|refusal| refusal.reply());
         info!("{}", line(request, reply.code));
         reply
     }
 
-    fn answered(
-        &self,
-        signer: &Signer,
-        keeper: &Keeper,
-        request: &Request,
-    ) -> Result<Reply, Refusal> {
+    fn answered(&self, keeper: &Keeper, request: &Request) -> Result<Reply, Refusal> {
         let caller = Caller::of(request).ok_or(Refusal::Unauthorized)?;
         let path = request.path.split('?').next().unwrap_or_default();
         let parts: Vec<&str> = path
@@ -212,13 +230,8 @@ impl Islands {
             ("POST", ["auth_token"]) => {
                 read(&request.body)?;
                 let expires = now + TOKEN_LIFE.as_secs() as i64;
-                let claims = json!({
-                    "sub": format!("{:016x}", caller.account),
-                    "di": caller.device,
-                    "exp": expires,
-                });
                 map([
-                    ("token", signer.sign(None, &claims).into()),
+                    ("token", caller.session_token(expires).into()),
                     ("expire_at", expires.into()),
                 ])
             }
@@ -235,9 +248,18 @@ impl Islands {
                 ("count", 0.into()),
                 ("headers", Value::Array(vec![])),
             ]),
-            ("PUT", ["users", _, "land" | "profile" | "web_service_status"])
-            | ("PUT", ["lands", _, "profile"])
-            | ("POST", ["notification_tokens"]) => map([]),
+            ("PUT", ["users", id, "land" | "web_service_status"]) => {
+                map([("id", numbered(id)?.into())])
+            }
+            ("GET", ["users", _, "profile_status"]) => {
+                map([("user_profile", "ok".into()), ("land_profile", "ok".into())])
+            }
+            ("PUT", ["users" | "lands", id, "profile"]) => map([
+                ("id", numbered(id)?.into()),
+                ("digest", upload_digest(&request.body).into()),
+                ("created_at", now.into()),
+            ]),
+            ("PUT", ["users", _, "icon"]) | ("POST", ["notification_tokens"]) => map([]),
             _ => return Err(Refusal::NotFound),
         };
         Ok(packed(200, value))
@@ -317,16 +339,14 @@ impl Islands {
 
 #[cfg(test)]
 mod tests {
-    use base64::Engine;
-    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-
     use super::*;
 
     const ANNA: u64 = 0x4e58_0000_0000_0001;
 
+    const GAME_TOKEN_BUFFER: usize = 0x80;
+
     struct Room {
         islands: Islands,
-        signer: Signer,
         keeper: Keeper,
     }
 
@@ -334,14 +354,12 @@ mod tests {
         fn new() -> Self {
             Self {
                 islands: Islands::default(),
-                signer: Signer::new(),
                 keeper: Keeper::default(),
             }
         }
 
         fn ask(&self, bearer: &str, method: &str, path: &str, body: Value) -> (u16, Value) {
             let reply = self.islands.answer(
-                &self.signer,
                 &self.keeper,
                 &Request {
                     host: format!("api.hac.lp1{HOST}"),
@@ -414,6 +432,7 @@ mod tests {
         assert_eq!(code, 200);
         assert!(pass["expire_at"].as_i64().unwrap() > unix(SystemTime::now()));
         let token = pass["token"].as_str().unwrap();
+        assert!(token.len() < GAME_TOKEN_BUFFER, "{} bytes", token.len());
         let path = "/api/v1/lands/updated_addresses";
         let (_, found) = room.ask(token, "POST", path, whose(&[&ben], 0));
         assert_eq!(found["addresses"][0]["name"].as_str(), Some("Dune"));
@@ -424,6 +443,44 @@ mod tests {
         assert!(none["addresses"].as_array().unwrap().is_empty());
         let (_, registered) = room.ask(token, "POST", "/api/v1/users", anna_again());
         assert_eq!(registered["id"], anna["id"]);
+    }
+
+    #[test]
+    fn a_changed_user_or_island_is_answered_with_every_field_the_game_requires() {
+        let room = Room::new();
+        let bearer = id_token(ANNA, 0xaa);
+        let (land, user) = room.settle_in(&bearer, "Reef");
+        let put = |kind: &str, owner: &Value, what: &str| {
+            let id = owner["id"].as_u64().unwrap();
+            let path = format!("/api/v1/{kind}/{id}/{what}");
+            let (code, reply) = room.ask(&bearer, "PUT", &path, map([]));
+            assert_eq!(code, 200, "{path}");
+            assert_eq!(reply["id"].as_u64(), Some(id), "{path}");
+            reply
+        };
+        put("users", &user, "land");
+        put("users", &user, "web_service_status");
+        for reply in [
+            put("users", &user, "profile"),
+            put("lands", &land, "profile"),
+        ] {
+            let digest = reply["digest"].as_str().unwrap();
+            assert_eq!(digest.len(), 40);
+            assert!(digest.bytes().all(|b| b.is_ascii_hexdigit()));
+            assert!(reply["created_at"].as_i64().unwrap() > 0);
+        }
+    }
+
+    #[test]
+    fn a_profiles_standing_is_told_in_a_word_the_game_knows() {
+        let room = Room::new();
+        let bearer = id_token(ANNA, 0xaa);
+        let (_, user) = room.settle_in(&bearer, "Reef");
+        let path = format!("/api/v1/users/{}/profile_status", user["id"]);
+        let (code, standing) = room.ask(&bearer, "GET", &path, map([]));
+        assert_eq!(code, 200);
+        assert_eq!(standing["user_profile"].as_str(), Some("ok"));
+        assert_eq!(standing["land_profile"].as_str(), Some("ok"));
     }
 
     fn anna_again() -> Value {
