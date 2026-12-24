@@ -199,6 +199,12 @@ mod tests {
     }
 
     #[test]
+    fn a_misspelled_key_is_refused() {
+        assert!(toml::from_str::<Meeting>("players = 2\nsmae = [\"password\"]").is_err());
+        assert!(toml::from_str::<Search>("of = \"Raid\"\nmots = [\"level\"]").is_err());
+    }
+
+    #[test]
     fn a_meeting_without_a_size_is_refused() {
         let check = |text: &str| toml::from_str::<Meeting>(text).unwrap().check();
         assert!(check("same = []").is_err());
