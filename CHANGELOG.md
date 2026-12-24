@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.11.0
+
 - Pokémon Scarlet and Violet players meet as the game expects: a search with a link code only meets the same code, a multi battle waits for its four players, and a public Tera raid takes a host and up to three joiners who asked for such a raid. The list of public raids is no longer always empty. Checked against what the game reads, not yet tried on two devices. Nothing to do.
 - Share codes for stored documents (Scarlet and Violet's rental teams) are six letters, the only length the game takes, instead of nine digits, and outlive the room: they are kept records under `npln/ugc/aliases/`. An embedder that stores kept records has nothing to do.
 - Scarlet and Violet's competition users have the names the game uses (`competitionUsers/<id>`), and each player's `current` is their own.
