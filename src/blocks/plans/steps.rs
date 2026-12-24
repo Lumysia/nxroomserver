@@ -38,7 +38,7 @@ impl<'a> Run<'a> {
                 let mark = self.mark();
                 let (found, _) = self.select(select);
                 for picked in found {
-                    self.bind(&select.name, picked.bound);
+                    self.pick(select, &picked);
                     self.steps(steps)?;
                     self.back_to(mark);
                 }

@@ -1,0 +1,164 @@
+import ranking;
+
+struct LeaguePlayerDetail {
+	uint64 unique_id;
+	sint32 weapon_id;
+}
+
+struct LeaguePointInfo {
+	uint64 tag_id;
+	uint8 region_flag;
+	string league_id;
+	uint32 point;
+	map<uint64, LeaguePlayerDetail> tag_members;
+	qbuffer application_buffer;
+}
+
+struct LeagueResult {
+	LeaguePointInfo league_point_info;
+	uint8 status;
+	uint32 specific_rank;
+	uint8 rank_ratio;
+	uint32 tag_num;
+	uint32 match_count;
+}
+
+struct FestivalResult {
+	uint32 festival_id;
+	uint32 num_participants;
+	list<uint32> team_participants;
+	list<uint32> team_scores;
+	datetime updated_time;
+
+	revision 1 {
+		uint8 unk;
+		list<uint64> team_scores_64;
+	}
+}
+
+struct FestivalUploadVoteParam {
+	uint32 festival_id;
+	uint8 theme_id;
+}
+
+struct FestivalUploadScoreParam {
+	uint64 unique_id;
+	uint8 region;
+	uint32 festival_id;
+	uint8 team_id;
+	uint32 score;
+
+	revision 1 {
+		uint32 battle_gathering_id;
+		uint32 battle_result;
+		qbuffer application_buffer;
+		uint32 clout;
+		uint8 mode;
+	}
+}
+
+struct XPowerUploadParam {
+	string season_id;
+	string name;
+	uint8 rule;
+	uint32 power;
+	uint32 weapon_id;
+	uint32 unk;
+	qbuffer application_buffer;
+}
+
+struct XPowerRankData {
+	pid pid;
+	uint64 unique_id;
+	uint32 rank;
+	uint32 power;
+	string name;
+	uint8 rule;
+	uint32 weapon_id;
+	uint32 unk;
+	uint32 unk2;
+	qbuffer application_buffer;
+}
+
+struct XPowerRankingParam {
+	string season_id;
+	uint8 rule;
+	uint32 offset;
+	uint32 size;
+}
+
+struct XPowerRanking {
+	XPowerRankingParam param;
+	uint8 status;
+	uint32 total;
+	list<XPowerRankData> ranks;
+	XPowerRankData mine;
+	XPowerRankData my_best;
+}
+
+struct EventMatchEntry {
+	string name;
+	qbuffer data;
+}
+
+struct EventMatchResult {
+	uint32 event_id;
+	uint8 flag;
+	list<EventMatchEntry> entries;
+	datetime played;
+	string label;
+}
+
+struct EventMatchRightParam {
+	uint32 event_id;
+	uint8 flag;
+	list<pid> pids;
+}
+
+struct KeptLeagueTeam {
+	LeaguePointInfo info;
+	uint32 best;
+	uint32 matches;
+}
+
+struct KeptFestivalTeam {
+	uint64 score;
+}
+
+struct KeptXPower {
+	pid owner;
+	XPowerUploadParam upload;
+	uint32 best;
+}
+
+protocol Ranking_Splatoon2 : Ranking {
+	method(16) upload_league_point(LeaguePointInfo info) {}
+
+	method get_league_result(string league_id, uint64 tag_id) {
+		LeagueResult result;
+	}
+
+	method get_festival_result(uint32 festival_id) {
+		FestivalResult result;
+	}
+
+	method upload_festival_vote(FestivalUploadVoteParam param) {}
+	method upload_festival_score(FestivalUploadScoreParam param) {}
+	method delete_festival(uint32 festival_id) {}
+
+	method upload_x_power(XPowerUploadParam param) {
+		XPowerRankData data;
+	}
+
+	method get_x_power_ranking(list<XPowerRankingParam> params) {
+		list<XPowerRanking> rankings;
+	}
+
+	method upload_event_match_result(EventMatchResult result) {}
+
+	method get_event_match_result(uint32 event_id) {
+		list<EventMatchResult> results;
+	}
+
+	method acquire_event_match_right(EventMatchRightParam param) {}
+}

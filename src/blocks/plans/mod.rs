@@ -68,7 +68,7 @@ enum Expr {
     Fixed(Value),
     Path(Vec<String>),
     List(Vec<Expr>),
-    Message(MessageDescriptor, Fields),
+    Message(MessageDescriptor, Option<Box<Expr>>, Fields),
     View(String),
     Look {
         kind: String,

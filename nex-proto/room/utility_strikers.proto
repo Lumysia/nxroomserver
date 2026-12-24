@@ -1,0 +1,21 @@
+import utility;
+
+struct Unknown {
+}
+
+protocol Utility_Strikers : Utility {
+	method(9) unknown9() {
+		list<uint32> items;
+	}
+
+	method(10) unknown10() {
+		Unknown result;
+	}
+
+	method(11) unknown11() {
+		Unknown result;
+	}
+
+	method(14) unknown14() {}
+	method(15) unknown15() {}
+}

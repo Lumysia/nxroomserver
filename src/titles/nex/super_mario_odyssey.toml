@@ -1,0 +1,73 @@
+name = "Super Mario Odyssey"
+ids = ["0100000000010000"]
+
+[records.queue]
+kept = true
+message = "datastore_smo.KeptQueue"
+parts = 2
+
+[calls.datastore_smo.add_to_buffer_queue]
+change = "queue"
+at = ["request.param.data_id", "request.param.slot"]
+missing = true
+push = { buffers = "request.buffer" }
+
+[calls.datastore_smo.add_to_buffer_queues]
+for = "request.params"
+do = [
+    { change = "queue", at = ["item.data_id", "item.slot"], missing = true, push = { buffers = { nth = "request.buffers", at = "place" } } },
+]
+reply = { results = { each = "request.params", show = 0x10001 } }
+
+[calls.datastore_smo.get_buffer_queue.reply]
+buffers = { look = "queue", at = ["request.param.data_id", "request.param.slot"], show = "queue.buffers" }
+
+[calls.datastore_smo.get_buffer_queues.reply]
+buffers = { each = "request.params", show = { fields = { items = { look = "queue", at = ["item.data_id", "item.slot"], show = "queue.buffers" } } } }
+results = { each = "request.params", show = 0x10001 }
+
+[calls.datastore_smo.clear_buffer_queues]
+for = "request.params"
+do = [{ drop = "queue", at = ["item.data_id", "item.slot"] }]
+reply = { results = { each = "request.params", show = 0x10001 } }
+
+[calls.datastore_smo.search_balloon]
+let = { balloons = { ask = "house.find_objects", with = { data_types = ["request.param.data_type"] }, show = { each = "answer.objects", where = { "item.owner_id" = { not = "caller" } } } } }
+
+[calls.datastore_smo.search_balloon.reply.result_sets]
+each = [1, 2, 3, 4, 5, 6, 7, 8]
+as = "set"
+where = { balloons = true }
+limit = "request.param.result_set_count"
+show = { balloons = { each = "balloons", as = "balloon", sort = "random", limit = 3, show = { view = "balloon" } } }
+
+[calls.datastore_smo.fetch_my_infos.reply.result.balloons]
+each = { ask = "house.find_objects", with = { data_types = "request.param.balloon_data_types", owner_ids = ["caller"] }, show = "answer.objects" }
+as = "balloon"
+where = { "request.param.balloon_data_types" = true }
+show = { view = "own" }
+
+[calls.datastore_smo.fetch_my_infos.reply.result.achievement]
+nth = { each = { ask = "house.get_persistent_objects", with = { owner = "caller" }, show = "answer.objects" }, as = "balloon", show = { view = "own" } }
+at = 0
+
+[views.balloon]
+message = "datastore_smo.DataStoreSearchBalloonResult"
+copy = "balloon"
+
+[views.balloon.fields]
+created_time = "balloon.create_time"
+updated_time = "balloon.update_time"
+owner_data_id = { ask = "house.get_persistent_objects", with = { owner = "balloon.owner_id" }, show = "answer.objects.0.data_id" }
+owner_name = "balloon.name"
+ratings = { each = "balloon.ratings", as = "rating", show = { key = "rating.slot", value = "rating.info" } }
+
+[views.balloon.fields.owner_ratings]
+each = { ask = "house.get_persistent_objects", with = { owner = "balloon.owner_id" }, show = "answer.objects.0.ratings" }
+as = "rating"
+show = { key = "rating.slot", value = "rating.info" }
+
+[views.own]
+message = "datastore_smo.DataStoreFetchMyInfosBalloonResult"
+copy = { view = "balloon" }
+fields = { buffers = { each = "queue", under = ["balloon.data_id"], show = { key = "queue.@key.1", value = "queue.buffers" } } }

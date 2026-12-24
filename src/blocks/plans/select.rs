@@ -45,6 +45,12 @@ impl<'a> Run<'a> {
         found.into_iter().map(|(_, key)| row(key)).collect()
     }
 
+    pub fn pick(&mut self, select: &Select, picked: &Picked) {
+        self.bind(&select.name, picked.bound.clone());
+        self.bind("place", Bound::Value(Value::U64(picked.place)));
+        self.bind("rank", Bound::Value(Value::U64(picked.rank)));
+    }
+
     fn with<T>(
         &mut self,
         select: &Select,
@@ -52,9 +58,7 @@ impl<'a> Run<'a> {
         then: impl FnOnce(&mut Self) -> T,
     ) -> T {
         let mark = self.mark();
-        self.bind(&select.name, picked.bound.clone());
-        self.bind("place", Bound::Value(Value::U64(picked.place)));
-        self.bind("rank", Bound::Value(Value::U64(picked.rank)));
+        self.pick(select, picked);
         let result = then(self);
         self.back_to(mark);
         result

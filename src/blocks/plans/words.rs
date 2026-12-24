@@ -66,9 +66,9 @@ impl Taken {
 const BUILT_IN: [&str; 8] = [
     "caller", "players", "now", "random", "rank", "total", "place", "item",
 ];
-const OPERATORS: [&str; 20] = [
-    "text", "view", "look", "each", "count", "sum", "if", "first", "pick", "nth", "plus", "minus",
-    "times", "over", "least", "most", "join", "online", "time", "ask",
+const OPERATORS: [&str; 21] = [
+    "text", "view", "copy", "look", "each", "count", "sum", "if", "first", "pick", "nth", "plus",
+    "minus", "times", "over", "least", "most", "join", "online", "time", "ask",
 ];
 
 pub fn seconds(text: &str) -> Read<i64> {
@@ -143,7 +143,7 @@ impl Words<'_> {
                     _ => table,
                 };
                 let fields = self.fields(&message, table)?;
-                Expr::Message(message, fields)
+                Expr::Message(message, None, fields)
             }
             Toml::Datetime(date) => return Err(format!("{date} is not a value")),
         })
@@ -199,6 +199,13 @@ impl Words<'_> {
                     return Err(format!("no view is called {name}"));
                 }
                 Expr::View(name)
+            }
+            "copy" => {
+                let message = shape.and_then(Shape::as_message).cloned();
+                let message = message.ok_or("copy has no message to fill")?;
+                let copied = self.expr(value, Some(&Shape::Message(message.clone())))?;
+                let fields = self.fields(&message, from.table("fields")?)?;
+                Expr::Message(message, Some(Box::new(copied)), fields)
             }
             "look" => Expr::Look {
                 kind: self.kind(&said(value)?)?,

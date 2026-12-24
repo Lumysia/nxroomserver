@@ -24,7 +24,7 @@ Every protocol in `nex-proto/` is generated; this is which of them the server an
 
 ## A game's own protocols
 
-`src/titles/nex/` has a file per game whose server speaks more than the common set or that needs its own integer settings (Mario Party Superstars, PAC-MAN 99, Super Mario Bros. 35, Super Mario Maker 2, Tetris 99); the title the server was started for picks it.
+`src/titles/nex/` has a file per game whose server speaks more than the common set or that needs its own integer settings (Mario Party Superstars, PAC-MAN 99, Super Mario Bros. 35, Super Mario Maker 2, Super Smash Bros. Ultimate, Tetris 99); the title the server was started for picks it.
 
 | Definitions | Game | Answered | Open |
 |---|---|---|---|
@@ -32,4 +32,9 @@ Every protocol in `nex-proto/` is generated; this is which of them the server an
 | `matchmaking_mhxx` | Monster Hunter Generations Ultimate | friends as the room's players, communities by owner | |
 | `matchmaking_eagle`, `ranking2_eagle` | Nintendo Switch Sports | rounds and stats, the player's own estimated rank | event points (no parameters in the definitions); other games on the same library are not listed yet |
 | `datastore_smm2` | Super Mario Maker 2 | makers, courses with their files, plays, votes, comments, searches and rankings, endless runs, versus ratings, notifications, super worlds; all kept | Ninji Speedruns (there are no event courses, so every list is empty), clothes given out by the server, reports (accepted and not stored), replays (accepted, never served) |
+| `datastore_smo` | Super Mario Odyssey | Luigi's Balloon World: balloons of other players by kingdom, the queues of who found or played one, a player's own balloons and achievement; kept | what `user_rank`, `additional_operation` and `is_cleared` mean |
+| `utility_splatoon2`, `datastore_splatoon2`, `ranking_splatoon2` | Splatoon 2 | team tags, League, Splatfest votes and scores, X Power, event matches, play logs, plaza posts; kept | match results are accepted and dropped; no gear can be ordered; `delete_festival` deletes nothing |
+| `utility_ssbu`, `matchmaking_ssbu`, `datastore_ssbu` | Super Smash Bros. Ultimate | arena codes, Shared Content with likes, the calls it makes at sign-in | online tournaments, spectating, events; DataStore 54 and the methods nobody has published |
+| `utility_strikers`, `matchmaking_strikers` | Mario Strikers: Battle League | empty answers to the calls it makes at its start | what these calls are for |
+| `matchmaking_smb35`, `matchmaking_sports` | Super Mario Bros. 35, Nintendo Switch Sports | the calls that end a session and name who attends | the attendants are not kept |
 | `matchmaking_mk8`, `ranking_mk8`, `datastore_smm`, `datastore_miitopia_3ds` | Wii U and 3DS games | no | not Switch |

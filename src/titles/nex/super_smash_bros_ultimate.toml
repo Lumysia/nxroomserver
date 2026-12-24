@@ -1,0 +1,101 @@
+name = "Super Smash Bros. Ultimate"
+ids = ["01006A800016E000"]
+
+[settings.0]
+9002 = 1
+9003 = 1
+9004 = 1
+9011 = 1
+
+[records.arena]
+message = "matchmaking_ssbu.KeptArena"
+made = "issued"
+code = { field = "code", length = 5, letters = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ" }
+
+[records.share]
+message = "datastore_ssbu.KeptShare"
+code = { field = "code", length = 8, letters = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ" }
+kept = true
+
+[calls.utility_ssbu]
+get_eligibility = {}
+check_eligibility = {}
+get_game_events = {}
+
+[calls.matchmaking_ssbu.get_arena_code]
+steps = [
+    { let = { room = { ask = "matchmaking.find_by_single_id", with = { gid = "request.gid" }, show = "answer.result" } } },
+    { refuse = 0x80030073, when = { room = false } },
+    { change = "arena", at = "request.gid", missing = true, set = { gid = "request.gid" } },
+]
+reply = { code = { code = "arena.code", issued = "arena.issued" } }
+
+[calls.matchmaking_ssbu.find_arena_by_code]
+find = "arena"
+where = { "arena.code" = "request.code.code" }
+else = 0x80030073
+reply = { gid = "arena.gid" }
+
+[calls.matchmaking_ssbu.get_queue_group.reply]
+group = "request.mode"
+
+[calls.datastore_ssbu]
+get_login_items = {}
+get_login_value = {}
+report_playback = {}
+get_hidden_shares = {}
+report_match_start = {}
+report_console_region = {}
+get_login_state = {}
+report_quickplay_flags = {}
+get_login_flag = {}
+report_play_statistics = {}
+
+[calls.datastore_ssbu.report_playbacks.reply]
+results = { each = "request.reports", show = 0x10001 }
+
+[calls.datastore_ssbu.complete_post_share]
+steps = [
+    { to = "datastore.complete_post_object", with = { param = { data_id = "request.result.data_id", success = "request.result.success" } } },
+    { refuse = "object not found", when = { "request.result.success" = false } },
+    { change = "share", at = "request.result.data_id", missing = true, own = "access denied", set = { data_id = "request.result.data_id", data_type = "request.object.data_type", description = "request.description" } },
+]
+reply = { code = "share.code" }
+
+[calls.datastore_ssbu.browse_shares]
+steps = [
+    { let = { page = "request.param.range", type = "request.param.data_type" } },
+    { let = { hot = { if = { type = 0xFFFF }, then = true, other = false } } },
+    { let = { found = { each = "share", where = [{ any = [{ hot = true }, { "share.data_type" = "type" }] }, { of = { view = "file" }, is = true }], sort = [{ down = { if = { hot = true }, then = { count = "share.likes" }, other = 0 } }, { down = "share.@order" }], show = "share.data_id" } } },
+]
+
+[calls.datastore_ssbu.browse_shares.reply.result]
+base = { shares = { each = "share", ids = "found", range = "page", limit = 100, show = { view = "share" } } }
+total = { count = "found" }
+
+[calls.datastore_ssbu.report_share_actions]
+for = "request.list.actions"
+as = "action"
+do = [
+    { let = { done = { nth = { each = "action.base.info", as = "entry", where = { "entry.key" = { is = { text = "action_type" } } }, show = "entry.value" }, at = 0 } } },
+    { change = "share", at = "action.data_id", when = { done = { has = 3 } }, push = { likes = "caller" } },
+    { change = "share", at = "action.data_id", when = { done = { has = 4 } }, pull = { likes = "caller" } },
+]
+
+[views.file]
+value = { ask = "house.get_file", with = { data_id = "share.data_id" }, show = "answer.url" }
+
+[views.share]
+message = "datastore_ssbu.ShareMetaInfo"
+
+[views.share.fields]
+kind = "share.description.kind"
+unk1 = "share.description.unk1"
+unk2 = "share.description.unk2"
+fighters = "share.description.fighters"
+code = "share.code"
+poster = { name = "share.description.poster" }
+
+[views.share.fields.meta]
+copy = { ask = "datastore.get_meta", with = { param = { data_id = "share.data_id", result_option = 255, persistence_target = { persistence_id = 65535 } } }, show = "answer.info" }
+fields = { ratings = [{ slot = 0, info = { fields = { total_value = { count = "share.likes" }, count = { count = "share.likes" } } } }] }

@@ -1,0 +1,18 @@
+import matchmaking;
+
+struct Unknown {
+}
+
+protocol MatchmakeReferee_Strikers : MatchmakeReferee {
+	method(14) unknown14() {
+		Unknown result;
+	}
+
+	method(16) unknown16() {
+		list<uint32> items;
+	}
+
+	method(17) unknown17() {
+		list<uint32> items;
+	}
+}

@@ -1,0 +1,147 @@
+import datastore;
+
+struct ShareDescription {
+	uint8 kind;
+	uint8 unk1;
+	uint8 unk2;
+	string poster;
+	string unk3;
+	string unk4;
+	buffer fighters;
+	uint8 unk5;
+	map<string, variant> attributes;
+
+	revision 1 {
+		uint32 unk6;
+		uint32 unk7;
+	}
+}
+
+struct ShareVersion {
+	uint16 data_type;
+	uint32 version;
+}
+
+struct BrowseShareParam {
+	string language;
+	uint16 data_type;
+	uint8 unk1;
+	uint8 unk2;
+	ResultRange range;
+	list<ShareVersion> versions;
+}
+
+struct ShareScore {
+	bool unk1;
+	uint64 unk2;
+	uint32 unk3;
+}
+
+struct SharePoster {
+	bool unk1;
+	uint8 unk2;
+	string name;
+	string unk3;
+	string unk4;
+}
+
+struct ShareMetaInfo {
+	DataStoreMetaInfo meta;
+	uint8 kind;
+	uint8 unk1;
+	uint8 unk2;
+	buffer fighters;
+	string code;
+	list<ShareScore> scores;
+	SharePoster poster;
+}
+
+struct SharePage {
+	list<ShareMetaInfo> shares;
+}
+
+struct BrowseShareResult : SharePage {
+	uint16 total;
+}
+
+struct ShareActionInfo {
+	map<string, variant> info;
+}
+
+struct ShareAction : ShareActionInfo {
+	uint64 data_id;
+}
+
+struct ShareActionList {
+	list<ShareAction> actions;
+}
+
+struct PlaybackReport {
+	uint64 data_id;
+	uint8 unk1;
+	uint32 unk2;
+}
+
+struct LoginState {
+	uint32 unk1;
+	uint32 unk2;
+	uint32 unk3;
+	uint64 unk4;
+}
+
+struct LoginFlag {
+	bool unk;
+}
+
+struct KeptShare {
+	uint64 data_id;
+	uint16 data_type;
+	string code;
+	ShareDescription description;
+	list<pid> likes;
+}
+
+protocol DataStore_SSBU : DataStore {
+	method(60) get_login_items() {
+		list<uint32> items;
+	}
+
+	method(61) get_login_value() {
+		uint32 value;
+	}
+
+	method(62) complete_post_share(DataStorePreparePostParam object, DataStoreCompletePostParam result, ShareDescription description) {
+		string code;
+	}
+
+	method(66) browse_shares(BrowseShareParam param) {
+		BrowseShareResult result;
+	}
+
+	method(74) report_playback(PlaybackReport report) {}
+
+	method(75) report_playbacks(list<PlaybackReport> reports) {
+		list<result> results;
+	}
+
+	method(80) get_hidden_shares() {
+		list<uint64> data_ids;
+	}
+
+	method(82) report_match_start() {}
+	method(83) report_console_region() {}
+
+	method(84) get_login_state() {
+		list<uint32> items;
+		LoginState state;
+	}
+
+	method(94) report_quickplay_flags() {}
+
+	method(95) get_login_flag() {
+		LoginFlag flag;
+	}
+
+	method(96) report_share_actions(ShareActionList list) {}
+	method(97) report_play_statistics() {}
+}

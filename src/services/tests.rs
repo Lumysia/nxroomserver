@@ -1,5 +1,19 @@
+macro_rules! on {
+    ($hub:expr, $pid:expr, $($at:ident)::+, $method:ident, $name:ident($($given:expr),*)) => {
+        ask(
+            $hub,
+            $pid,
+            $($at)::+::ID,
+            $($at)::+::method::$method,
+            $($at)::+::request::$name($(&$given),*),
+        )
+        .map(|answer| $($at)::+::response::$name(&answer).unwrap())
+    };
+}
+
 mod courses;
 mod described;
+mod own;
 
 use std::sync::Arc;
 
@@ -58,6 +72,19 @@ fn ask(
         cid: pid as u32,
     };
     call(hub, &caller, SECURE_PORT, protocol, method, &body)
+}
+
+fn send(hub: &Arc<Hub>, url: &str, body: Vec<u8>) {
+    let upload = crate::plain::Request {
+        host: String::new(),
+        method: "POST".into(),
+        path: url.split_once(".net").unwrap().1.to_string(),
+        headers: Vec::new(),
+        content_type: "application/octet-stream".into(),
+        body,
+    };
+    let answer = crate::plain::answer(&hub.npln, upload).unwrap();
+    assert_eq!(answer.code, 200);
 }
 
 fn pushed(pushes: &mut mpsc::UnboundedReceiver<Push>) -> Vec<(u16, u32, Vec<u8>)> {

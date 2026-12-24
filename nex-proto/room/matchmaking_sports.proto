@@ -1,0 +1,6 @@
+import matchmaking;
+
+protocol MatchmakeExtension_Sports : MatchmakeExtension {
+	method(55) register_attendant(string name) {}
+	method(56) remove_attendant() {}
+}
