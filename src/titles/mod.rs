@@ -3,6 +3,8 @@ pub const DESCRIPTIONS: [&str; 3] = [
     include_str!("scarlet_violet.toml"),
     include_str!("splatoon_3.toml"),
 ];
+pub const NEX_SHARED: [(&str, &str); 1] = [("eagle", include_str!("nex/shared/eagle.toml"))];
+
 pub const NEX: [&str; 12] = [
     include_str!("nex/mario_kart_8_deluxe.toml"),
     include_str!("nex/mario_party_superstars.toml"),

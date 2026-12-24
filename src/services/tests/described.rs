@@ -278,8 +278,8 @@ fn a_round_of_sports_is_kept_by_the_referee() {
     let held = ask(&hub, 12, referee::ID, method, body).unwrap();
     let held = referee::response::get_start_round_param(&held).unwrap();
     assert_eq!((held.gid, held.personal_data_category), (gid, 6));
-    assert_eq!(held.pids, [11, 12]);
-    let report = mm::MatchmakeRefereeEndRoundParam {
+    assert_eq!((held.event_id, held.pids), (5, vec![11, 12]));
+    let report = eagle::MatchmakeRefereeEndRoundParam {
         round_id: round,
         ..Default::default()
     };
@@ -293,6 +293,46 @@ fn a_round_of_sports_is_kept_by_the_referee() {
         referee::response::get_round_participants(&pids),
         Ok(vec![11, 12])
     );
+}
+
+#[test]
+fn a_battle_puts_the_players_own_coins_on_the_board_of_its_event() {
+    use eagle::matchmake_referee as referee;
+    let (hub, _players) = two(0x0100_2770_11F1_A000);
+    let gid = hosted(&hub, 11);
+    for coins in [[40, 90], [25, 95]] {
+        let start = eagle::MatchmakeRefereeStartRoundParam {
+            gid,
+            pids: vec![11, 12],
+            event_id: 100,
+            ..Default::default()
+        };
+        let round_id = on!(&hub, 11, referee, START_ROUND, start_round(start)).unwrap();
+        let results = [11, 12].into_iter().zip(coins);
+        let results = results.map(
+            |(pid, event_id)| eagle::MatchmakeRefereePersonalRoundResult {
+                pid,
+                event_id,
+                ..Default::default()
+            },
+        );
+        let report = eagle::MatchmakeRefereeEndRoundParam {
+            round_id,
+            results: results.collect(),
+            ..Default::default()
+        };
+        for pid in [12, 11] {
+            on!(&hub, pid, referee, END_ROUND, end_round(report)).unwrap();
+        }
+    }
+    let param = Ranking2GetParam {
+        category: 100,
+        count: 10,
+        ..Default::default()
+    };
+    let board = on!(&hub, 11, ranking2, GET_RANKING, get_ranking(param)).unwrap();
+    let scores = board.data.iter().map(|d| (d.pid, d.score));
+    assert_eq!(scores.collect::<Vec<_>>(), [(12, 95), (11, 40)]);
 }
 
 fn hosted(hub: &Arc<Hub>, pid: u64) -> u32 {

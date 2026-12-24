@@ -1,0 +1,32 @@
+[pass]
+matchmaking_eagle = "matchmaking"
+
+[records.round]
+message = "matchmaking_eagle.MatchmakeRefereeStartRoundParam"
+
+[calls.matchmaking_eagle.start_round]
+steps = [
+    { to = "matchmaking.start_round", with = { param = { personal_data_category = "request.param.personal_data_category", gid = "request.param.gid", pids = "request.param.pids" } } },
+    { make = "round", at = "answer.round_id", from = "request.param" },
+]
+reply = { round_id = "answer.round_id" }
+
+[calls.matchmaking_eagle.get_start_round_param]
+find = "round"
+at = "request.round_id"
+else = 0x806F0007
+reply = { param = "round" }
+
+[calls.matchmaking_eagle.end_round_with_partial_report]
+to = "matchmaking.end_round"
+with = { param = "request.param" }
+
+[calls.ranking2_eagle.get_estimate_my_score_rank]
+to = "ranking2.get_ranking_by_principal_id"
+with = { param = { category = "request.input.category" }, pids = ["caller"] }
+
+[calls.ranking2_eagle.get_estimate_my_score_rank.reply.output]
+rank = "answer.info.data.0.rank"
+length = "answer.info.num_entries"
+score = "answer.info.data.0.score"
+category = "request.input.category"

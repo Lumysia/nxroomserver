@@ -1,0 +1,6 @@
+import matchmaking;
+
+struct MatchmakeRefereeEndRoundParam {
+	uint64 round_id;
+	list<MatchmakeRefereePersonalRoundResult> results;
+}

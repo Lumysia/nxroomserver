@@ -1,28 +1,7 @@
 name = "Nintendo Switch Sports"
 ids = ["0100D2F00D5C0000"]
-
-[pass]
-matchmaking_eagle = "matchmaking"
-
-[calls.matchmaking_eagle.get_start_round_param]
-to = "matchmaking.get_start_round_param"
-with = { round_id = "request.round_id" }
-reply = { param = "answer.param" }
-
-[calls.matchmaking_eagle.end_round_with_partial_report]
-to = "matchmaking.end_round"
-with = { param = "request.param" }
+uses = ["eagle"]
 
 [calls.matchmaking_sports]
 register_attendant = {}
 remove_attendant = {}
-
-[calls.ranking2_eagle.get_estimate_my_score_rank]
-to = "ranking2.get_ranking_by_principal_id"
-with = { param = { category = "request.input.category" }, pids = ["caller"] }
-
-[calls.ranking2_eagle.get_estimate_my_score_rank.reply.output]
-rank = "answer.info.data.0.rank"
-length = "answer.info.num_entries"
-score = "answer.info.data.0.score"
-category = "request.input.category"

@@ -31,6 +31,8 @@ else = "invalid argument"
 
 `[settings.N]` is the integer settings table N the game reads from Utility. `[calls.<file>.<method>]` answers one method of `nex-proto/<file>.proto`. A method with no entry goes to the shared protocols, and so does a whole file named in `[pass]`: `matchmaking_eagle = "matchmaking"` hands every method the two files both name to the shared one, unchanged.
 
+`uses = ["eagle"]` takes over what several games share, from `src/titles/nex/shared/`; what the game's own file says about the same method, record or view wins. `[relay]` says that the game plays through the Eagle relay (`docs/nex-protocols.md`): `outlives_session = true` keeps a player's connection open after leaving the session, `lists_itself = true` puts the server among the nodes a player is told of.
+
 ## Records
 
 A record is one structure under a key. The key is a list of numbers and texts: first the key of the record it sits under, if any, then its own parts.

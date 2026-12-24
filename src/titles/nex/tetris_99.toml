@@ -1,5 +1,10 @@
 name = "Tetris 99"
 ids = ["010040600C5CE000"]
+uses = ["eagle"]
+
+[relay]
+outlives_session = true
+lists_itself = true
 
 [settings.0]
 0 = 15

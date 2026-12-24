@@ -1,5 +1,9 @@
 name = "PAC-MAN 99"
 ids = ["0100AD9012510000"]
+uses = ["eagle"]
+
+[relay]
+outlives_session = true
 
 [settings.0]
 0 = 20

@@ -45,8 +45,10 @@ impl Hub {
     pub fn new(npln: Arc<crate::npln::Npln>) -> Arc<Self> {
         let mut state = State::default();
         state.datastore.files = npln.files.clone();
+        let title = crate::services::Title::of(npln.room_title);
+        state.eagle.relay = title.relay.clone();
         Arc::new(Self {
-            title: crate::services::Title::of(npln.room_title),
+            title,
             npln,
             secure_key: rand::random(),
             state: Mutex::new(state),
@@ -144,13 +146,16 @@ async fn session(
         .await;
         return Ok(());
     }
-    let ws = match websocket::accept(stream, &hub.npln)
+    let (path, ws) = match websocket::accept(stream, &hub.npln)
         .await
         .inspect_err(|e| info!("WebSocket with {peer} failed: {e}"))?
     {
-        Some(ws) => ws,
+        Some(opened) => opened,
         None => return Ok(()),
     };
+    if let Some(gid) = crate::eagle::room_of(&path) {
+        return Ok(crate::eagle::serve(ws, hub, gid).await?);
+    }
     info!("game connected from {peer}");
     let (mut sink, mut source) = ws.split();
     let (push_tx, mut push_rx) = mpsc::unbounded_channel::<Push>();

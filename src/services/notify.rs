@@ -15,8 +15,11 @@ pub mod event {
     pub const SYSTEM_PASSWORD_SET: u32 = 120000;
     pub const SYSTEM_PASSWORD_CLEARED: u32 = 121000;
     pub const ADDED_TO_GATHERING: u32 = 122000;
+    pub const RELAY_READY: u32 = 200000;
     pub const GAME_SPECIFIC: std::ops::RangeInclusive<u32> = 101..=108;
 }
+
+pub const RENDEZ_VOUS: u64 = 257049437023956657;
 
 pub fn event(source: u64, kind: u32, param1: u64, param2: u64, text: &str) -> NotificationEvent {
     NotificationEvent {
