@@ -1,0 +1,79 @@
+import datastore;
+
+struct CoconutMeta {
+	uint64 data_id;
+	uint64 tweet_id;
+	uint8 region;
+	uint8 post_type;
+	uint8 theme_id;
+	uint32 festival_id;
+	string language;
+	qbuffer binary_data;
+}
+
+struct CoconutGetParam {
+	list<uint64> unique_ids;
+	uint8 get_type;
+	uint8 region;
+	uint32 festival_id;
+}
+
+struct CoconutGetInfo {
+	DataStoreReqGetInfo info;
+	CoconutMeta meta;
+}
+
+struct OrderedInfo {
+	sint32 gear_kind;
+	sint32 gear_id;
+	sint32 skill_id;
+	sint32 price;
+}
+
+struct PlayLogPrepareGetParam {
+	uint64 data_id;
+	datetime played;
+	uint32 unk;
+}
+
+protocol DataStore_Splatoon2 : DataStore {
+	method(47) coconut_register_meta(CoconutMeta meta, string url) {}
+	method coconut_rate_post(uint64 data_id) {}
+
+	method coconut_get_object_infos(CoconutGetParam param) {
+		list<CoconutGetInfo> infos;
+		list<result> results;
+	}
+
+	method coconut_report_violation() {}
+	method upload_regular_match_result() {}
+	method upload_gachi_match_result() {}
+	method upload_league_match_result() {}
+	method upload_fes_match_result() {}
+
+	method get_ordered_gear() {
+		OrderedInfo info;
+	}
+
+	method purchase_gear(OrderedInfo info) {}
+	method upload_time_attack() {}
+	method coconut_register_meta_by_param(CoconutMeta meta, string sns_name, string post_id) {}
+	method upload_fes_match_result_v2() {}
+	method upload_x_match_result() {}
+	method upload_regular_match_result_v2() {}
+	method upload_gachi_match_result_v2() {}
+	method upload_league_match_result_v2() {}
+	method upload_fes_match_result_v3() {}
+	method upload_x_match_result_v2() {}
+
+	method prepare_post_play_log() {
+		DataStoreReqPostInfo info;
+	}
+
+	method prepare_get_play_log(PlayLogPrepareGetParam param) {
+		DataStoreReqGetInfo info;
+	}
+
+	method upload_fes_match_result_v4() {}
+	method upload_coop_result() {}
+}

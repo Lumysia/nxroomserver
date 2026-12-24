@@ -1,0 +1,14 @@
+name = "Mario Strikers: Battle League"
+ids = ["010019401051C000"]
+
+[calls.utility_strikers]
+unknown9 = {}
+unknown10 = {}
+unknown11 = {}
+unknown14 = {}
+unknown15 = {}
+
+[calls.matchmaking_strikers]
+unknown14 = {}
+unknown16 = {}
+unknown17 = {}

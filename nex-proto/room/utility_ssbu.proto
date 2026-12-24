@@ -1,0 +1,67 @@
+import utility;
+
+struct EligibilityParam {
+	uint32 unk1;
+	uint32 unk2;
+	string country;
+}
+
+struct Eligibility {
+	uint32 unk1;
+	uint32 unk2;
+	uint32 unk3;
+}
+
+struct EligibilityCheckParam {
+	Eligibility eligibility;
+	sint32 unk;
+}
+
+struct EligibilityCheck {
+	bool is_refused;
+	uint32 unk;
+}
+
+struct GetGameEventsParam {
+	uint32 kinds;
+	string language;
+}
+
+struct GameEventPeriod {
+	uint32 id;
+	uint32 unk1;
+	datetime start;
+	datetime end;
+	map<string, variant> params;
+	map<string, list<variant>> lists;
+	uint32 unk2;
+}
+
+struct GameEvent {
+	uint32 id;
+	uint32 kinds;
+	uint16 unk;
+	string title;
+	string text;
+	datetime announced;
+	datetime start;
+	datetime end;
+	datetime closed;
+	map<string, variant> params;
+	map<string, list<variant>> lists;
+	list<GameEventPeriod> periods;
+}
+
+protocol Utility_SSBU : Utility {
+	method(9) get_eligibility(EligibilityParam param) {
+		Eligibility eligibility;
+	}
+
+	method check_eligibility(EligibilityCheckParam param) {
+		EligibilityCheck check;
+	}
+
+	method get_game_events(GetGameEventsParam param) {
+		list<GameEvent> events;
+	}
+}

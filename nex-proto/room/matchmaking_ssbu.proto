@@ -1,0 +1,26 @@
+import matchmaking;
+
+struct ArenaCode {
+	string code;
+	datetime issued;
+}
+
+struct KeptArena {
+	uint32 gid;
+	string code;
+	datetime issued;
+}
+
+protocol MatchmakeExtension_SSBU : MatchmakeExtension {
+	method(55) get_arena_code(uint32 gid) {
+		ArenaCode code;
+	}
+
+	method(56) find_arena_by_code(ArenaCode code) {
+		uint32 gid;
+	}
+
+	method(58) get_queue_group(uint32 mode) {
+		uint32 group;
+	}
+}

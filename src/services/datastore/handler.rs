@@ -86,6 +86,19 @@ impl Call<'_> {
         Ok((url(id, object.version), object.meta.size, root_ca()))
     }
 
+    pub fn objects(&self, mut param: DataStoreSearchParam) -> Vec<DataStoreMetaInfo> {
+        param.result_option = u8::MAX;
+        param.result_range.size = u32::MAX;
+        self.search(&param).result
+    }
+
+    pub fn persistent_objects(&self, owner: u64) -> Vec<DataStoreMetaInfo> {
+        let slots = &self.state.datastore.slots;
+        let held = slots.range((owner, 0)..=(owner, NO_SLOT));
+        held.filter_map(|(_, id)| Some(self.meta(self.readable(*id, 0).ok()?, u8::MAX)))
+            .collect()
+    }
+
     fn resolve(&self, id: u64, target: &DataStorePersistenceTarget) -> Result<u64, u32> {
         if target.persistence_id == NO_SLOT {
             return Ok(id);

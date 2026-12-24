@@ -1,0 +1,5 @@
+import matchmaking;
+
+protocol MatchmakeExtension_SMB35 : MatchmakeExtension {
+	method(55) reset_game_session() {}
+}

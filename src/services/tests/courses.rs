@@ -1,13 +1,11 @@
 use super::*;
 use crate::nex::proto::datastore_smm2 as smm2;
-use smm2::data_store_smm2::{ID, method, request, response};
 
 const MAKER: u64 = 0x0100_9B90_006D_C000;
 
 macro_rules! call {
     ($hub:expr, $pid:expr, $method:ident, $name:ident($($given:expr),*)) => {
-        ask($hub, $pid, ID, method::$method, request::$name($(&$given),*))
-            .map(|answer| response::$name(&answer).unwrap())
+        on!($hub, $pid, smm2::data_store_smm2, $method, $name($($given),*))
     };
 }
 
@@ -24,19 +22,6 @@ fn makers() -> (Arc<Hub>, Vec<mpsc::UnboundedReceiver<Push>>) {
         call!(&hub, pid, REGISTER_USER, register_user(param)).unwrap();
     }
     (hub, players.into())
-}
-
-fn send(hub: &Arc<Hub>, url: &str, body: Vec<u8>) {
-    let upload = crate::plain::Request {
-        host: String::new(),
-        method: "POST".into(),
-        path: url.split_once(".net").unwrap().1.to_string(),
-        headers: Vec::new(),
-        content_type: "application/octet-stream".into(),
-        body,
-    };
-    let answer = crate::plain::answer(&hub.npln, upload).unwrap();
-    assert_eq!(answer.code, 200);
 }
 
 fn range(offset: u32, size: u32) -> ResultRange {
@@ -236,7 +221,14 @@ fn a_published_course_is_listed_with_its_files_and_there_in_the_next_room() {
         ..Default::default()
     };
     let get = data_store::request::prepare_get_object(&get);
-    let get = ask(&hub, 12, ID, data_store::method::PREPARE_GET_OBJECT, get).unwrap();
+    let get = ask(
+        &hub,
+        12,
+        data_store::ID,
+        data_store::method::PREPARE_GET_OBJECT,
+        get,
+    )
+    .unwrap();
     let get = data_store::response::prepare_get_object(&get).unwrap();
     assert_eq!(get.size, 64);
 
@@ -246,7 +238,13 @@ fn a_published_course_is_listed_with_its_files_and_there_in_the_next_room() {
             ..Default::default()
         };
         let body = data_store::request::delete_object(&param);
-        ask(&hub, pid, ID, data_store::method::DELETE_OBJECT, body)
+        ask(
+            &hub,
+            pid,
+            data_store::ID,
+            data_store::method::DELETE_OBJECT,
+            body,
+        )
     };
     assert_eq!(delete(12), Err(result::ACCESS_DENIED));
     delete(11).unwrap();

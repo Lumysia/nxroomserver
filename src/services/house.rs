@@ -1,4 +1,5 @@
 use super::Call;
+use crate::nex::proto::datastore::{DataStoreMetaInfo, DataStoreSearchParam};
 use crate::nex::proto::house::house;
 use crate::nex::proto::matchmaking::PersistentGathering;
 use crate::nex::wire::ResultRange;
@@ -26,5 +27,22 @@ impl house::Handler for Call<'_> {
 
     fn get_file(&mut self, data_id: u64) -> Result<(String, u32, Vec<u8>), u32> {
         self.file(data_id)
+    }
+
+    fn find_objects(
+        &mut self,
+        data_types: Vec<u16>,
+        owner_ids: Vec<u64>,
+    ) -> Result<Vec<DataStoreMetaInfo>, u32> {
+        Ok(self.objects(DataStoreSearchParam {
+            search_target: 0,
+            data_types,
+            owner_ids,
+            ..Default::default()
+        }))
+    }
+
+    fn get_persistent_objects(&mut self, owner: u64) -> Result<Vec<DataStoreMetaInfo>, u32> {
+        Ok(self.persistent_objects(owner))
     }
 }

@@ -228,9 +228,11 @@ fn view(words: &mut Words, value: Toml) -> Read<Expr> {
     }
     let name = from.text("message")?.ok_or("a view needs its message")?;
     let message = words.message(&name)?;
+    let copied = from.take("copy").map(|value| words.expr(value, None));
+    let copied = copied.transpose()?.map(Box::new);
     let fields = words.fields(&message, from.table("fields")?)?;
     from.done()?;
-    Ok(Expr::Message(message, fields))
+    Ok(Expr::Message(message, copied, fields))
 }
 
 fn blank() -> Read<MessageDescriptor> {

@@ -1,0 +1,95 @@
+import datastore;
+
+struct BufferQueueParam {
+	uint64 data_id;
+	uint32 slot;
+}
+
+struct DataStoreSearchBalloonParam {
+	uint16 data_type;
+	uint8 user_rank;
+	uint8 result_set_count;
+}
+
+struct DataStoreSearchBalloonResult {
+	uint64 data_id;
+	pid owner_id;
+	uint32 size;
+	string name;
+	uint16 data_type;
+	qbuffer meta_binary;
+	datetime created_time;
+	datetime updated_time;
+	uint64 owner_data_id;
+	string owner_name;
+	bool is_friend_balloon;
+	map<sint8, DataStoreRatingInfo> ratings;
+	map<sint8, DataStoreRatingInfo> owner_ratings;
+}
+
+struct DataStoreSearchBalloonResultSet {
+	list<DataStoreSearchBalloonResult> balloons;
+}
+
+struct DataStoreFetchMyInfosParam {
+	list<uint16> balloon_data_types;
+	uint16 additional_operation;
+}
+
+struct DataStoreFetchMyInfosBalloonResult {
+	uint64 data_id;
+	uint16 data_type;
+	qbuffer meta_binary;
+	datetime created_time;
+	datetime updated_time;
+	bool is_cleared;
+	map<sint8, DataStoreRatingInfo> ratings;
+	map<sint8, list<qbuffer>> buffers;
+}
+
+struct DataStoreFetchMyInfosAchievementResult {
+	uint64 data_id;
+	uint16 data_type;
+	qbuffer meta_binary;
+	datetime created_time;
+	map<sint8, DataStoreRatingInfo> ratings;
+	map<sint8, list<qbuffer>> buffers;
+}
+
+struct DataStoreFetchMyInfosResult {
+	list<DataStoreFetchMyInfosBalloonResult> balloons;
+	DataStoreFetchMyInfosAchievementResult achievement;
+}
+
+struct KeptQueue {
+	list<qbuffer> buffers;
+}
+
+protocol DataStore_SMO : DataStore {
+	method(47) add_to_buffer_queue(BufferQueueParam param, qbuffer buffer) {}
+
+	method add_to_buffer_queues(list<BufferQueueParam> params, list<qbuffer> buffers) {
+		list<result> results;
+	}
+
+	method get_buffer_queue(BufferQueueParam param) {
+		list<qbuffer> buffers;
+	}
+
+	method get_buffer_queues(list<BufferQueueParam> params) {
+		list<list<qbuffer>> buffers;
+		list<result> results;
+	}
+
+	method clear_buffer_queues(list<BufferQueueParam> params) {
+		list<result> results;
+	}
+
+	method search_balloon(DataStoreSearchBalloonParam param) {
+		list<DataStoreSearchBalloonResultSet> result_sets;
+	}
+
+	method fetch_my_infos(DataStoreFetchMyInfosParam param) {
+		DataStoreFetchMyInfosResult result;
+	}
+}

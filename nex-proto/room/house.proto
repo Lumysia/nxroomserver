@@ -1,3 +1,4 @@
+import datastore;
 import matchmaking;
 
 protocol House : 65535 {
@@ -13,5 +14,13 @@ protocol House : 65535 {
 		string url;
 		uint32 size;
 		buffer root_ca_cert;
+	}
+
+	method(4) find_objects(list<uint16> data_types, list<pid> owner_ids) {
+		list<DataStoreMetaInfo> objects;
+	}
+
+	method(5) get_persistent_objects(pid owner) {
+		list<DataStoreMetaInfo> objects;
 	}
 }

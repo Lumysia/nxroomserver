@@ -90,7 +90,8 @@ A text is a path: `request.param.id`, `cup.owner`, `answer.gid`, `cup.attributes
 | `online` | Whether a player is in the room |
 | `time` | A time from now, such as `"-7d"` |
 | `ask`, `with`, `show`, `other` | The answer of another method |
-| `view` | A value from `[views.<name>]` (`message` and `fields`, or a `value`) that several calls share |
+| `view` | A value from `[views.<name>]` (`message`, `copy` and `fields`, or a `value`) that several calls share |
+| `copy`, `fields` | A structure taken over field by field, by name, and then changed in `fields` |
 
 A structure with later revisions is sent as its first one unless its `revision` field says otherwise. A map is a list of `{ key = .., value = .. }`. The files of a course or a picture are DataStore objects: `datastore.prepare_post_object` hands out the upload form, and `house.get_file` says where a finished one is read. A method inherited from a shared protocol is written under the shared file, as `[calls.datastore.delete_object]`.
 

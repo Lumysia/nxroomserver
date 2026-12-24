@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use prost_reflect::{DynamicMessage, Value};
 
 use super::shelf::{Key, Part, Row, Shelf};
-use super::values::{fit, holds, number, order, text, whole};
+use super::values::{fit, holds, number, one, order, text, whole};
 use super::{Expr, Fields, Plans, Sums, World};
 
 #[derive(Clone)]
@@ -153,8 +153,14 @@ impl<'a> Run<'a> {
                 let items = items.iter().filter_map(|item| self.eval(item));
                 Some(Value::List(items.collect()))
             }
-            Expr::Message(message, fields) => {
-                let mut message = DynamicMessage::new(message.clone());
+            Expr::Message(wanted, copied, fields) => {
+                let mut message = DynamicMessage::new(wanted.clone());
+                if let Some(copied) = copied {
+                    let shape = prost_reflect::Kind::Message(wanted.clone());
+                    if let Value::Message(copied) = one(self.eval(copied)?, &shape)? {
+                        message = copied;
+                    }
+                }
                 self.fill(&mut message, fields);
                 Some(Value::Message(message))
             }

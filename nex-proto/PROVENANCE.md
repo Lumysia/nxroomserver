@@ -11,6 +11,10 @@ The `.proto` files here are the protocol definitions of [kinnay/NintendoClients]
 | `room/subscriber.proto` | The parameter types in [PretendoNetwork/nex-protocols-go](https://github.com/PretendoNetwork/nex-protocols-go) (AGPL-3.0), read as facts; the three follow methods are written without parameters because none are published |
 | `room/matchmaking_mk8d.proto` | What [openpak/switch-nex](https://github.com/openpak/switch-nex) (AGPL-3.0) documents the game sends and reads |
 | `room/datastore_smm2.proto` | The methods and parameters the upstream file lacks: what [openpak/switch-nex](https://github.com/openpak/switch-nex) (AGPL-3.0) and the NintendoClients wiki document the game sends and reads, as facts. The `Kept` structures are this server's own records |
+| `room/datastore_smo.proto`, `room/utility_splatoon2.proto`, `room/datastore_splatoon2.proto`, `room/ranking_splatoon2.proto` | Methods and parameters the NintendoClients wiki and [openpak/switch-nex](https://github.com/openpak/switch-nex) (AGPL-3.0) document, as facts. The `Kept` structures are this server's own |
+| `room/utility_ssbu.proto`, `room/matchmaking_ssbu.proto`, `room/datastore_ssbu.proto` | The layouts [FeReuss/ssbu-oof](https://github.com/FeReuss/ssbu-oof) (MIT) documents; names the notes lack are ours. The `Kept` structures are this server's own |
+| `room/utility_strikers.proto`, `room/matchmaking_strikers.proto`, `room/matchmaking_smb35.proto`, `room/matchmaking_sports.proto` | Which answer each method expects, as openpak/switch-nex documents it |
+| `room/house.proto` | Ours: what a title file may ask the room |
 
 The integer settings in `src/titles/nex/` are the values openpak/switch-nex documents as read from each game, taken as facts.
 

@@ -1,0 +1,9 @@
+import utility;
+
+protocol Utility_Splatoon2 : Utility {
+	method(9) acquire_tag_id(list<uint64> unique_ids) {
+		uint64 tag_id;
+	}
+
+	method update_current_user() {}
+}
