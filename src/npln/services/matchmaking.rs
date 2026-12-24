@@ -2,12 +2,14 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+mod pairing;
 mod query;
 
 use serde_json::json;
 use tonic::{Request, Status};
 
 use super::super::call::{Caller, last, new_id, page, user_id_of};
+use super::super::meeting::Meeting;
 use super::super::proto::nn::npln::common::MapValue;
 use super::super::proto::nn::npln::matchmaking::v1::{
     self as pb, GameSession, GameSessionCreationTicket, GameSessionShortAlias, MatchedUserSession,
@@ -27,6 +29,7 @@ pub struct Room {
     pub members: Vec<UserSession>,
     pub config: String,
     pub matched: bool,
+    pub rule: Option<Meeting>,
 }
 
 impl Room {
@@ -34,7 +37,30 @@ impl Room {
         let mut session = self.session.clone();
         session.user_sessions = self.members.clone();
         session.current_participant_count = self.members.len() as i32;
+        session.properties = self.properties();
         session
+    }
+
+    pub fn properties(&self) -> Option<MapValue> {
+        let own = self.session.properties.as_ref();
+        let shown = self
+            .rule
+            .as_ref()
+            .filter(|rule| rule.shown)
+            .and_then(|_| self.members.first()?.attributes.as_ref());
+        match (shown, own) {
+            (Some(shown), Some(own)) => Some(properties_with(Some(shown), own)),
+            _ => shown.or(own).cloned(),
+        }
+    }
+
+    pub fn joinable(&self) -> bool {
+        self.session.can_participate
+            && self.vacancy() > 0
+            && self
+                .rule
+                .as_ref()
+                .is_none_or(|rule| rule.ready(self.members.iter().map(|m| m.team.as_str())))
     }
 
     pub fn vacancy(&self) -> i32 {
@@ -173,11 +199,16 @@ impl Npln {
     ) -> Room {
         let gsid = new_id();
         let name = caller.named("gameSessions", &gsid);
+        let rule = self.meeting(caller, config).cloned();
         let mut session = requested.cloned().unwrap_or_default();
         session.user_sessions.clear();
         session.name = name;
         if session.max_participant_count <= 0 {
-            session.max_participant_count = capacity_of(config).unwrap_or(DEFAULT_CAPACITY);
+            session.max_participant_count = rule
+                .as_ref()
+                .map(|r| r.capacity() as i32)
+                .or_else(|| capacity_of(config))
+                .unwrap_or(DEFAULT_CAPACITY);
         }
         session.can_participate = true;
         session.state = game_session::State::Active as i32;
@@ -192,6 +223,7 @@ impl Npln {
             members: Vec::new(),
             config: config.to_string(),
             matched,
+            rule,
         }
     }
 
@@ -218,129 +250,6 @@ impl Npln {
             String::new()
         } else {
             caller.named("matchmakingConfigs", last(config))
-        }
-    }
-
-    fn try_match(&self, caller: &Caller) {
-        let mut changed = Vec::new();
-        {
-            let mut state = self.state();
-            let sessions = &mut state.sessions;
-            let searching: Vec<String> = sessions
-                .tickets
-                .iter()
-                .filter(|(_, t)| t.ticket.state == ticket::State::Searching as i32)
-                .map(|(k, _)| k.clone())
-                .collect();
-            for id in searching {
-                let Some(t) = sessions.tickets.get(&id) else {
-                    continue;
-                };
-                if t.ticket.state != ticket::State::Searching as i32 {
-                    continue;
-                }
-                let config = t.ticket.matchmaking_config.clone();
-                let attrs = t
-                    .ticket
-                    .user_definitions
-                    .first()
-                    .and_then(|u| u.attributes.clone());
-                let users = t.ticket.user_definitions.clone();
-                let backfill = t
-                    .ticket
-                    .backfill
-                    .as_ref()
-                    .map(|b| last(&b.game_session).to_string())
-                    .filter(|b| !b.is_empty());
-                let open = backfill
-                    .filter(|gs| sessions.rooms.contains_key(gs))
-                    .or_else(|| {
-                        sessions
-                            .rooms
-                            .iter()
-                            .find(|(_, r)| {
-                                r.matched
-                                    && r.config == config
-                                    && r.session.can_participate
-                                    && r.vacancy() >= users.len() as i32
-                                    && values::agree(
-                                        attrs.as_ref(),
-                                        r.members.first().and_then(|m| m.attributes.as_ref()),
-                                    )
-                            })
-                            .map(|(k, _)| k.clone())
-                    });
-                let partners: Vec<String> = if open.is_some() {
-                    Vec::new()
-                } else {
-                    sessions
-                        .tickets
-                        .iter()
-                        .filter(|(k, o)| {
-                            **k != id
-                                && o.ticket.state == ticket::State::Searching as i32
-                                && o.ticket.matchmaking_config == config
-                                && o.ticket.backfill.is_none()
-                                && values::agree(
-                                    attrs.as_ref(),
-                                    o.ticket
-                                        .user_definitions
-                                        .first()
-                                        .and_then(|u| u.attributes.as_ref()),
-                                )
-                        })
-                        .map(|(k, _)| k.clone())
-                        .collect()
-                };
-                let gsid = match open {
-                    Some(gsid) => gsid,
-                    None if !partners.is_empty() => {
-                        let room = self.new_room(caller, &config, None, true);
-                        let gsid = last(&room.session.name).to_string();
-                        sessions.rooms.insert(gsid.clone(), room);
-                        gsid
-                    }
-                    None => continue,
-                };
-                let mut group = vec![id.clone()];
-                group.extend(partners);
-                group.sort_by_key(|k| sessions.tickets.get(k).map(|t| t.created));
-                for key in group {
-                    let Some(room) = sessions.rooms.get_mut(&gsid) else {
-                        break;
-                    };
-                    let Some(t) = sessions.tickets.get_mut(&key) else {
-                        continue;
-                    };
-                    if room.vacancy() < t.ticket.user_definitions.len().max(1) as i32 {
-                        continue;
-                    }
-                    let mut matched = Vec::new();
-                    for user in t.ticket.user_definitions.clone() {
-                        let us = Self::admit(room, &user);
-                        matched.push(self.matched(caller, user, &room.session.name, &us));
-                    }
-                    t.ticket.matched_user_sessions = matched;
-                    t.ticket.state = ticket::State::Succeeded as i32;
-                    changed.push(t.ticket.name.clone());
-                }
-                if let Some(room) = sessions.rooms.get(&gsid) {
-                    let view = room.view();
-                    for name in &changed {
-                        if let Some(t) = sessions.tickets.get_mut(last(name)) {
-                            t.ticket.game_session = Some(view.clone());
-                        }
-                    }
-                    changed.push(room.session.name.clone());
-                }
-            }
-        }
-        for name in changed {
-            if name.contains("/gameSessions/") {
-                self.emit(Event::Session(last(&name).to_string()));
-            } else {
-                self.emit(Event::Ticket(last(&name).to_string()));
-            }
         }
     }
 }
@@ -372,6 +281,15 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
                 .skip(1)
                 .map(|u| Npln::definition(&caller, &me, Some(u))),
         );
+        if let Some(seats) = room
+            .rule
+            .as_ref()
+            .and_then(|rule| rule.seat(std::iter::empty(), users.iter().map(|u| u.team.as_str())))
+        {
+            for (user, team) in users.iter_mut().zip(seats) {
+                user.team = team;
+            }
+        }
         let matched: Vec<MatchedUserSession> = users
             .into_iter()
             .map(|u| {
@@ -426,6 +344,7 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
                 .insert(last(&ticket_name).to_string(), done);
         }
         self.0.emit(Event::Session(gsid));
+        self.0.try_match(&caller);
         ok(pending)
     }
 
@@ -885,14 +804,27 @@ impl pb::matchmaker_server::Matchmaker for MatchmakerService {
         input.matched_user_sessions.clear();
         input.game_session = None;
         let reply = input.clone();
-        self.0.state().sessions.tickets.insert(
-            last(&input.name).to_string(),
-            Ticket {
-                ticket: input,
-                owner: me,
-                created: now(),
-            },
-        );
+        let mut dropped = Vec::new();
+        {
+            let mut state = self.0.state();
+            for (key, old) in &mut state.sessions.tickets {
+                if old.owner == me && old.ticket.state == ticket::State::Searching as i32 {
+                    old.ticket.state = ticket::State::Cancelled as i32;
+                    dropped.push(key.clone());
+                }
+            }
+            state.sessions.tickets.insert(
+                last(&input.name).to_string(),
+                Ticket {
+                    ticket: input,
+                    owner: me,
+                    created: now(),
+                },
+            );
+        }
+        for key in dropped {
+            self.0.emit(Event::Ticket(key));
+        }
         self.0.try_match(&caller);
         ok(reply)
     }

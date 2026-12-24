@@ -1,4 +1,4 @@
-use super::{Caller, Npln, game_session, page, pb, user_id_of, values};
+use super::{Caller, Npln, game_session, last, page, pb, user_id_of, values};
 
 impl Npln {
     pub(super) fn query_sessions(
@@ -11,6 +11,7 @@ impl Npln {
             .iter()
             .map(|u| user_id_of(&caller.resolve(u)).to_owned())
             .collect();
+        let search = self.search(caller, &query.game_session_search_config);
         let prefix = caller.named("gameSessions", "");
         let state = self.state();
         let signed_in = caller
@@ -42,7 +43,17 @@ impl Npln {
                 continue;
             }
             user_matches += 1;
-            if !values::wanted(session.properties.as_ref(), query.properties.as_ref()) {
+            let properties = room.properties();
+            let asked = query.properties.as_ref();
+            let fits = match search {
+                Some(s) => {
+                    last(&room.config) == s.of
+                        && room.joinable()
+                        && s.asks.met(asked, properties.as_ref())
+                }
+                None => values::wanted(properties.as_ref(), asked),
+            };
+            if !fits {
                 continue;
             }
             private += usize::from(!session.is_public);

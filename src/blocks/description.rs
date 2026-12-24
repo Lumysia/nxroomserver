@@ -5,11 +5,17 @@ use serde::Deserialize;
 use toml::Table;
 
 use super::fields;
+use crate::npln::meeting::{Meeting, Search};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Description {
     pub package: String,
+    pub title: Option<String>,
+    #[serde(default)]
+    pub matching: BTreeMap<String, Meeting>,
+    #[serde(default)]
+    pub search: BTreeMap<String, Search>,
     pub records: BTreeMap<String, Kind>,
     pub calls: BTreeMap<String, BTreeMap<String, Call>>,
 }
@@ -196,6 +202,16 @@ impl Described {
 
     fn check(&self) -> Result<(), String> {
         let d = &self.description;
+        for (name, meeting) in &d.matching {
+            meeting.check().map_err(|e| format!("{name}: {e}"))?;
+        }
+        if let Some((name, search)) = d
+            .search
+            .iter()
+            .find(|(_, s)| !d.matching.contains_key(&s.of))
+        {
+            return Err(format!("{name}: no matching {}", search.of));
+        }
         for (name, kind) in &d.records {
             let at = |what: &str| format!("records.{name}: {what}");
             let message = self
