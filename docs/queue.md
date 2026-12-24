@@ -17,3 +17,7 @@
 - Super Mario Maker 2's DataStore protocol is generated and unanswered.
 - NEX DataStore has no size limit per object beyond the listener's 64 MB, and expired objects are only dropped when a new one is posted.
 - The log tells a stream's opening, not an error sent inside it: a watch refused in the stream reads `-> ok`.
+- NPLN errors carry only a gRPC code. The real service adds an `nn.npln.errdetails.NError` whose code picks the number in the game's error dialog (Scarlet and Violet: module 2321, `(grpc code - 1) * 384 + code`); without it the number is less exact and nothing else changes.
+- An NPLN search nobody joins stays `SEARCHING` until the player cancels; whether the real service ends it as timed out, and after how long, is not known.
+- Scarlet and Violet's rules for who meets, raid search, competition users and rental team codes come from reading the game and are tested with made-up data; none has been played on two devices. For public raids it is assumed that a joiner needs at least the host's `progress`, and that the list reads the session's properties.
+- A timber `KeepAlive` can carry how long the stream lasts. It is sent without one, which Scarlet and Violet take as an hour; what they do after it is not known.

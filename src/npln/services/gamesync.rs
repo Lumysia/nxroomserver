@@ -178,9 +178,7 @@ impl Npln {
             .map(|r| r.session.max_participant_count)
             .unwrap_or(super::matchmaking::DEFAULT_CAPACITY) as i64;
         let password = room.map(|r| r.session.password.clone()).unwrap_or_default();
-        let properties = room
-            .and_then(|r| r.session.properties.clone())
-            .unwrap_or_default();
+        let properties = room.and_then(|r| r.properties()).unwrap_or_default();
         let public = room.map(|r| r.session.is_public).unwrap_or(true);
         let count = state.gamesync.ranked(gsid).len().max(1) as i64;
         let settings = |join_max: i64| {

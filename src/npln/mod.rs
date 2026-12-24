@@ -1,6 +1,7 @@
 pub mod call;
 pub mod described;
 pub mod kept;
+pub mod meeting;
 pub mod proto;
 mod rpc;
 pub mod services;

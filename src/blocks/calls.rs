@@ -142,7 +142,21 @@ pub fn idle(method: &MethodDescriptor, call: &Call) -> Option<DynamicMessage> {
 impl Run<'_> {
     pub(super) fn target(&self) -> String {
         let path = self.call.name.as_deref().unwrap_or("name");
-        self.who.resolve(&fields::text(self.request, path))
+        self.full(&fields::text(self.request, path))
+    }
+
+    pub(super) fn full(&self, name: &str) -> String {
+        let name = self.who.resolve(name);
+        let Some(me) = self.who.user() else {
+            return name;
+        };
+        let mut own = false;
+        let parts = name.split('/').map(|part| {
+            let mine = own && part == "current";
+            own = !mine && self.title.owned(part);
+            if mine { me.as_str() } else { part }
+        });
+        parts.collect::<Vec<_>>().join("/")
     }
 
     pub(super) fn current(&self, kind: &str, name: &str) -> Option<DynamicMessage> {
@@ -196,7 +210,7 @@ impl Run<'_> {
                             .as_str()
                             .is_some_and(|w| w.starts_with(fields::REQUEST)) =>
                     {
-                        Some(Value::String(self.who.resolve(&s)))
+                        Some(Value::String(self.full(&s)))
                     }
                     other => other,
                 },

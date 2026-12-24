@@ -37,7 +37,7 @@ A record is one protobuf message with a `name` field, kept under that name. Name
 | `collection` or `singleton` | The name segment of this kind |
 | `parent` | Where a record goes when the call names no parent: `"tenant"`, `"user"` (the caller), or another kind, whose record must then exist |
 | `count` | A number field of the parent kind that counts its records of this kind |
-| `id = "caller"` | The id is the caller's user id, so each player has one |
+| `id = "caller"` | The id is the caller's user id, so each player has one; `<collection>/current` in a name is then the caller's own |
 | `given_name` | A name in the created message is kept |
 | `stamp` | `create` and `update`: time fields the server writes |
 | `defaults` | Values for fields a created record leaves unset |
@@ -54,7 +54,7 @@ Four rules can be put on a kind. Each runs by itself after any call that writes 
 | `standing` | `field`, `values`, `set`: when a list asks for one of these values of the field, a record with it exists, made from `set` the first time |
 | `pair` | `when`, `size`, `key = { record, field }`: records under one parent that match `when` are put together `size` at a time and each gets the same fresh key, written to `field` of its `record` (an `on_demand` singleton below it). A record that stops matching loses its key without its watchers being told |
 | `exchange` | `when`, `swap`, `set`: two records that match `when`, made by different players, trade the `swap` fields and get `set` |
-| `finish` | `tally`, `count`, `flags`: finishing a record adds one to `count` on the same player's records of kind `tally`, and one to a `flags` counter when that flag of the finished record is true |
+| `finish` | `tally`, `count`, `flags`: finishing a record adds one to `count` on its record of kind `tally`, and one to a `flags` counter when that flag of the finished record is true. The tally is the record of that kind the finished one sits under |
 
 ## Calls
 
@@ -79,9 +79,42 @@ A call answers its record when the method returns that message, and nothing when
 
 There are no conditions or expressions. A rule a game needs that these cannot say becomes a new block in `src/blocks/` with its own test and a name a description can use, never a game check in shared code.
 
+## Who meets whom
+
+Matchmaking is a standard service, but which players belong together is each game's own choice. Without a rule, tickets of one configuration meet when their attributes agree. A description that has the game's `title`, as `src/npln/titles.rs` spells it, can say more:
+
+```toml
+title = "Pokémon Scarlet and Violet"
+
+[matching.BoxTrade]
+players = 2
+same = ["password"]
+
+[matching.RaidPublic]
+teams = { owner = { min = 1, max = 1 }, participant = { min = 0, max = 3 } }
+fit = ["difficulty"]
+most = ["progress"]
+shown = true
+
+[search.RaidPublicSearch]
+of = "RaidPublic"
+most = ["difficulty"]
+```
+
+`[matching.<configuration>]` takes either `players`, and the room starts when that many have come, or `teams`, and it starts when every team has its `min`. A room whose teams have places left takes more players until it is full. The attributes a player brings are compared with those of the room's first player:
+
+| Key | Meaning |
+|---|---|
+| `same` | Both have the same value, or neither has one; an empty text is none |
+| `fit` | What the newcomer asks for is what the host has; what it does not ask for does not matter |
+| `most` | The host's number is not above the newcomer's |
+| `shown` | The host's attributes are also properties of the game session, so that a list of sessions shows them |
+
+`[search.<configuration>]` says which configuration's rooms (`of`) a session search lists, with the same keys.
+
 ## What a game still carries
 
 - Its `.proto`: service, method and field names and numbers are facts of the game.
-- The rules in its description, which are the game's own choices. For Scarlet and Violet: which ladders always stand and their seasons' length, that a link battle pairs two players, which fields of a competition an update may change, that a surprise trade swaps the payload and its signature, and that a finished battle counts on the player's battle stats.
+- The rules in its description, which are the game's own choices. For Scarlet and Violet: which ladders always stand and their seasons' length, that a link battle pairs two players, which fields of a competition an update may change, that a surprise trade swaps the payload and its signature, that a finished battle counts on the player's battle stats, and who may meet in each kind of room.
 
 Nothing of Scarlet and Violet needed code of its own. What changed for it on the way: its log lines show a call's names, numbers and flags rather than every plain field; the error texts are the blocks' ("trade box not found"); a watcher hears of an invalidated notification at once instead of at the next change; every competition code is unused, not only a hosted one's; and an invitation created with no parent is refused instead of stored under an empty name.

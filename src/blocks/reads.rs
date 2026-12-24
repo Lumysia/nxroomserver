@@ -70,7 +70,7 @@ impl Run<'_> {
         let parent = call
             .parent
             .as_deref()
-            .map(|p| self.who.resolve(&fields::text(self.request, p)));
+            .map(|p| self.full(&fields::text(self.request, p)));
         let found: Vec<DynamicMessage> = self
             .store
             .all(&call.record)

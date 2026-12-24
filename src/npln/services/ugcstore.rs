@@ -6,7 +6,7 @@ use std::time::SystemTime;
 use tokio_stream::StreamExt;
 use tonic::{Request, Status, Streaming};
 
-use super::super::call::{Caller, last, new_id};
+use super::super::call::{Caller, code_in, fresh_code, new_id};
 use super::super::proto::nn::npln::common::value::ValueType;
 use super::super::proto::nn::npln::common::{MapValue, Value};
 use super::super::proto::nn::npln::ugcstore::v1::{
@@ -29,6 +29,12 @@ pub struct Store {
     pub uploads: HashMap<String, Option<Attachment>>,
     pub aliases: HashMap<String, DocumentShortAlias>,
     pub reports: Vec<pb::Report>,
+}
+
+impl Store {
+    fn alias(&self, name: &str) -> Option<&DocumentShortAlias> {
+        self.aliases.get(&code_in(name))
+    }
 }
 
 pub const ATTACHMENT_PATH: &str = "/npln-ugc/";
@@ -270,6 +276,7 @@ impl Npln {
                     )?;
                     store.documents.remove(&name);
                     store.attachments.remove(&name);
+                    store.aliases.retain(|_, alias| alias.document != name);
                 }
                 Some(write_operation::OperationType::TransformDocument(t)) => {
                     let name = caller.resolve(&t.name);
@@ -575,25 +582,25 @@ impl pb::ugcstore_server::Ugcstore for UgcstoreService {
         let caller = Caller::of(&self.0, &request)?;
         let r = request.into_inner();
         let mut alias = r.document_short_alias.unwrap_or_default();
-        let mut state = self.0.state();
-        let code = if !alias.name.is_empty() && !state.ugc.aliases.contains_key(last(&alias.name)) {
-            last(&alias.name).to_string()
-        } else {
-            loop {
-                let code: String = (0..9)
-                    .map(|_| char::from(b'0' + rand::random::<u8>() % 10))
-                    .collect();
-                if !state.ugc.aliases.contains_key(&code) {
-                    break code;
+        alias.document = caller.resolve(&alias.document);
+        let parent = match r.parent.trim_matches('/') {
+            "" => caller.tenant.clone(),
+            parent => caller.resolve(parent),
+        };
+        let alias = {
+            let aliases = &mut self.0.state().ugc.aliases;
+            let known = aliases.values().find(|a| a.document == alias.document);
+            match known.cloned() {
+                Some(known) => known,
+                None => {
+                    let code = fresh_code(&alias.name, |code| aliases.contains_key(code));
+                    alias.name = format!("{parent}/documentShortAliases/{code}");
+                    aliases.insert(code, alias.clone());
+                    alias
                 }
             }
         };
-        alias.name = format!(
-            "{}/documentShortAliases/{code}",
-            caller.resolve(&r.parent).trim_end_matches('/')
-        );
-        alias.document = caller.resolve(&alias.document);
-        state.ugc.aliases.insert(code, alias.clone());
+        self.0.keep_ugc(&caller);
         ok(alias)
     }
 
@@ -602,12 +609,10 @@ impl pb::ugcstore_server::Ugcstore for UgcstoreService {
         request: Request<pb::GetDocumentShortAliasRequest>,
     ) -> Reply<DocumentShortAlias> {
         Caller::of(&self.0, &request)?;
-        let code = last(&request.get_ref().name).to_string();
         self.0
             .state()
             .ugc
-            .aliases
-            .get(&code)
+            .alias(&request.get_ref().name)
             .cloned()
             .map(tonic::Response::new)
             .ok_or_else(|| Status::not_found("alias not found"))
@@ -624,7 +629,7 @@ impl pb::ugcstore_server::Ugcstore for UgcstoreService {
             .requests
             .iter()
             .map(|r| pb::BulkGetDocumentShortAliasesResult {
-                result: Some(match state.ugc.aliases.get(last(&r.name)) {
+                result: Some(match state.ugc.alias(&r.name) {
                     Some(a) => pb::bulk_get_document_short_aliases_result::Result::Found(a.clone()),
                     None => {
                         pb::bulk_get_document_short_aliases_result::Result::Missing(r.name.clone())
