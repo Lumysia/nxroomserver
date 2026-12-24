@@ -13,17 +13,16 @@ use tonic::{Request, Response, Status};
 
 use super::call::{Caller, new_id};
 use super::rpc::{self, Summary};
-use super::services::{KEEP_ALIVE, Stream, next_event, stream};
+use super::services::{KEEP_ALIVE, State, Stream, next_event, stream};
 use super::{Event, Npln};
-use crate::blocks::{self, Block, Described, Look, Names};
+use crate::blocks::{self, Asked, Described, Look, Names};
 
 pub fn bundled() -> Vec<Described> {
     let pool =
         DescriptorPool::decode(&include_bytes!(concat!(env!("OUT_DIR"), "/descriptors.bin"))[..])
             .expect("the build wrote valid descriptors");
-    let read =
-        |text: &&str| Described::new(text, pool.clone()).expect("a bundled description is valid");
-    crate::titles::DESCRIPTIONS.iter().map(read).collect()
+    let read = |text: &&str| Described::read(text, &pool).expect("a bundled description is valid");
+    crate::titles::DESCRIPTIONS.iter().flat_map(read).collect()
 }
 
 impl Names for Caller {
@@ -126,6 +125,17 @@ impl Handler {
         (title, found.expect("routed by this method").1)
     }
 
+    fn asked<'a>(&'a self, who: &'a Caller, request: &'a DynamicMessage) -> Asked<'a> {
+        let (title, call) = self.parts();
+        Asked {
+            title,
+            who,
+            method: &self.method,
+            call,
+            request,
+        }
+    }
+
     fn caller(&self, request: &Request<DynamicMessage>) -> Result<Caller, Status> {
         let caller = Caller::from_metadata(&self.npln, request.metadata());
         let user = caller.as_ref().ok().and_then(|c| c.user_id().ok());
@@ -135,16 +145,18 @@ impl Handler {
 
     fn unary(&self, request: Request<DynamicMessage>) -> Result<Response<DynamicMessage>, Status> {
         let caller = self.caller(&request)?;
-        let (title, call) = self.parts();
+        let asked = self.asked(&caller, request.get_ref());
         let reply = {
             let mut state = self.npln.state();
-            let store = state
-                .described
-                .entry(title.description.package.clone())
-                .or_default();
-            blocks::run(title, store, &caller, &self.method, call, request.get_ref())?
+            let State { described, ugc, .. } = &mut *state;
+            let store = described.entry(asked.title.package.clone()).or_default();
+            blocks::run(&asked, store, ugc)?
         };
-        if ![Block::Get, Block::List, Block::Code].contains(&call.block) {
+        if asked.call.block.documents() {
+            self.npln.keep_ugc(&caller);
+        }
+        if !asked.call.block.reads() {
+            self.npln.keep_records(&caller, asked.title);
             self.npln.emit(Event::Records);
         }
         rpc::response(&Shown(&reply));
@@ -162,21 +174,11 @@ impl Handler {
             let mut seen: Option<String> = None;
             loop {
                 let looked = {
-                    let (title, call) = self.parts();
+                    let asked = self.asked(&caller, &request);
                     let mut state = self.npln.state();
-                    let store = state
-                        .described
-                        .entry(title.description.package.clone())
-                        .or_default();
-                    blocks::look(
-                        title,
-                        store,
-                        &caller,
-                        &self.method,
-                        call,
-                        &request,
-                        seen.as_deref(),
-                    )
+                    let State { described, ugc, .. } = &mut *state;
+                    let store = described.entry(asked.title.package.clone()).or_default();
+                    blocks::look(&asked, store, ugc, seen.as_deref())
                 };
                 match looked {
                     Ok(Look::Changed(version, told)) => {
@@ -184,6 +186,7 @@ impl Handler {
                         if tx.send(Ok(told)).await.is_err() {
                             return;
                         }
+                        continue;
                     }
                     Ok(Look::Same(version)) => seen = Some(version),
                     Ok(Look::Done(last)) => {
@@ -198,7 +201,8 @@ impl Handler {
                 if next_event(&mut events, KEEP_ALIVE).await.is_some() {
                     continue;
                 }
-                let gone = match blocks::calls::idle(&self.method, self.parts().1) {
+                let alive = blocks::idle(&self.asked(&caller, &request), seen.as_deref());
+                let gone = match alive {
                     Some(alive) => tx.send(Ok(alive)).await.is_err(),
                     None => tx.is_closed(),
                 };

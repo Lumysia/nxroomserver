@@ -219,11 +219,7 @@ where
     }
 
     fn call(&mut self, request: http::Request<B>) -> Self::Future {
-        let path = request
-            .uri()
-            .path()
-            .trim_start_matches("/nn.npln.")
-            .to_string();
+        let path = request.uri().path().to_string();
         let grpc = request
             .headers()
             .get("content-type")
@@ -238,8 +234,9 @@ where
         let future = self.inner.call(request);
         Box::pin(super::rpc::CALL.scope(Default::default(), async move {
             let response = future.await?;
-            npln.rpc_log.finish(path, response.headers(), started);
-            Ok(response)
+            let short = path.trim_start_matches("/nn.npln.").to_string();
+            npln.rpc_log.finish(short, response.headers(), started);
+            Ok(super::replies::finish(&path, response))
         }))
     }
 }

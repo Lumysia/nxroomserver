@@ -3,6 +3,7 @@ use prost_reflect::Value;
 
 use super::description::Described;
 use super::records::{Store, parent_of};
+use super::words::Scope;
 use super::{Names, fields};
 
 pub fn settle(title: &Described, store: &mut Store, who: &dyn Names, kind_name: &str, name: &str) {
@@ -24,10 +25,11 @@ fn pair(title: &Described, store: &mut Store, who: &dyn Names, kind_name: &str, 
     let Some(rule) = &kind.pair else {
         return;
     };
+    let none = Scope::default();
     let key_kind = title.kind(&rule.key.record);
     let waits = |store: &Store, member: &str| {
         let record = store.get(kind_name, member);
-        record.is_some_and(|r| fields::matches(&r.message, &rule.when, None))
+        record.is_some_and(|r| fields::matches(&none, &r.message, &rule.when))
     };
     if store.get(kind_name, name).is_some() && !waits(store, name) {
         let key = key_name(title, &rule.key.record, name);
@@ -39,7 +41,7 @@ fn pair(title: &Described, store: &mut Store, who: &dyn Names, kind_name: &str, 
     let group = parent_of(kind, name);
     let waiting = store.names(kind_name, |member, record| {
         parent_of(kind, member) == group
-            && fields::matches(&record.message, &rule.when, None)
+            && fields::matches(&none, &record.message, &rule.when)
             && !store
                 .get(&rule.key.record, &key_name(title, &rule.key.record, member))
                 .is_some_and(|k| k.message.has_field_by_name(&rule.key.field))
@@ -68,8 +70,9 @@ fn exchange(title: &Described, store: &mut Store, kind_name: &str) {
     let Some(rule) = &kind.exchange else {
         return;
     };
+    let none = Scope::default();
     let mut open = store.names(kind_name, |_, r| {
-        fields::matches(&r.message, &rule.when, None)
+        fields::matches(&none, &r.message, &rule.when)
     });
     while !open.is_empty() {
         let first = open.remove(0);
@@ -96,7 +99,7 @@ fn exchange(title: &Described, store: &mut Store, kind_name: &str) {
                             .map_err(|e| e.to_string())?;
                     }
                 }
-                fields::assign(m, &rule.set, None)
+                fields::assign(&none, m, &rule.set)
             });
         }
         info!("two {kind_name} records exchanged");

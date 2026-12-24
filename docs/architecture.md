@@ -11,11 +11,11 @@
 | `src/plain.rs` | Plain HTTP on the listener, for HTTP/1 and HTTP/2 alike: the files of NEX DataStore objects and NPLN UGC attachments, and the calls to a game's own HTTP service |
 | `src/validation.rs` | The validation service games ask before online trades and rated battles: hands out its public key and signs the records a game sends |
 | `src/placeholder.rs` | Under the HTTP/2 server: a client's header blocks rewritten with `lp1` where a host name carries the Switch environment placeholder `%`, which an HTTP/2 library refuses |
-| `src/npln/` | NPLN: gRPC over HTTP/2 on the same listener. `call.rs` reads the tenant and token of a request and logs every call, `described.rs` serves the described services of `src/titles/` from their descriptors, `meeting.rs` reads who may meet in a room, `token.rs` signs ES256 tokens, `services/` holds one file per standard service, `titles.rs` reads `npln-titles.json` |
+| `src/npln/` | NPLN: gRPC over HTTP/2 on the same listener. `call.rs` reads the tenant and token of a request and logs every call, `described.rs` serves the described services of `src/titles/` from their descriptors, `replies.rs` finishes every reply with the headers and error details NPLN sends, `meeting.rs` reads who may meet in a room, `token.rs` signs ES256 tokens, `services/` holds one file per standard service, `titles.rs` reads `npln-titles.json` |
 | `npln-proto/`, `build.rs` | The NPLN protobuf files and their build-time compilation |
 | `src/natcheck.rs` | The NAT check answers (UDP 10025 and 10125) |
 | `src/stun.rs` | STUN and TURN answers for NPLN games' ICE step, kept per device |
-| `src/blocks/` | What a game's own services are built from, knowing no game: named records, short codes, pairing, exchange, tallies and watches, run from a description |
+| `src/blocks/` | What a game's own services are built from, knowing no game: named records, short codes, pairing, exchange, tallies and watches, clocks that deal a schedule, stored documents, votes and message feeds, run from a description |
 | `src/titles/` | One description per game that has services of its own (`docs/titles.md`); most games need none. `scarlet_violet.toml` is Pokémon Scarlet and Violet's timber services. `animal_crossing.rs` is Animal Crossing: New Horizons' HTTP service |
 | `src/ffi.rs`, `include/RoomServerFFI.h`, `RoomServerKit/` | The C ABI and the Swift package over it |
 

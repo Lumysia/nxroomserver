@@ -89,3 +89,15 @@
 - An update mask of `*` means the whole document (Scarlet sends it for its member document); any other mask copies only its paths.
 - Stardew Valley's gamesync `mcn` (`Farm4Player`) stays in the catalogue: the game stamps no `_BaseConfigName` and its joiners drop farms whose properties carry one (openpak/npln titles/stardew-valley), so the value cannot come from its own requests. Every other title gets its session's own config name.
 - A host name with the Switch environment placeholder (`%`) is accepted: the HTTP/2 library refuses it as an authority and offers no switch, so `src/placeholder.rs` decodes each header block a client sends and writes it again with `lp1` filled in, as literals that use no table. The decoder is `loona-hpack` (MIT); writing literals needs no encoder. A block that does not decode ends the rewriting for that connection and the bytes pass as they came.
+
+## Splatoon 3's own services
+
+- Rotations are dealt from the slot's own start time, so every room shows the same stages for the same hours without any store or clock of its own. The dealt values are a deck: within a slot no stage or mode comes twice until the deck is used up.
+- A new save gets rank 3 and the weapon licence. The game keeps private battles and Salmon Run closed below them, and a room of two to eight friends cannot fill the regular battles that would raise the rank.
+- Splatfest answers name a festival a year away instead of an error: the game asks at every start and retries an error.
+- Replay and scenario codes are a digest of the document's name. The same replay gets the same code in every room, and only the documents have to be kept.
+- What a service needs across games stays in the blocks; the file `src/titles/splatoon_3.toml` holds only the game's own names and numbers.
+
+## NPLN errors
+
+- An error is sent as headers, then trailers with an `nn.npln.errdetails.NError`, in one place (`src/npln/replies.rs`) for all services. Splatoon 3 repeats a call without end when the detail is missing. The detail code is always the generic one of its gRPC code, since no more exact ones are known to matter. The number in a game's error dialog follows from it (Scarlet and Violet: module 2321, `(grpc code - 1) * 384 + code`).

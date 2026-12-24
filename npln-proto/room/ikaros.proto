@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package nn.npln.ikaros.v1;
+
+import "google/protobuf/empty.proto";
+import "room/timber.proto";
+
+service CompetitionService {
+  rpc GetCompetition(nn.npln.timber.v1.GetCompetitionRequest) returns (nn.npln.timber.v1.Competition);
+  rpc CreateCompetition(nn.npln.timber.v1.CreateCompetitionRequest) returns (nn.npln.timber.v1.Competition);
+  rpc UpdateCompetition(nn.npln.timber.v1.UpdateCompetitionRequest) returns (nn.npln.timber.v1.Competition);
+  rpc DeleteCompetition(nn.npln.timber.v1.DeleteCompetitionRequest) returns (google.protobuf.Empty);
+  rpc SearchCompetitions(nn.npln.timber.v1.SearchCompetitionsRequest) returns (nn.npln.timber.v1.SearchCompetitionsResponse);
+  rpc HostCompetition(nn.npln.timber.v1.HostCompetitionRequest) returns (nn.npln.timber.v1.HostCompetitionResponse);
+  rpc FinalizeCompetition(nn.npln.timber.v1.FinalizeCompetitionRequest) returns (nn.npln.timber.v1.Competition);
+  rpc GetCompetitionAlias(nn.npln.timber.v1.GetCompetitionAliasRequest) returns (nn.npln.timber.v1.CompetitionAlias);
+  rpc GetCompetitionInvitation(nn.npln.timber.v1.GetCompetitionInvitationRequest) returns (nn.npln.timber.v1.CompetitionInvitation);
+  rpc CreateCompetitionInvitation(nn.npln.timber.v1.CreateCompetitionInvitationRequest) returns (nn.npln.timber.v1.CompetitionInvitation);
+  rpc ListCompetitionInvitations(nn.npln.timber.v1.ListCompetitionInvitationsRequest) returns (nn.npln.timber.v1.ListCompetitionInvitationsResponse);
+  rpc DeleteCompetitionInvitation(nn.npln.timber.v1.DeleteCompetitionInvitationRequest) returns (google.protobuf.Empty);
+  rpc BatchCreateCompetitionInvitations(nn.npln.timber.v1.BatchCreateCompetitionInvitationsRequest) returns (nn.npln.timber.v1.BatchCreateCompetitionInvitationsResponse);
+  rpc GetCompetitionParticipant(nn.npln.timber.v1.GetCompetitionParticipantRequest) returns (nn.npln.timber.v1.CompetitionParticipant);
+  rpc CreateCompetitionParticipant(nn.npln.timber.v1.CreateCompetitionParticipantRequest) returns (nn.npln.timber.v1.CompetitionParticipant);
+  rpc ActivateCompetitionParticipant(nn.npln.timber.v1.ParticipantChange) returns (nn.npln.timber.v1.CompetitionParticipant);
+  rpc DeactivateCompetitionParticipant(nn.npln.timber.v1.ParticipantChange) returns (nn.npln.timber.v1.CompetitionParticipant);
+  rpc CancelCompetitionParticipant(nn.npln.timber.v1.ParticipantChange) returns (nn.npln.timber.v1.CompetitionParticipant);
+  rpc GetCompetitionNotification(nn.npln.timber.v1.GetCompetitionNotificationRequest) returns (nn.npln.timber.v1.CompetitionNotification);
+  rpc UpdateCompetitionNotification(nn.npln.timber.v1.UpdateCompetitionNotificationRequest) returns (nn.npln.timber.v1.CompetitionNotification);
+  rpc ReceiveCompetitionNotification(nn.npln.timber.v1.ReceiveCompetitionNotificationRequest) returns (stream nn.npln.timber.v1.ReceiveCompetitionNotificationResponse);
+  rpc InvalidateCompetitionNotification(nn.npln.timber.v1.InvalidateCompetitionNotificationRequest) returns (nn.npln.timber.v1.CompetitionNotification);
+  rpc GetCompetitionUser(nn.npln.timber.v1.GetCompetitionUserRequest) returns (nn.npln.timber.v1.CompetitionUser);
+  rpc CreateCompetitionUser(nn.npln.timber.v1.CreateCompetitionUserRequest) returns (nn.npln.timber.v1.CompetitionUser);
+  rpc UpdateCompetitionUser(nn.npln.timber.v1.UpdateCompetitionUserRequest) returns (nn.npln.timber.v1.CompetitionUser);
+  rpc GetCompetitionUserBattleRecord(nn.npln.timber.v1.GetCompetitionUserBattleRecordRequest) returns (nn.npln.timber.v1.CompetitionUserBattleRecord);
+  rpc CreateCompetitionUserBattleRecord(nn.npln.timber.v1.CreateCompetitionUserBattleRecordRequest) returns (nn.npln.timber.v1.CompetitionUserBattleRecord);
+  rpc UpdateCompetitionUserBattleRecord(nn.npln.timber.v1.UpdateCompetitionUserBattleRecordRequest) returns (nn.npln.timber.v1.CompetitionUserBattleRecord);
+  rpc FinishCompetitionUserBattleRecord(nn.npln.timber.v1.FinishCompetitionUserBattleRecordRequest) returns (nn.npln.timber.v1.CompetitionUserBattleRecord);
+}

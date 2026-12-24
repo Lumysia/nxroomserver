@@ -1,0 +1,77 @@
+packages = ["made.park.v1"]
+
+[clocks.show]
+every = "2h"
+before = 1
+count = 4
+at = "at"
+deal = { stage = [1, 2, 3, 4, 5] }
+slot = { name = "{request.gate}/shows/{slot.number}", start = "slot.start", end = "slot.end", stages = ["deal.stage", "deal.stage"] }
+
+[records.trip]
+message = "Trip"
+collection = "trips"
+parent = "tenant"
+id = "caller"
+kept = true
+
+[records.team]
+message = "Trip"
+collection = "teams"
+parent = "tenant"
+
+[tables.ride]
+"height_{}" = 100
+"rides_{}" = 0
+
+[documents.pass]
+folder = "{tenant}/documents/passes/{user}"
+id = "Data"
+defaults = { stamps = 0, level = 2 }
+
+[codes.drawing]
+start = "D"
+letters = "0123456789"
+length = 12
+
+[feeds.waves]
+message = "Post"
+token = "{time}-{count}"
+post = { from = "{tenant}/users/{user}", text = "request.text", token = "token" }
+
+[calls.ParkService]
+Program = { do = "answer", clock = "show", assume = { gate = "tenants/current/gates/main" }, reply = { shows = "slots", etag = "digest" } }
+Tickets = { do = "refuse", status = "failed_precondition" }
+StartTrip = { do = "create", record = "trip", from = "trip", strict = true, floor = { bag = { apples = 3 } } }
+Team = { do = "create", record = "team", key = ["friends"], assume = { friends = ["tenants/current/users/current"] }, set = { friends = "request.friends" } }
+FindDrawing = { do = "find", reply = { name = "document.name" } }
+LikeDrawing = { do = "vote", tally = "likes", reply = {} }
+ShareDrawing = { do = "share", code = "drawing", reply = { name = "{tenant}/codes/{code}" } }
+OpenShared = { do = "resolve", code = "drawing", reply = { document = "document" } }
+Wave = { do = "send", feed = "waves", to = ["friends"], reply = {} }
+
+[calls.ParkService.OpenPass]
+do = "open"
+document = "pass"
+steps = { level = [0, 0, 1] }
+reply = { name = "document.name", fields = "document.fields" }
+
+[calls.ParkService.OpenPass.given]
+ride = { table = "ride", named = "fast", set = { height_fast = "request.ride.height" } }
+
+[calls.ParkService.ShowDrawings]
+do = "select"
+by = "kind"
+folders = { "" = "{tenant}/documents/drawings", photo = "{tenant}/documents/photos" }
+limit = ["params.limit"]
+most = 3
+reply = { documents = "documents" }
+
+[calls.ParkService.Listen]
+do = "receive"
+feed = "waves"
+hear = ["place"]
+after = "token"
+start = { quiet = { token = "token", length = "60s" } }
+change = { post = "post" }
+idle = { quiet = { token = "token", length = "60s" } }

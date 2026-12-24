@@ -1,0 +1,263 @@
+packages = ["nn.npln.toyohr.v1"]
+title = "Splatoon 3"
+
+[clocks.versus]
+every = "2h"
+before = 1
+count = 12
+at = "current_time"
+
+[clocks.versus.deal]
+rule = [1, 2, 3, 4]
+stage = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+
+[clocks.versus.slot]
+name = "{request.target}/vsSchedules/{slot.number}"
+start_time = "slot.start"
+end_time = "slot.end"
+regular_settings = { stages = ["deal.stage", "deal.stage"] }
+bankara_settings = [{ rule = "deal.rule", stages = ["deal.stage", "deal.stage"] }, { rule = "deal.rule", stages = ["deal.stage", "deal.stage"] }]
+x_settings = { rule = "deal.rule", stages = ["deal.stage", "deal.stage"] }
+league_settings = { rule = "deal.rule", stages = ["deal.stage", "deal.stage"] }
+schedule_set_id = "rotation"
+
+[clocks.coop]
+every = "40h"
+count = 3
+at = "current_time"
+deal = { stage = [1, 2, 4, 6, 7, 8, 9] }
+
+[clocks.coop.slot]
+name = "{request.target}/coopSchedules/{slot.number}"
+schedule_set_id = "rotation"
+start_time = "slot.start"
+end_time = "slot.end"
+normal = { stage = "deal.stage", boss = "SakelienGiant", main_weapons = [-1, -1, -1, -1], kuma_weapon = -1, reward_type = "Head", reward_gear_id = 21010 }
+shift_id = "slot.start.stamp"
+timestamp = "slot.start"
+
+[clocks.season]
+every = "92d"
+at = "current_time"
+
+[clocks.season.slot]
+name = "{tenant}/seasonSchedules/{slot.number}"
+field_2 = 1
+start_time = "slot.start"
+end_time = "slot.end"
+schedule_set_id = "rotation"
+
+[records.save]
+message = "SaveRecord"
+collection = "saveRecords"
+parent = "tenant"
+id = "caller"
+kept = true
+stamp = { create = ["create_time", "update_time"] }
+code = { field = "save_data.Identifier", digits = 4 }
+
+[records.tag]
+message = "Tag"
+collection = "tags"
+parent = "tenant"
+kept = true
+
+[tables.rating]
+"mmr_initialized_{}" = true
+"mmr_rate_{}" = 1500.0
+"mmr_rd_{}" = 350.0
+"mmr_vol_{}" = 0.06
+
+[tables.x_power]
+"x_power_initialized_{}" = true
+"x_power_is_initial_{}" = true
+"x_power_{}" = 2000.0
+"x_power_rd_{}" = 350.0
+"x_power_vol_{}" = 0.06
+"x_power_status_{}" = 0
+"x_mmr_rate_{}" = 2000.0
+"x_mmr_rd_{}" = 350.0
+"x_mmr_vol_{}" = 0.06
+"battle_count_solo_x_{}" = 0
+"battle_count_pair_x_{}" = 0
+"total_count_solo_win_x_{}" = 0
+"total_count_solo_lose_x_{}" = 0
+"total_count_pair_win_x_{}" = 0
+"total_count_pair_lose_x_{}" = 0
+"pair_decay_rate_history_x_{}" = []
+
+[documents.versus]
+folder = "{tenant}/documents/services/GameRecord/users/{user}/VsUserAttribute"
+id = "Data"
+defaults = { season_id = 1, udemae = 0, udemae_point = 0, best_udemae = 0, is_udemae_reset = false }
+
+[documents.coop]
+folder = "{tenant}/documents/services/GameRecord/users/{user}/CoopUserAttribute"
+id = "Data"
+defaults = { shift_id = "", limited_shift_id = "", mm_disable_limit = 0, total_grade_point = 0, smell = 0 }
+
+[documents.bankara_challenge]
+folder = "{tenant}/documents/services/GameRecord/users/{user}/BankaraChallenges"
+id = "{request.bankara_challenge.name.id}"
+defaults = { win_count = 0, lose_count = 0, state = 1 }
+
+[documents.fest_power]
+folder = "{tenant}/documents/services/GameRecord/users/{user}/FestPowerMeasurements"
+id = "{request.fest_power_measurement.name.id}"
+defaults = { fest_power_rate = 1500.0, fest_power_rd = 350.0, fest_power_vol = 0.06, fest_power_battle_num = 0 }
+
+[documents.bankara_power]
+folder = "{tenant}/documents/services/GameRecord/users/{user}/BankaraPowerMeasurements"
+id = "{request.tag.id}_{request.rule}"
+defaults = { bankara_power_rate = 1500.0, bankara_power_rd = 350.0, bankara_power_vol = 0.06, bankara_power_battle_num = 0, bankara_power_is_initial = true, bankara_power_status = 0 }
+
+[documents.league_power]
+folder = "{tenant}/documents/services/GameRecord/users/{user}/LeaguePowerMeasurements"
+id = "{request.league_schedule.id}_{request.tag.id}_{request.rule}"
+defaults = { league_power_rate = 1500.0, league_power_rd = 350.0, league_power_vol = 0.06, league_power_battle_num = 0, league_power_is_initial = true }
+
+[documents.weapon_power]
+folder = "{tenant}/documents/services/GameRecord/users/{user}/WeaponPowerMeasurement"
+id = "{request.weapon_id}"
+defaults = { weapon_id = "request.weapon_id", mmr_rate = 1500.0, mmr_rd = 350.0, mmr_vol = 0.06, battle_num = 0, is_initial = true, weapon_power = 1500.0, highest_power = 1500.0 }
+
+[codes.replay]
+start = "R"
+letters = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+length = 16
+
+[codes.scenario]
+letters = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+length = 16
+
+[feeds.lobby]
+message = "ReceivedMessage"
+token = '{"v":1,"t":"{time}-{count}"}'
+post = { message_body = "request.message_body", sender_user = "{tenant}/users/{user}", message_resume_token = "token", send_time = "now" }
+
+[calls.Schedule]
+SelectVsSchedules = { do = "answer", clock = "versus", assume = { target = "tenants/current/targets/default" }, reply = { schedules = "slots", etag = "digest" } }
+SelectCoopSchedules = { do = "answer", clock = "coop", assume = { target = "tenants/current/targets/default" }, reply = { schedules = "slots", etag = "digest" } }
+SelectSeasonSchedules = { do = "answer", clock = "season", reply = { schedules = "slots", etag = "digest" } }
+SelectLeagueSchedules = { do = "answer", reply = {} }
+SelectVsParams = { do = "answer", clock = "versus", assume = { target = "tenants/current/targets/default" }, reply = { params = { name = "{request.target}/vsParams/current", timestamp_1 = "slot.start", timestamp_2 = "slot.start", attributes = { XMatchmakeV12 = true }, params_set_id = "rotation" }, etag = "digest" } }
+
+[calls.CloudSave]
+GetSaveRecord = { do = "get", record = "save" }
+CreateSaveRecord = { do = "create", record = "save", from = "save_record", strict = true, set = { save_data = { LobbyVersus = { IsWatchedAfterFirstBattle = true } } }, floor = { save_data = { PlayerRank = 3, WeaponLicense = 3 } } }
+WriteSaveRecord = { do = "set", record = "save", set = { save_data = "request.save_record.save_data", update_time = "now" }, reply = { timestamp = "record.update_time" } }
+ChangeUserName = { do = "set", record = "save", name = "save_record", set = { save_data = { UserName = "request.user_name" }, update_time = "now" }, reply = { identifier = "record.save_data.Identifier", timestamp1 = "record.update_time", timestamp2 = "record.update_time" } }
+DeleteSaveRecord = { do = "delete", record = "save" }
+ValidateSaveRecord = { do = "answer" }
+
+[calls.FestService.SelectFestSchedule]
+do = "answer"
+assume = { target = "default" }
+
+[calls.FestService.SelectFestSchedule.reply.schedule]
+name = "{tenant}/festSchedules/JUEA-00000"
+fest = "{tenant}/fests/JUEA-00000"
+fest_regions = ["JP", "US", "EU", "AP"]
+target = "request.target"
+timetable = { open_time = "today+365d", start_time = "today+372d", mid_time = "today+373d", end_time = "today+374d", close_time = "today+374d+2h" }
+
+[calls.FestService.SelectFestSchedule.reply.schedule.fest_publishments]
+JP = { start_time = "today+365d", end_time = "today+374d+2h" }
+US = { start_time = "today+365d", end_time = "today+374d+2h" }
+EU = { start_time = "today+365d", end_time = "today+374d+2h" }
+AP = { start_time = "today+365d", end_time = "today+374d+2h" }
+
+[calls.FestService]
+SelectFestBreakingNews = { do = "answer", reply = {} }
+CreateFestEntry = { do = "refuse", status = "failed_precondition" }
+GetFestEntry = { do = "refuse", status = "not_found" }
+GetFestResult = { do = "refuse", status = "not_found" }
+GetFestDecryptionKey = { do = "refuse", status = "not_found" }
+
+[calls.GameRecord]
+CreateBankaraChallenge = { do = "open", document = "bankara_challenge", from = "bankara_challenge.fields", reply = { name = "{tenant}/users/{user}/bankaraChallenges/{document.name.id}", fields = "document.fields", create_time = "document.create_time", update_time = "document.update_time", document = "document.name" } }
+CreateFestPowerMeasurement = { do = "open", document = "fest_power", from = "fest_power_measurement.fields", reply = { name = "{tenant}/users/{user}/festPowerMeasurements/{document.name.id}", fields = "document.fields", create_time = "document.create_time", update_time = "document.update_time", document = "document.name" } }
+PrepareBankaraPowerMeasurement = { do = "open", document = "bankara_power", assume = { tag = "tenants/current/users/current" }, reply = { measurement = { name = "{tenant}/users/{user}/bankaraPowerMeasurements/{document.name.id}", fields = "document.fields", create_time = "document.create_time", update_time = "document.update_time", document = "document.name" } } }
+PrepareLeaguePowerMeasurement = { do = "open", document = "league_power", assume = { tag = "tenants/current/users/current", league_schedule = "none" }, reply = { measurement = { name = "{tenant}/users/{user}/leaguePowerMeasurements/{document.name.id}", fields = "document.fields", create_time = "document.create_time", update_time = "document.update_time", document = "document.name" } } }
+PrepareWeaponPowerMeasurement = { do = "open", document = "weapon_power", reply = { measurement = { name = "{tenant}/users/{user}/weaponPowerMeasurements/{document.name.id}", fields = "document.fields", create_time = "document.create_time", update_time = "document.update_time", document = "document.name" } } }
+ResetUdemae = { do = "open", document = "versus", assume = { season_id = 1 }, steps = { udemae = [0, 0, 1, 2, 3] }, set = { season_id = "request.season_id", udemae_point = 0, is_udemae_reset = true }, reply = { udemae = "document.fields.udemae", attributes = "document.fields", document = "document.name" } }
+InitializeTag = { do = "create", record = "tag", key = ["users", "league_schedule", "game_rule"], assume = { users = ["tenants/current/users/current"] }, set = { users = "request.users", league_schedule = "request.league_schedule" }, reply = {} }
+PrepareTag = { do = "create", record = "tag", key = ["users"], assume = { users = ["tenants/current/users/current"] }, set = { users = "request.users" }, reply = { tag = "record" } }
+GetTag = { do = "get", record = "tag", reply = {} }
+SelectTags = { do = "answer", reply = {} }
+
+[calls.GameRecord.InitializeAttributes]
+do = "open"
+document = "versus"
+floor = { season_id = 1 }
+reply = { attributes = "document.fields", document = "document.name" }
+
+[calls.GameRecord.InitializeAttributes.given]
+initial_vs = { table = "rating", named = "tw", defaults = { mmr_rate_tw = "request.initial_vs.initial_rate" }, set = { season_id = "request.initial_vs.season_id" } }
+new_season = { set = { season_id = "request.new_season.season_id" } }
+area = { table = "rating", named = "ar" }
+lift = { table = "rating", named = "lf" }
+goal = { table = "rating", named = "gl" }
+clam = { table = "rating", named = "cl" }
+x_power_area = { table = "x_power", named = "ar" }
+x_power_lift = { table = "x_power", named = "lf" }
+x_power_goal = { table = "x_power", named = "gl" }
+x_power_clam = { table = "x_power", named = "cl" }
+initial_coop = { document = "coop" }
+coop_shift = { document = "coop", set = { shift_id = "request.coop_shift.shift_id" } }
+coop_grade = { document = "coop", set = { total_grade_point = "request.coop_grade.total_grade_point" } }
+
+[calls.LobbyMessaging]
+SendMessage = { do = "send", feed = "lobby", to = ["receiver_users"] }
+SendLobbyMessage = { do = "send", feed = "lobby", to = ["lobby"] }
+
+[calls.LobbyMessaging.RecvMessage]
+do = "receive"
+feed = "lobby"
+hear = ["lobby"]
+after = "message_resume_token"
+start = { keep_alive = { idle_timeout = "60s", message_resume_token = "token" } }
+change = { message = "post" }
+idle = { keep_alive = { idle_timeout = "60s", message_resume_token = "token" } }
+
+[calls.Locker]
+RegisterDocument = { do = "find", reply = {} }
+IkasuDocument = { do = "vote", tally = "IkasuNum", reply = {} }
+
+[calls.Locker.SelectDocuments]
+do = "select"
+by = "type"
+folders = { "" = "{tenant}/documents/services/toyohr/interfaces/locker/lockerPosts", photo = "{tenant}/documents/services/toyohr/interfaces/locker/photoPosts" }
+limit = ["params.limit", "params.count", "params.max_count"]
+reply = { documents = "documents" }
+
+[calls.Canola]
+RegisterDocument = { do = "find", reply = {} }
+IkasuDocument = { do = "vote", tally = "IkasuNum", reply = {} }
+
+[calls.Canola.SelectDocuments]
+do = "select"
+by = "type"
+folders = { "" = "{tenant}/documents/services/toyohr/interfaces/canola/picturePosts", deck = "{tenant}/documents/services/toyohr/interfaces/canola/deckPosts" }
+limit = ["params.limit", "params.count", "params.max_count"]
+reply = { documents = "documents" }
+
+[calls.CoopScenario]
+RegisterDocument = { do = "share", code = "scenario", reply = { code = { name = "{tenant}/coopScenarioCodes/{code}" } } }
+ResolveCoopScenarioCode = { do = "resolve", code = "scenario", reply = { document = "document" } }
+
+[calls.Replay]
+RegisterDocument = { do = "share", code = "replay", reply = { code = { name = "{tenant}/replayCodes/{code}", document = "document.name", timestamp = "document.create_time" } } }
+ResolveReplayCode = { do = "resolve", code = "replay", reply = { document = "document" } }
+FulfillReservations = { do = "answer", reply = { timestamp = "now" } }
+
+[calls.UserScreening]
+CreateReport = { do = "answer", reply = { name = "{tenant}/reports/{fresh}", category = "request.report.category", reason = "request.report.reason", language_code = "request.report.language_code", create_time = "now", screening_target = "request.report.screening_target", weight = "request.report.weight", context = "request.report.context", screening_target_type = "request.report.screening_target_type" } }
+GetViolation = { do = "refuse", status = "not_found" }
+
+[calls.UserScreening.SelectSnapshot]
+do = "select"
+assume = { user = "tenants/current/users/current" }
+folders = { "" = "{tenant}/documents/services/toyohr/interfaces/userscreening/users/{request.user.id}" }
+strict = true
+reply = { name = "{tenant}/users/{request.user.id}/snapshots/{document.name.id}", string_value = "document.fields.string_value", language = "document.fields.language" }

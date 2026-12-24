@@ -37,6 +37,29 @@ impl Store {
     }
 }
 
+impl crate::blocks::Documents for Store {
+    fn read(&self, name: &str) -> Option<Document> {
+        self.documents.get(name).map(|entry| document(name, entry))
+    }
+
+    fn write(&mut self, name: &str, fields: MapValue) -> Document {
+        let time = now();
+        let made = self.documents.get(name).map_or(time, |held| held.1);
+        let entry = (fields, made, time);
+        let written = document(name, &entry);
+        self.documents.insert(name.to_string(), entry);
+        written
+    }
+
+    fn under(&self, folder: &str) -> Vec<Document> {
+        let prefix = format!("{folder}/");
+        let from = self.documents.range(prefix.clone()..);
+        from.take_while(|(name, _)| name.starts_with(&prefix))
+            .map(|(name, entry)| document(name, entry))
+            .collect()
+    }
+}
+
 pub const ATTACHMENT_PATH: &str = "/npln-ugc/";
 
 fn document(name: &str, entry: &(MapValue, SystemTime, SystemTime)) -> Document {

@@ -1,8 +1,8 @@
 use prost_reflect::Value;
 use tonic::Code;
 
-use super::super::{Look, calls, fields};
-use super::{Game, Player, flag, game, named, number, player, text};
+use super::super::{Asked, Look, calls, fields};
+use super::{Game, Player, flag, game, named, number, player, request, text};
 
 #[test]
 fn waiting_members_of_one_group_are_paired_under_one_key() {
@@ -149,8 +149,16 @@ fn two_waiting_records_of_different_makers_exchange() {
         .title
         .method("made.club.v1.ClubService", "WatchGift")
         .unwrap();
+    let request = request(&method, "");
+    let asked = Asked {
+        title: &game.title,
+        who: &ann,
+        method: &method,
+        call,
+        request: &request,
+    };
     assert!(
-        calls::idle(&method, call)
+        calls::idle(&asked, None)
             .unwrap()
             .has_field_by_name("waiting")
     );
