@@ -1,3 +1,5 @@
+mod descriptors;
+
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -781,7 +783,7 @@ impl Definitions {
 
 pub fn generate(source: &Path, target: &Path) -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed={}", source.display());
-    println!("cargo:rerun-if-changed=build/nex.rs");
+    println!("cargo:rerun-if-changed=build/nex");
     let mut files = definitions(source)?;
     for (name, more) in definitions(&source.join("room"))? {
         files.entry(name).or_default().add(more);
@@ -823,6 +825,9 @@ pub fn generate(source: &Path, target: &Path) -> Result<(), Box<dyn std::error::
         }
         writeln!(out, "}}").unwrap();
     }
-    std::fs::write(target, out)?;
+    std::fs::write(target.join("nex.rs"), out)?;
+    let (set, wires) = descriptors::describe(&files, &ids);
+    std::fs::write(target.join("nex_wires.rs"), wires)?;
+    std::fs::write(target.join("nex.bin"), prost::Message::encode_to_vec(&set))?;
     Ok(())
 }
