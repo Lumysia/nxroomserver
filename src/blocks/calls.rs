@@ -70,6 +70,9 @@ pub fn run(
     run.reply(&method.output(), call.reply.as_ref(), &outcome)
 }
 
+const STARTED: &str = "started";
+const ABSENT: &str = "absent";
+
 pub fn look(
     title: &Described,
     store: &mut Store,
@@ -87,20 +90,35 @@ pub fn look(
         request,
     };
     let name = run.target();
-    if !run.store.has(title, &call.record, &name) {
-        return Err(missing(&call.record));
-    }
-    let record = run.current(&call.record, &name);
+    let record = match run.store.has(title, &call.record, &name) {
+        true => run.current(&call.record, &name),
+        false => None,
+    };
+    let output = method.output();
+    let once = |state: &str, table: &Table, outcome: &Outcome| {
+        if seen == Some(state) {
+            return Ok(Look::Same(state.into()));
+        }
+        let told = run.reply(&output, Some(table), outcome)?;
+        Ok(Look::Changed(state.into(), told))
+    };
     let outcome = Outcome {
         record: record.clone(),
         ..Outcome::default()
     };
-    let record = record.ok_or_else(|| missing(&call.record))?;
-    let output = method.output();
+    let Some(record) = record else {
+        return match &call.absent {
+            Some(absent) => once(ABSENT, absent, &outcome),
+            None => Err(missing(&call.record)),
+        };
+    };
     if let Some(done) = &call.done
         && fields::matches(&record, &call.until, Some(request))
     {
         return Ok(Look::Done(run.reply(&output, Some(done), &outcome)?));
+    }
+    if let Some(start) = &call.start {
+        return once(STARTED, start, &outcome);
     }
     let version = title.kind(&call.record).version.as_deref();
     let version = version

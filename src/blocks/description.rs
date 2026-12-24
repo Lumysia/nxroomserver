@@ -149,7 +149,9 @@ pub struct Call {
     pub change: Option<Table>,
     #[serde(default)]
     pub until: Table,
+    pub start: Option<Table>,
     pub done: Option<Table>,
+    pub absent: Option<Table>,
     pub idle: Option<Table>,
 }
 
@@ -339,9 +341,16 @@ impl Described {
                 .get(other)
                 .ok_or("unknown record in with or member")?;
         }
-        for reply in [&call.reply, &call.change, &call.done, &call.idle]
-            .into_iter()
-            .flatten()
+        for reply in [
+            &call.reply,
+            &call.change,
+            &call.start,
+            &call.done,
+            &call.absent,
+            &call.idle,
+        ]
+        .into_iter()
+        .flatten()
         {
             fields::check_reply(&output, reply, &input)?;
         }
@@ -358,7 +367,11 @@ impl Described {
                 call.change.is_some() != call.done.is_some()
                     && (call.change.is_none() || kind.version.is_some()),
                 "watch needs change (on a versioned record) or until and done",
-            )?,
+            )
+            .and(needs(
+                call.done.is_some() || (call.start.is_none() && call.absent.is_none()),
+                "start and absent go with until and done",
+            ))?,
             _ => {}
         }
         if call.reply.is_none()

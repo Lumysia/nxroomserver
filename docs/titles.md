@@ -69,7 +69,7 @@ Four rules can be put on a kind. Each runs by itself after any call that writes 
 | `code` | Answers the record whose code is the last segment of the asked name | `name` |
 | `host` | Makes a record and the caller's `member` record under it, and writes the member's name to `owner` | `from`, `set`, `member`, `member_from`, `owner` |
 | `finish` | Removes a record and applies its kind's `finish` rule | `name` |
-| `watch` | A stream: `change` is sent at once and on every new version; or `done` is sent when the record matches `until` and ends the stream, with `idle` sent while nothing happens | `name`, `change`, `until`, `done`, `idle` |
+| `watch` | A stream: `change` is sent at once and on every new version; or `done` is sent when the record matches `until` and ends the stream, with `start` sent once for a record that does not match yet, `absent` sent once when there is no such record (without it that is `NOT_FOUND`) and `idle` sent while nothing happens | `name`, `change`, `until`, `start`, `done`, `absent`, `idle` |
 
 `name`, `from`, `parent`, `id`, `mask`, `etag` and `each` name fields of the request; `name` and `parent` default to the fields of those names. `upsert` makes the record when it is missing, `strict` answers "not found" for a missing one, `unless` refuses while the record matches, and `etag` refuses when the request carries another version than the record has.
 

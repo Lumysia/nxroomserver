@@ -57,6 +57,7 @@
 - A description has no conditions or expressions: a rule that needs one becomes a named block with its own test. A small vocabulary can be checked whole against the descriptors when a description is read.
 - Descriptions are TOML: one call per line reads as a table, and the file is checked at start, so a mistake fails the tests and not a game.
 - Every change to a versioned record wakes its watchers except the one a rule marks silent (a pairing key taken back): a watcher compares versions, so a wake-up without a new version tells it nothing.
+- A trade box's watch answers an absent box with a message, not `NOT_FOUND`: the game asks before its first surprise trade and gives up on any error. The reply's three fields exclude each other, as the game reads them, and `absent` is our name for the second.
 - Records of described services belong to the room: kept records stay with the standard services until a real game shows what a game expects to find again.
 
 ## Plain HTTP calls

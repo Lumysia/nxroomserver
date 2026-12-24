@@ -79,6 +79,7 @@ WatchSeat = { do = "watch", record = "seat", change = {} }
 Offer = { do = "create", record = "gift", from = "gift", set = { state = "OFFERED" } }
 Withdraw = { do = "set", record = "seat", etag = "etag", set = { none = {} } }
 WatchGift = { do = "watch", record = "gift", until = { state = "GIVEN" }, done = { gift = "record", given = true }, idle = { waiting = {} } }
+FollowGift = { do = "watch", record = "gift", until = { state = "GIVEN" }, start = { gift = "record" }, done = { gift = "record" }, absent = { gone = true }, idle = { waiting = {} } }
 CreateCard = { do = "create", record = "card", from = "card" }
 StartRound = { do = "create", record = "round", from = "round" }
 EndRound = { do = "finish", record = "round" }
