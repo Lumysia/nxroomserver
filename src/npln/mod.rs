@@ -47,7 +47,7 @@ pub struct Npln {
     pub own_only: crate::scores::OwnOnly,
     pub files: Arc<crate::plain::Files>,
     pub islands: crate::titles::animal_crossing::Islands,
-    rpc_log: rpc::Log,
+    pub(crate) rpc_log: rpc::Log,
     state: Mutex<State>,
     events: broadcast::Sender<Event>,
 }
