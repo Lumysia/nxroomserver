@@ -225,7 +225,7 @@ impl ranking2::Handler for Call<'_> {
             reset_hour: 0,
             reset_mode: 0,
             max_seasons_to_go_back: 0,
-            score_order: false,
+            score_order: true,
         })
     }
 
