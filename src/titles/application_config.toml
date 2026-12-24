@@ -1,0 +1,5 @@
+packages = ["nn.npln.appconfig.v1"]
+
+[calls.Appconfig.FindApplicationConfig]
+do = "answer"
+reply = { application_config = { name = "{tenant}/applicationConfigs/{request.application_config}", fields = {}, update_time = "today" } }

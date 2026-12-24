@@ -6,6 +6,9 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 - Mario Party Superstars, Tetris 99, PAC-MAN 99, Super Mario Bros. 35 and Super Mario Maker 2 get the settings they ask for when they go online. With the empty table they got before, the first went back to its menu, Tetris 99 showed 2-ARZNA-0008 and Super Mario Maker 2 locked its online modes. Values from public notes on each game, not yet tried on a device. Nothing to do.
 - Mario Kart 8 Deluxe is told which of the players it asks about are in a race, and NEX Subscriber (Luigi's Mansion 3, Clubhouse Games) is answered: contents by topic and players' statuses. Nothing to do.
+- `nn.npln.appconfig.v1` is answered: Super Mario Party Jamboree asks for its network settings and gets none, which means no cut-off by connection delay. Not yet tried.
+- NPLN leaderboards: `holders/default` and `scores/default` name the caller, so players no longer share one entry, and PlateUp! ranks the shortest time first. Not yet tried. A PlateUp! score already kept under `default` stays under that shared name. Nothing to do.
+- NPLN `BatchTransformContent` changes each content it names, and a global counter's season has a start and an end around today. Nothing to do.
 
 ## 0.12.0
 

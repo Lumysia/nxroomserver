@@ -14,6 +14,11 @@ pub mod nn {
         pub mod errdetails {
             tonic::include_proto!("nn.npln.errdetails");
         }
+        pub mod appconfig {
+            pub mod v1 {
+                tonic::include_proto!("nn.npln.appconfig.v1");
+            }
+        }
         pub mod auth {
             pub mod v1 {
                 tonic::include_proto!("nn.npln.auth.v1");
