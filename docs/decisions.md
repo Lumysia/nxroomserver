@@ -18,6 +18,8 @@
 - Trailing fields and parameters a request does not carry take their defaults: games on older 4.x libraries send shorter structures (the header says how long), and refusing them would need a per-game version after all.
 - A structure is written at revision 0 unless a handler says otherwise (the login's connection data is 1): revision 0 is what the games on record accept.
 - A game's own protocols and settings are picked by the title the server was started for, from its file in `src/titles/nex/`: two games reuse the same method numbers of one protocol for different calls, so the numbers alone cannot tell.
+- A game's own NEX methods are a description too, not Rust: the build writes a protobuf descriptor for every NEX structure and method besides the typed code, so a file can be checked against the definitions and one engine reads and writes any of them. It is a second engine beside the NPLN blocks (`src/blocks/plans/`), because those address records by a resource name in the record, and NEX records have only numbers.
+- What a file asks of another method goes through that method's own bytes, so the shared handlers need no second entry.
 - One generated handler trait per protocol, all implemented on one `Call` (the state lock, the caller): a method the server lacks is a missing function, found by the list in `docs/nex-protocols.md`, not a hole in a match.
 - DataStore object ids are random 31-bit numbers: the oldest calls carry them in 32 bits, and ids drawn by different hosts must not meet when their records come together in a later room.
 - DataStore bodies are served by the listener itself, under `datastore.lp1.s.n.srv.nintendo.net`: a name the embedder already routes, and the game is given the room CA with the address.

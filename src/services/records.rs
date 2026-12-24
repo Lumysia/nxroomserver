@@ -59,7 +59,7 @@ const PARTS: &[Part] = &[
     },
 ];
 
-pub fn settle_part(hub: &Hub, state: &State, prefix: &str, writer: u64) {
+fn settle_part(hub: &Hub, state: &State, prefix: &str, writer: u64) {
     for part in PARTS.iter().filter(|p| p.prefix == prefix) {
         let mut listing = Listing {
             state,
@@ -84,6 +84,11 @@ pub fn take(hub: &Hub, record: &Record) -> bool {
     let taken = PARTS.iter().find_map(|part| {
         let rest = record.key.strip_prefix(part.prefix)?;
         (part.take)(&mut state, rest, record.value.as_deref())
+    });
+    let own = record.key.strip_prefix(super::described::PREFIX);
+    let taken = taken.or_else(|| {
+        let described = &hub.title.described;
+        described.take(&mut state, own?, record.value.as_deref())
     });
     if taken.is_some() {
         hub.npln.keeper.remember(record);

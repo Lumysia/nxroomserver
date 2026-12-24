@@ -7,6 +7,7 @@ mod feeds;
 mod fields;
 mod maps;
 mod matching;
+pub mod plans;
 mod reads;
 pub mod records;
 mod words;

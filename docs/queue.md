@@ -6,7 +6,6 @@
 - NPLN `BatchTransformContent` reads its items as `TransformContentRequest`, the shape every other batch of that service has; the published message nests itself and cannot be the real one. To be checked against a game that calls it.
 - NPLN state other than kept records lives in memory and ends with the room: the datastore service, global counters and described records without `kept = true` are not kept. A competition user kept from an old room names competitions the new room does not have, so it waits for a check with the real game.
 - Descriptions serve gRPC only. A game whose own API is plain HTTP needs a front that reads its requests into records; the blocks need no change for it.
-- A NEX game's own protocol methods are still a module in `src/titles/`: RMC structures have no descriptor a description could be checked against.
 - A record given back replaces what the server holds under that key; nothing compares which is newer.
 - NEX Subscriber's follow methods and timeline have no public parameters: following is acknowledged and forgotten, the lists of it are not answered. No game has been seen using them except Luigi's Mansion 3, which calls `unfollow_all_and_follow`.
 - The integer settings of Mario Party Superstars, Tetris 99, PAC-MAN 99, Super Mario Bros. 35 and Super Mario Maker 2 are what each game reads or carries built in, not what Nintendo's server sent; none has been tried on a device. ARMS reads its Party Crash events from settings table 2, which is empty.
@@ -14,7 +13,7 @@
 - Splatoon 3's own services (`src/titles/splatoon_3.toml`) are described from public notes and tested with made-up data; the game has not met them. Splatfests are only answered as "none for a year", League has no schedule, and the results of `GetTag` and `SelectTags` are empty because their messages are not known.
 - `Appconfig/PullModifiedApplicationConfig`, `GlobalCounterService/BatchUpdateCounts` and `ugcstore.v1.Screening/CreateDocumentReport` are answered "unimplemented". Their names are in Super Mario Party Jamboree (the first) and Splatoon 3 (the others), but the messages are not, so neither build can call them and nothing states their layout.
 - NEX invitations are not announced to the invited player, only listed when asked.
-- Mario Kart 8 Deluxe tournaments, a room's messages, account custom data and block lists end with the room.
+- A room's messages, account custom data and block lists end with the room.
 - Super Mario Maker 2's DataStore protocol is generated and unanswered.
 - NEX DataStore has no size limit per object beyond the listener's 64 MB, and expired objects are only dropped when a new one is posted.
 - The log tells a stream's opening, not an error sent inside it: a watch refused in the stream reads `-> ok`.

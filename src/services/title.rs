@@ -2,19 +2,22 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use super::variants::Variant;
+use super::described::Described;
 
 type Settings = BTreeMap<u32, BTreeMap<u16, i32>>;
 
 #[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
 pub struct Title {
     pub name: String,
     ids: Vec<String>,
-    #[serde(default)]
-    pub protocols: Variant,
     #[serde(default, deserialize_with = "numbered")]
     settings: Settings,
+    #[serde(default, flatten, deserialize_with = "described")]
+    pub described: Described,
+}
+
+fn described<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Described, D::Error> {
+    Described::read(toml::Table::deserialize(from)?).map_err(serde::de::Error::custom)
 }
 
 fn numbered<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Settings, D::Error> {
@@ -35,7 +38,10 @@ impl Title {
     fn all() -> impl Iterator<Item = Self> {
         crate::titles::NEX
             .iter()
-            .map(|text| toml::from_str(text).expect("a bundled title file is valid"))
+            .map(|text| match toml::from_str(text) {
+                Ok(title) => title,
+                Err(error) => panic!("a bundled title file is wrong: {}", error.message()),
+            })
     }
 
     pub fn of(title_id: u64) -> Self {
@@ -71,9 +77,14 @@ mod tests {
     }
 
     #[test]
-    fn a_title_picks_its_protocols() {
-        assert_eq!(Title::of(0x0100152000022000).protocols, Variant::Mk8d);
-        assert_eq!(Title::of(0x010047700D540000).protocols, Variant::Common);
+    fn a_title_names_the_methods_of_its_own() {
+        let kart = Title::of(0x0100152000022000).described;
+        assert_eq!(
+            kart.method_name(109, 62).as_deref(),
+            Some("MatchmakeExtension_MK8D.delete_competition")
+        );
+        let other = Title::of(0x010047700D540000).described;
+        assert_eq!(other.method_name(109, 62), None);
     }
 
     #[test]

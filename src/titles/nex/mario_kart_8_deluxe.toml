@@ -1,3 +1,156 @@
 name = "Mario Kart 8 Deluxe"
 ids = ["0100152000022000"]
-protocols = "mk8d"
+
+[records.tournament]
+kept = true
+message = "matchmaking_mk8d.SimpleSearchObject"
+id = "id"
+owner = "owner"
+code = { field = "community_code", length = 12 }
+
+[records.favorite]
+kept = true
+parts = 2
+
+[records.competition]
+kept = true
+message = "ranking_mk8d.CompetitionRankingScoreInfo"
+
+[records.season]
+kept = true
+message = "ranking_mk8d.CompetitionRankingScoreInfo"
+parts = 2
+
+[records.entry]
+kept = true
+message = "ranking_mk8d.CompetitionRankingScoreData"
+under = "season"
+owner = "pid"
+changed = "last_update"
+
+[records.pack]
+kept = true
+message = "ranking_mk8d.ScorePack"
+parts = 2
+
+[calls.matchmaking_mk8d.create_simple_search_object]
+make = "tournament"
+from = "request.object"
+reply = { id = "tournament.id" }
+
+[calls.matchmaking_mk8d.create_competition]
+make = "tournament"
+from = "request.competition"
+reply = { competition = "tournament" }
+
+[calls.matchmaking_mk8d.update_simple_search_object]
+change = "tournament"
+at = "request.id"
+own = "access denied"
+else = "invalid argument"
+from = "request.object"
+
+[calls.matchmaking_mk8d.delete_simple_search_object]
+drop = "tournament"
+at = "request.id"
+own = "access denied"
+else = "invalid argument"
+
+[calls.matchmaking_mk8d.delete_competition]
+drop = "tournament"
+at = "request.id"
+own = "access denied"
+else = "invalid argument"
+
+[calls.matchmaking_mk8d.search_simple_search_object.reply.objects]
+each = "tournament"
+range = "request.param.range"
+
+[calls.matchmaking_mk8d.search_simple_search_object.reply.objects.where]
+"tournament.id" = { asked = "request.param.id" }
+"tournament.owner" = { asked = "request.param.owner" }
+"tournament.community_code" = { asked = "request.param.community_code" }
+any = [{ every = "request.param.conditions", as = "wanted", holds = { any = [
+    { place = { from = { count = "tournament.attributes" } } },
+    { "wanted.operator" = 0 },
+    { "wanted.operator" = { above = 5 } },
+    { "wanted.operator" = 1, "wanted.value" = { is = { nth = "tournament.attributes", at = "place" } } },
+    { "wanted.operator" = 2, "wanted.value" = { below = { nth = "tournament.attributes", at = "place" } } },
+    { "wanted.operator" = 3, "wanted.value" = { above = { nth = "tournament.attributes", at = "place" } } },
+    { "wanted.operator" = 4, "wanted.value" = { upto = { nth = "tournament.attributes", at = "place" } } },
+    { "wanted.operator" = 5, "wanted.value" = { from = { nth = "tournament.attributes", at = "place" } } },
+] } }]
+
+[calls.matchmaking_mk8d.search_simple_search_object_by_object_ids.reply]
+objects = { each = "tournament", ids = "request.ids" }
+
+[calls.matchmaking_mk8d.join_matchmake_session_with_extra_participants]
+to = "matchmaking.join_matchmake_session"
+with = { gid = "request.gid", message = "request.join_message" }
+reply = { session_key = "answer.session_key" }
+
+[calls.matchmaking_mk8d.custom_get_simple_playing_session]
+to = "matchmaking.get_simple_playing_session"
+with = { pids = "request.pids", include_login_user = "request.include_login_user" }
+reply = { sessions = "answer.session" }
+
+[calls.matchmaking_mk8d.register_favorite_competition]
+change = "favorite"
+at = ["caller", "request.id"]
+missing = true
+
+[calls.matchmaking_mk8d.unregister_favorite_competition]
+drop = "favorite"
+at = ["caller", "request.id"]
+
+[calls.matchmaking_mk8d.get_favorite_competition.reply]
+competitions = { each = "favorite", under = ["caller"], show = { look = "tournament", at = "favorite.@key.1" } }
+
+[calls.ranking_mk8d.upload_competition_ranking_score]
+steps = [
+    { change = "competition", at = "request.param.id", missing = true, most = { season_id = "request.param.season_id" } },
+    { change = "season", at = ["request.param.id", "request.param.season_id"], missing = true },
+    { change = "entry", at = "caller", missing = true, set = { score = "request.param.score", team_id = "request.param.team_id", metadata = "request.param.metadata" } },
+    { when = { "request.param.team_id" = { not = 255 } }, change = "season", add = { team_scores = { at = "request.param.team_id", by = "request.param.team_score" } } },
+]
+reply = { result = true }
+
+[calls.ranking_mk8d.get_competition_ranking_score.reply.info]
+each = "season"
+under = ["request.param.id"]
+sort = "season.@key.1"
+
+[calls.ranking_mk8d.get_competition_ranking_score.reply.info.show]
+season_id = "season.@key.1"
+num_participants = { count = "entry", under = "season" }
+team_scores = "season.team_scores"
+
+[calls.ranking_mk8d.get_competition_ranking_score.reply.info.show.scores]
+each = "entry"
+under = "season"
+sort = [{ down = "entry.score" }, "entry.pid"]
+range = "request.param.range"
+show = { rank = "rank", pid = "entry.pid", score = "entry.score", last_update = "entry.last_update", team_id = "entry.team_id", metadata = "entry.metadata" }
+
+[calls.ranking_mk8d.get_competition_info.reply.info]
+each = "competition"
+sort = [{ down = { count = "entry", under = ["competition.@key", "competition.season_id"] } }, "competition.@key"]
+reverse = { "request.param.rank_order" = { not = 0 } }
+range = "request.param.range"
+
+[calls.ranking_mk8d.get_competition_info.reply.info.show]
+id = "competition.@key"
+num_participants = { count = "entry", under = ["competition.@key", "competition.season_id"] }
+team_scores = { look = "season", at = ["competition.@key", "competition.season_id"], show = "season.team_scores" }
+
+[calls.ranking_mk8d.upload_score_pack]
+steps = [
+    { to = "ranking.upload_score", with = { score_data = "request.score_data" } },
+    { change = "pack", at = ["caller", "request.score_data.category"], missing = true, set = { data = ["request.metadata"] } },
+]
+
+[calls.ranking_mk8d.get_score_pack.reply.result]
+data = { each = "request.pids", show = { look = "pack", at = ["item", "request.category"], show = "pack.data.0", other = "" } }
+
+[calls.ranking_mk8d.get_commmon_data_by_pid_list.reply.list]
+data = { each = "request.pids", show = { ask = "house.get_ranking_common_data", with = { pid = "item" }, show = "answer.data" } }

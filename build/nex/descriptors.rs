@@ -307,7 +307,7 @@ pub fn describe(
     let mut out = String::new();
     writeln!(
         out,
-        "pub static STRUCTURES: &[(&str, &[(&str, Wire, u8)])] = &[\n{wires}];"
+        "pub static STRUCTURES: &[(&str, Fields)] = &[\n{wires}];"
     )
     .unwrap();
     writeln!(out, "pub static PROTOCOLS: &[Protocol] = &[\n{protocols}];").unwrap();
