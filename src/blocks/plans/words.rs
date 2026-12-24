@@ -11,6 +11,7 @@ pub struct Words<'a> {
     pub dictionary: &'a dyn Dictionary,
     pub kinds: BTreeMap<String, MessageDescriptor>,
     pub views: BTreeSet<String>,
+    pub shared: BTreeMap<String, Toml>,
     pub names: BTreeSet<String>,
     pub request: Option<MessageDescriptor>,
     pub answer: Option<MessageDescriptor>,
@@ -62,7 +63,9 @@ impl Taken {
     }
 }
 
-const BUILT_IN: [&str; 7] = ["caller", "players", "now", "rank", "total", "place", "item"];
+const BUILT_IN: [&str; 8] = [
+    "caller", "players", "now", "random", "rank", "total", "place", "item",
+];
 const OPERATORS: [&str; 20] = [
     "text", "view", "look", "each", "count", "sum", "if", "first", "pick", "nth", "plus", "minus",
     "times", "over", "least", "most", "join", "online", "time", "ask",

@@ -23,4 +23,8 @@ impl house::Handler for Call<'_> {
         let common = &self.state.ranking.common_data;
         Ok(common.get(&(pid, 0)).cloned().unwrap_or_default())
     }
+
+    fn get_file(&mut self, data_id: u64) -> Result<(String, u32, Vec<u8>), u32> {
+        self.file(data_id)
+    }
 }

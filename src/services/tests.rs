@@ -1,3 +1,4 @@
+mod courses;
 mod described;
 
 use std::sync::Arc;

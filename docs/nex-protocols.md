@@ -31,5 +31,5 @@ Every protocol in `nex-proto/` is generated; this is which of them the server an
 | `matchmaking_mk8d`, `ranking_mk8d` | Mario Kart 8 Deluxe | tournaments (search objects, competitions, favourites), competition scores, score packs | `get_team_participants`, `find_community_by_owner`, `execute_delete_score_job` (no parameters in the definitions) |
 | `matchmaking_mhxx` | Monster Hunter Generations Ultimate | friends as the room's players, communities by owner | |
 | `matchmaking_eagle`, `ranking2_eagle` | Nintendo Switch Sports | rounds and stats, the player's own estimated rank | event points (no parameters in the definitions); other games on the same library are not listed yet |
-| `datastore_smm2` | Super Mario Maker 2 | no | a course world of its own (about 80 methods) |
+| `datastore_smm2` | Super Mario Maker 2 | makers, courses with their files, plays, votes, comments, searches and rankings, endless runs, versus ratings, notifications, super worlds; all kept | Ninji Speedruns (there are no event courses, so every list is empty), clothes given out by the server, reports (accepted and not stored), replays (accepted, never served) |
 | `matchmaking_mk8`, `ranking_mk8`, `datastore_smm`, `datastore_miitopia_3ds` | Wii U and 3DS games | no | not Switch |

@@ -178,6 +178,7 @@ enum Verb {
     Make(Put),
     Change(Put, bool),
     Drop(Put),
+    Do(Vec<Step>),
     For(Box<Select>, Vec<Step>),
     To(MethodDescriptor, Fields),
     Let(Vec<(String, Expr)>),

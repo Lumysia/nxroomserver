@@ -60,17 +60,20 @@ A call is one step written in place, or several in `steps`, and then a `reply` t
 | `change` | Changes a record | `at` unless it is known already, `from`, `missing = true` to make it when it is not there |
 | `drop` | Removes a record, or all that match | `at`, or `where` and `under` |
 | `for` | Runs the steps in `do` for every item | the keys of a list, below |
+| `do` | Runs a list of steps as one, usually with a `when` or a shared list | |
 | `to` | Calls a method, whose answer is then `answer` | `with` |
 | `let` | Gives values a name | |
 | `refuse` | Ends the call with an error | |
 
 `make` and `change` take `set`, `init` (only when unset), `add`, `least`, `most`, `push` (when not in the list yet) and `pull`, each a table of fields. `{ at = .., by = .. }` as a value means one place of a list, or one key of a map. All values are worked out before any is written. With `from`, the fields the server gives out (`id`, `owner`, `code`, `made`) stay as they are.
 
+Steps that several calls share are written once as `[[steps.<name>]]`; `do = "<name>"` stands for them, and they are read as if written in that place, so they see the names given before.
+
 Any step can have `when`, a condition, and `else`, the error when what it needs is not there; without `else` it is passed over. `own` is the error for a player who did not make the record. An error is a name (`"access denied"`, `"invalid argument"`, `"not implemented"`, `"object not found"`) or a number.
 
 ## Values
 
-A text is a path: `request.param.id`, `cup.owner`, `answer.gid`, `cup.attributes.0`. `caller` is the asking player, `players` the others in the room, `now` the time. A record also has `@key` (`@key.1` for its second part), `@maker` and `@order`. A table is one of these, or the fields of the structure that is wanted there (inside `fields` when a field is named like one of these words):
+A text is a path: `request.param.id`, `cup.owner`, `answer.gid`, `cup.attributes.0`. `caller` is the asking player, `players` the others in the room, `now` the time, `random` a new number each time (as a `sort` it shuffles). A record also has `@key` (`@key.1` for its second part), `@maker` and `@order`. A table is one of these, or the fields of the structure that is wanted there (inside `fields` when a field is named like one of these words):
 
 | Word | Value |
 |---|---|
@@ -87,7 +90,9 @@ A text is a path: `request.param.id`, `cup.owner`, `answer.gid`, `cup.attributes
 | `online` | Whether a player is in the room |
 | `time` | A time from now, such as `"-7d"` |
 | `ask`, `with`, `show`, `other` | The answer of another method |
-| `view` | A value from `[views.<name>]` (`message`, `fields`) that several calls share |
+| `view` | A value from `[views.<name>]` (`message` and `fields`, or a `value`) that several calls share |
+
+A structure with later revisions is sent as its first one unless its `revision` field says otherwise. A map is a list of `{ key = .., value = .. }`. The files of a course or a picture are DataStore objects: `datastore.prepare_post_object` hands out the upload form, and `house.get_file` says where a finished one is read. A method inherited from a shared protocol is written under the shared file, as `[calls.datastore.delete_object]`.
 
 A list (`each`, `count`, `sum`, `for`, `every`) takes `under` (a known record's kind, or the first parts of the key), `ids` (these, in this order), `where`, `sort` (a value, `{ down = value }`, or a list of them), `reverse` (a condition), `range` (an offset and a size from the request), `limit` and `as` (its name for the item, `item` or the kind otherwise). Records come oldest first. Inside, `place` counts from 0 before anything is left out, `rank` from 1 after sorting, and `total` is the number before `range`.
 

@@ -33,6 +33,7 @@ impl<'a> Run<'a> {
                 let answer = answer.map_err(|code| step.refusal.unwrap_or(code))?;
                 self.bind("answer", Bound::Value(Value::Message(answer)));
             }
+            Verb::Do(steps) => self.steps(steps)?,
             Verb::For(select, steps) => {
                 let mark = self.mark();
                 let (found, _) = self.select(select);
@@ -343,7 +344,12 @@ fn apply_at(
     if index >= LONGEST {
         return;
     }
-    let empty = one(Value::U32(0), &kind);
+    let empty = match &kind {
+        prost_reflect::Kind::Message(message) => {
+            Some(Value::Message(DynamicMessage::new(message.clone())))
+        }
+        plain => one(Value::U32(0), plain),
+    };
     while let Some(empty) = empty.as_ref().filter(|_| items.len() <= index) {
         items.push(empty.clone());
     }

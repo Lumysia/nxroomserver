@@ -14,7 +14,7 @@
 - `Appconfig/PullModifiedApplicationConfig`, `GlobalCounterService/BatchUpdateCounts` and `ugcstore.v1.Screening/CreateDocumentReport` are answered "unimplemented". Their names are in Super Mario Party Jamboree (the first) and Splatoon 3 (the others), but the messages are not, so neither build can call them and nothing states their layout.
 - NEX invitations are not announced to the invited player, only listed when asked.
 - A room's messages, account custom data and block lists end with the room.
-- Super Mario Maker 2's DataStore protocol is generated and unanswered.
+- Super Mario Maker 2's DataStore protocol is answered from public notes and has not met the game. What this server decides for itself: a course's difficulty (from 20 attempts on, by clear rate: 30% easy, 10% normal, 2% expert, below that super expert), the versus points (a win 60, a loss 20 off, leaving 50 off, 0 to 8000) and what earns maker points besides likes.
 - NEX DataStore has no size limit per object beyond the listener's 64 MB, and expired objects are only dropped when a new one is posted.
 - The log tells a stream's opening, not an error sent inside it: a watch refused in the stream reads `-> ok`.
 - An NPLN search nobody joins stays `SEARCHING` until the player cancels; whether the real service ends it as timed out, and after how long, is not known.

@@ -52,7 +52,13 @@ fn read(text: &str) -> Result<Plans, String> {
         Some(toml::Value::Table(table)) => table,
         _ => toml::Table::new(),
     };
-    Plans::read(&Here(0), part("records"), part("views"), part("calls"))
+    Plans::read(
+        &Here(0),
+        part("records"),
+        part("views"),
+        part("steps"),
+        part("calls"),
+    )
 }
 
 struct Game {
