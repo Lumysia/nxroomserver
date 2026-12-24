@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- Splatoon 3's own services (`nn.npln.toyohr.v1`) are answered: the stage rotations, Salmon Run shifts and season, the cloud save, power and rank records, lockers and drawings, replay and scenario codes, lobby messages and player reports. No Splatfest runs. A new player's save starts with rank 3 and the weapon licence, so that private battles and Salmon Run are open in a room too small for the regular ones. Checked against public notes and with made-up data, not yet tried with the game. Embedders: saves, shared documents and tags are kept records under `npln/described/` and `npln/ugc/`; nothing to do when kept records are stored.
+- Pokémon Legends: Z-A's competitions (`nn.npln.ikaros.v1`) are answered like Scarlet and Violet's. Not yet tried.
+- An NPLN error carries the `NError` detail the real service adds, and arrives after the reply's headers; every NPLN reply says its kind in `npln-grpc-type`. A game's error dialog can now show the exact number. Nothing to do.
+
 ## 0.11.1
 
 - Animal Crossing: New Horizons gets a sign-in token that fits its 128-byte buffer, and the fields it requires after changing a user or uploading a profile; with either wrong the game stops with 2219-0021. Checked against what the game reads, not yet tried past registering an island. Nothing to do.

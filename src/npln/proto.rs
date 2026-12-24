@@ -54,6 +54,11 @@ pub mod nn {
                 tonic::include_proto!("nn.npln.matchmaking.v1");
             }
         }
+        pub mod ikaros {
+            pub mod v1 {
+                tonic::include_proto!("nn.npln.ikaros.v1");
+            }
+        }
         pub mod messaging {
             pub mod v1 {
                 tonic::include_proto!("nn.npln.messaging.v1");

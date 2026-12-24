@@ -1,10 +1,12 @@
 use prost_reflect::{DynamicMessage, ReflectMessage, Value};
+use sha1_smol::Sha1;
 use toml::Table;
 use tonic::Status;
 
 use super::calls::{Outcome, Run, asked, bad, missing};
 use super::description::label;
 use super::records::{Record, Store, parent_of};
+use super::words::Word;
 use super::{fields, matching};
 
 fn digits(count: usize) -> String {
@@ -35,11 +37,9 @@ impl Run<'_> {
         set: &Table,
     ) -> Result<String, Status> {
         let kind = self.title.kind(kind_name);
+        let scope = self.scope();
         let user = self.who.user();
-        let signed = || {
-            user.clone()
-                .ok_or_else(|| Status::unauthenticated("no valid access token"))
-        };
+        let signed = || self.signed();
         let parent = match (parent, kind.parent.as_deref()) {
             ("", Some("tenant")) => self.who.tenant(),
             ("", Some("user")) => self.who.user_name(&signed()?),
@@ -72,9 +72,14 @@ impl Run<'_> {
             return Err(missing(holder));
         }
         let fresh = self.store.get(kind_name, &name).is_none();
+        if !fresh && self.call.strict {
+            let what = label(kind_name);
+            return Err(Status::already_exists(format!("the {what} exists")));
+        }
         message.set_field_by_name("name", Value::String(name.clone()));
-        fields::fill(&mut message, &kind.defaults).map_err(bad)?;
-        fields::assign(&mut message, set, Some(self.request)).map_err(bad)?;
+        fields::fill(&scope, &mut message, &kind.defaults).map_err(bad)?;
+        fields::assign(&scope, &mut message, set).map_err(bad)?;
+        fields::raise(&scope, &mut message, &self.call.floor).map_err(bad)?;
         if let Some(code) = &kind.code
             && fields::text(&message, &code.field).is_empty()
         {
@@ -83,7 +88,7 @@ impl Run<'_> {
                 !all.any(|r| fields::text(&r.message, &code.field) == *made)
             });
             let made = unused.unwrap_or_default();
-            message.set_field_by_name(&code.field, Value::String(made));
+            fields::put(&mut message, &code.field, Value::String(made)).map_err(bad)?;
         }
         Store::stamp(&mut message, &kind.stamp.create);
         self.store.touch(kind, &mut message);
@@ -101,6 +106,24 @@ impl Run<'_> {
             })?;
         }
         Ok(name)
+    }
+
+    fn keyed(&self) -> String {
+        let scope = self.scope();
+        let parts = self
+            .call
+            .key
+            .iter()
+            .map(|path| match scope.word(&format!("request.{path}")) {
+                Some(Ok(Some(Word::Value(Value::List(items))))) => {
+                    let mut names: Vec<_> = items.iter().map(|i| format!("{i:?}")).collect();
+                    names.sort();
+                    names.join(",")
+                }
+                _ => scope.string(path),
+            });
+        let key: Vec<String> = parts.collect();
+        Sha1::from(key.join("|")).digest().to_string()[..16].to_string()
     }
 
     pub(super) fn create_each(&mut self) -> Result<Outcome, Status> {
@@ -123,7 +146,10 @@ impl Run<'_> {
                 given => given,
             };
             let parent = own(Some(call.parent.as_deref().unwrap_or("parent")));
-            let id = own(call.id.as_deref());
+            let id = match call.key.is_empty() {
+                true => own(call.id.as_deref()),
+                false => self.keyed(),
+            };
             names.push(self.create(
                 &call.record,
                 message,
@@ -245,9 +271,10 @@ impl Run<'_> {
                 label(&call.record)
             )));
         }
-        let request = self.request;
+        let scope = self.scope();
         self.edit(&call.record, &name, |m| {
-            fields::assign(m, &call.set, Some(request))
+            fields::assign(&scope, m, &call.set)?;
+            fields::raise(&scope, m, &call.floor)
         })?;
         for (child, table) in &call.children {
             let kind = self.title.kind(child);
@@ -255,7 +282,7 @@ impl Run<'_> {
                 .store
                 .names(child, |member, _| parent_of(kind, member) == name);
             for member in under {
-                self.edit(child, &member, |m| fields::assign(m, table, Some(request)))?;
+                self.edit(child, &member, |m| fields::assign(&scope, m, table))?;
             }
         }
         matching::settle(self.title, self.store, self.who, &call.record, &name);
@@ -273,7 +300,7 @@ impl Run<'_> {
             None => return Ok(Outcome::default()),
             Some(held)
                 if !call.unless.is_empty()
-                    && fields::matches(&held.message, &call.unless, Some(self.request)) =>
+                    && fields::matches(&self.scope(), &held.message, &call.unless) =>
             {
                 let what = label(&call.record);
                 return Err(Status::failed_precondition(format!(

@@ -23,16 +23,32 @@ service CloudSave {
   rpc WriteSaveRecord (WriteSaveRecordRequest) returns (WriteSaveRecordResponse);
 }
 
+service CoopScenario {
+  rpc RegisterDocument (CoopScenarioRegisterDocumentRequest) returns (CoopScenarioRegisterDocumentResponse);
+  rpc ResolveCoopScenarioCode (ResolveCoopScenarioCodeRequest) returns (ResolveCoopScenarioCodeResponse);
+}
+
 service FestService {
   rpc CreateFestEntry (CreateFestEntryRequest) returns (FestEntry);
   rpc GetFestDecryptionKey (GetFestDecryptionKeyRequest) returns (FestDecryptionKey);
   rpc GetFestEntry (GetFestEntryRequest) returns (FestEntry);
   rpc GetFestResult (GetFestResultRequest) returns (FestResult);
+  rpc SelectFestBreakingNews (SelectFestBreakingNewsRequest) returns (SelectFestBreakingNewsResponse);
   rpc SelectFestSchedule (SelectFestScheduleRequest) returns (SelectFestScheduleResponse);
 }
 
 service GameRecord {
+  rpc CreateBankaraChallenge (CreateBankaraChallengeRequest) returns (BankaraChallenge);
+  rpc CreateFestPowerMeasurement (CreateFestPowerMeasurementRequest) returns (FestPowerMeasurement);
+  rpc GetTag (GetTagRequest) returns (GetTagResponse);
   rpc InitializeAttributes (InitializeAttributesRequest) returns (InitializeAttributesResponse);
+  rpc InitializeTag (InitializeTagRequest) returns (InitializeTagResponse);
+  rpc PrepareBankaraPowerMeasurement (PrepareBankaraPowerMeasurementRequest) returns (PrepareBankaraPowerMeasurementResponse);
+  rpc PrepareLeaguePowerMeasurement (PrepareLeaguePowerMeasurementRequest) returns (PrepareLeaguePowerMeasurementResponse);
+  rpc PrepareTag (PrepareTagRequest) returns (PrepareTagResponse);
+  rpc PrepareWeaponPowerMeasurement (PrepareWeaponPowerMeasurementRequest) returns (PrepareWeaponPowerMeasurementResponse);
+  rpc ResetUdemae (ResetUdemaeRequest) returns (ResetUdemaeResponse);
+  rpc SelectTags (SelectTagsRequest) returns (SelectTagsResponse);
 }
 
 service LobbyMessaging {
@@ -47,6 +63,12 @@ service Locker {
   rpc SelectDocuments (SelectDocumentsRequest) returns (SelectDocumentsResponse);
 }
 
+service Replay {
+  rpc FulfillReservations (FulfillReservationsRequest) returns (FulfillReservationsResponse);
+  rpc RegisterDocument (ReplayRegisterDocumentRequest) returns (ReplayRegisterDocumentResponse);
+  rpc ResolveReplayCode (ResolveReplayCodeRequest) returns (ResolveReplayCodeResponse);
+}
+
 service Schedule {
   rpc SelectCoopSchedules (SelectCoopSchedulesRequest) returns (SelectCoopSchedulesResponse);
   rpc SelectLeagueSchedules (SelectLeagueSchedulesRequest) returns (SelectLeagueSchedulesResponse);
@@ -59,6 +81,22 @@ service UserScreening {
   rpc CreateReport (CreateReportRequest) returns (Report);
   rpc GetViolation (GetViolationRequest) returns (GetViolationResponse);
   rpc SelectSnapshot (SelectSnapshotRequest) returns (SelectSnapshotResponse);
+}
+
+message BankaraChallenge {
+  string name = 1;
+  .nn.npln.common.MapValue fields = 2;
+  .google.protobuf.Timestamp create_time = 3;
+  .google.protobuf.Timestamp update_time = 4;
+  string document = 5;
+}
+
+message BankaraPowerMeasurement {
+  string name = 1;
+  .nn.npln.common.MapValue fields = 2;
+  .google.protobuf.Timestamp create_time = 3;
+  .google.protobuf.Timestamp update_time = 4;
+  string document = 5;
 }
 
 message BankaraSettings {
@@ -87,7 +125,31 @@ message ChangeUserNameResponse {
   .google.protobuf.Timestamp timestamp2 = 3;
 }
 
+message CoopScenarioCode {
+  string name = 1;
+}
+
+message CoopScenarioRegisterDocumentRequest {
+  string name = 1;
+}
+
+message CoopScenarioRegisterDocumentResponse {
+  CoopScenarioCode code = 1;
+}
+
 message CoopSchedule {
+  message BigRun {
+    int32 field_1 = 1;
+    int32 stage = 2;
+    string boss = 3;
+    repeated int64 main_weapons = 4 [packed = true];
+    int32 kuma_weapon = 5;
+    string reward_type = 6;
+    int32 reward_gear_id = 7;
+    repeated int64 rewards = 8 [packed = true];
+    .nn.npln.common.MapValue attributes = 9;
+  }
+
   message Normal {
     int32 stage = 1;
     string boss = 2;
@@ -98,19 +160,42 @@ message CoopSchedule {
     .nn.npln.common.MapValue attributes = 7;
   }
 
+  message TeamContest {
+    int32 field_1 = 1;
+    int32 stage = 2;
+    string boss = 3;
+    repeated int64 main_weapons = 4 [packed = true];
+    int32 kuma_weapon = 5;
+    repeated int64 field_6 = 6 [packed = true];
+    repeated int64 rewards = 7 [packed = true];
+    .nn.npln.common.MapValue attributes = 8;
+  }
+
   string name = 1;
   int32 field_2 = 2;
   string schedule_set_id = 3;
   .google.protobuf.Timestamp start_time = 4;
   .google.protobuf.Timestamp end_time = 5;
   CoopSchedule.Normal normal = 6;
+  CoopSchedule.BigRun big_run = 7;
+  CoopSchedule.TeamContest team_contest = 8;
   string shift_id = 9;
   .google.protobuf.Timestamp timestamp = 10;
+}
+
+message CreateBankaraChallengeRequest {
+  string parent = 1;
+  BankaraChallenge bankara_challenge = 2;
 }
 
 message CreateFestEntryRequest {
   string parent = 1;
   FestEntry fest_entry = 2;
+}
+
+message CreateFestPowerMeasurementRequest {
+  string parent = 1;
+  FestPowerMeasurement fest_power_measurement = 2;
 }
 
 message CreateReportRequest {
@@ -130,6 +215,18 @@ message DeleteSaveRecordRequest {
 
 message DeleteSaveRecordResponse {}
 
+message FestBreakingNews {
+  string name = 1;
+  repeated string field_2 = 2;
+  repeated string field_3 = 3;
+  string field_4 = 4;
+  string field_5 = 5;
+  .nn.npln.common.MapValue field_6 = 6;
+  .nn.npln.common.MapValue field_7 = 7;
+  .nn.npln.common.MapValue field_8 = 8;
+  .nn.npln.common.MapValue field_9 = 9;
+}
+
 message FestDecryptionKey {
   string name = 1;
   string notice_key = 2;
@@ -145,6 +242,14 @@ message FestEntry {
   string name = 1;
   string fest_team = 2;
   string fest_region = 3;
+}
+
+message FestPowerMeasurement {
+  string name = 1;
+  .nn.npln.common.MapValue fields = 2;
+  .google.protobuf.Timestamp create_time = 3;
+  .google.protobuf.Timestamp update_time = 4;
+  string document = 5;
 }
 
 message FestPublishment {
@@ -191,6 +296,16 @@ message FestTimetable {
   .google.protobuf.Timestamp close_time = 5;
 }
 
+message FulfillReservationsRequest {
+  string user = 1;
+  .google.protobuf.Timestamp last_fulfill_time = 2;
+}
+
+message FulfillReservationsResponse {
+  repeated .nn.npln.ugcstore.v1.Document documents = 1;
+  .google.protobuf.Timestamp timestamp = 2;
+}
+
 message GetFestDecryptionKeyRequest {
   string name = 1;
   bool show_all_keys = 2;
@@ -207,6 +322,12 @@ message GetFestResultRequest {
 message GetSaveRecordRequest {
   string name = 1;
 }
+
+message GetTagRequest {
+  string name = 1;
+}
+
+message GetTagResponse {}
 
 message GetViolationRequest {
   string name = 1;
@@ -295,9 +416,26 @@ message InitializeAttributesResponse {
   string document = 2;
 }
 
+message InitializeTagRequest {
+  string tenant = 1;
+  repeated string users = 2;
+  string league_schedule = 3;
+  int32 game_rule = 4;
+}
+
+message InitializeTagResponse {}
+
 message KeepAlive {
   .google.protobuf.Duration idle_timeout = 1;
   string message_resume_token = 2;
+}
+
+message LeaguePowerMeasurement {
+  string name = 1;
+  .nn.npln.common.MapValue fields = 2;
+  .google.protobuf.Timestamp create_time = 3;
+  .google.protobuf.Timestamp update_time = 4;
+  string document = 5;
 }
 
 message LeagueSchedule {
@@ -344,6 +482,45 @@ message OverallResult {
   .nn.npln.common.MapValue weights = 3;
 }
 
+message PrepareBankaraPowerMeasurementRequest {
+  string parent = 1;
+  string tag = 2;
+  int32 rule = 3;
+}
+
+message PrepareBankaraPowerMeasurementResponse {
+  BankaraPowerMeasurement measurement = 1;
+}
+
+message PrepareLeaguePowerMeasurementRequest {
+  string parent = 1;
+  string tag = 2;
+  int32 rule = 3;
+  string league_schedule = 4;
+}
+
+message PrepareLeaguePowerMeasurementResponse {
+  LeaguePowerMeasurement measurement = 1;
+}
+
+message PrepareTagRequest {
+  string tenant = 1;
+  repeated string users = 2;
+}
+
+message PrepareTagResponse {
+  Tag tag = 1;
+}
+
+message PrepareWeaponPowerMeasurementRequest {
+  string user = 1;
+  int32 weapon_id = 2;
+}
+
+message PrepareWeaponPowerMeasurementResponse {
+  WeaponPowerMeasurement measurement = 1;
+}
+
 message ReceivedMessage {
   MessageBody message_body = 1;
   string sender_user = 2;
@@ -370,6 +547,20 @@ message RegularSettings {
   .nn.npln.common.MapValue attributes = 2;
 }
 
+message ReplayCode {
+  string name = 1;
+  string document = 2;
+  .google.protobuf.Timestamp timestamp = 3;
+}
+
+message ReplayRegisterDocumentRequest {
+  string name = 1;
+}
+
+message ReplayRegisterDocumentResponse {
+  ReplayCode code = 1;
+}
+
 message Report {
   string name = 1;
   string category = 2;
@@ -380,6 +571,33 @@ message Report {
   double weight = 7;
   .nn.npln.common.MapValue context = 8;
   string screening_target_type = 9;
+}
+
+message ResetUdemaeRequest {
+  string user = 1;
+  int32 season_id = 2;
+}
+
+message ResetUdemaeResponse {
+  int32 udemae = 1;
+  .nn.npln.common.MapValue attributes = 2;
+  string document = 3;
+}
+
+message ResolveCoopScenarioCodeRequest {
+  string name = 1;
+}
+
+message ResolveCoopScenarioCodeResponse {
+  .nn.npln.ugcstore.v1.Document document = 1;
+}
+
+message ResolveReplayCodeRequest {
+  string name = 1;
+}
+
+message ResolveReplayCodeResponse {
+  .nn.npln.ugcstore.v1.Document document = 1;
 }
 
 message SaveRecord {
@@ -419,6 +637,15 @@ message SelectDocumentsRequest {
 
 message SelectDocumentsResponse {
   repeated .nn.npln.ugcstore.v1.Document documents = 1;
+}
+
+message SelectFestBreakingNewsRequest {
+  string parent = 1;
+  string region = 2;
+}
+
+message SelectFestBreakingNewsResponse {
+  repeated FestBreakingNews breaking_news = 1;
 }
 
 message SelectFestScheduleRequest {
@@ -465,6 +692,15 @@ message SelectSnapshotResponse {
   string language = 3;
 }
 
+message SelectTagsRequest {
+  string tenant = 1;
+  string user = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message SelectTagsResponse {}
+
 message SelectVsParamsRequest {
   string target = 1;
   string etag = 2;
@@ -503,6 +739,12 @@ message SendMessageRequest {
   MessageBody message_body = 3;
 }
 
+message Tag {
+  string name = 1;
+  repeated string users = 2;
+  string league_schedule = 3;
+}
+
 message ValidateSaveRecordRequest {
   string name = 1;
   .google.protobuf.Timestamp update_time = 2;
@@ -527,6 +769,14 @@ message VsSchedule {
   XSettings x_settings = 6;
   LeagueSettings league_settings = 7;
   string schedule_set_id = 8;
+}
+
+message WeaponPowerMeasurement {
+  string name = 1;
+  .nn.npln.common.MapValue fields = 2;
+  .google.protobuf.Timestamp create_time = 3;
+  .google.protobuf.Timestamp update_time = 4;
+  string document = 5;
 }
 
 message WriteSaveRecordRequest {

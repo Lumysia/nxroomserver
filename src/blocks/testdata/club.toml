@@ -1,4 +1,4 @@
-package = "made.club.v1"
+packages = ["made.club.v1"]
 
 [records.club]
 message = "Club"

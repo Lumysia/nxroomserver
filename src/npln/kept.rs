@@ -1,6 +1,7 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use prost::Message;
+use prost_reflect::DynamicMessage;
 
 use super::call::Caller;
 use super::proto::nn::npln::leaderboard::v1::{Holder, Score};
@@ -8,6 +9,7 @@ use super::proto::nn::npln::ugcstore::v1::{Document, DocumentShortAlias, SetAtta
 use super::services::State;
 use super::services::ugcstore::Attachment;
 use super::{Npln, timestamp};
+use crate::blocks::Described;
 use crate::kept::{Entries, Entry, Record};
 
 pub const PART: &str = "npln/";
@@ -17,6 +19,7 @@ pub const SCORES: &str = "npln/leaderboard/scores/";
 const UGC: &str = "npln/ugc/";
 const DOCUMENTS: &str = "npln/ugc/documents/";
 const ALIASES: &str = "npln/ugc/aliases/";
+const DESCRIBED: &str = "npln/described/";
 const ATTACHMENTS: &str = "npln/ugc/attachments/";
 
 pub fn named_user(name: &str) -> Option<&str> {
@@ -88,6 +91,48 @@ impl State {
             (format!("{ALIASES}{code}"), entry)
         });
         documents.chain(attachments).chain(aliases).collect()
+    }
+
+    fn kept_records(&self, title: &Described) -> Entries {
+        let kinds = title.description.records.iter().filter(|(_, k)| k.kept);
+        let store = self.described.get(&title.package);
+        let all = kinds.flat_map(|(kind, _)| {
+            let records = store.into_iter().flat_map(move |store| store.all(kind));
+            records.map(move |record| (kind, record))
+        });
+        let entries = all.map(|(kind, record)| {
+            let owner = record.maker.as_deref();
+            let entry = Entry {
+                owner: self.account_of(owner),
+                value: record.message.encode_to_vec(),
+            };
+            let name = crate::blocks::name_of(&record.message);
+            (format!("{DESCRIBED}{}/{kind}/{name}", title.package), entry)
+        });
+        entries.collect()
+    }
+
+    fn take_record(&mut self, all: &[Described], key: &str, value: Option<&[u8]>) -> Option<()> {
+        let (package, rest) = key.split_once('/')?;
+        let (kind, name) = rest.split_once('/')?;
+        let title = all.iter().find(|t| t.package == package)?;
+        title.description.records.get(kind).filter(|k| k.kept)?;
+        let store = self.described.entry(package.to_string()).or_default();
+        match value {
+            Some(bytes) => {
+                let message = DynamicMessage::decode(title.message(kind), bytes).ok()?;
+                let maker = named_user(name).or_else(|| {
+                    let own = title.kind(kind).id.is_some();
+                    own.then(|| super::call::last(name))
+                });
+                let maker = maker.map(str::to_string);
+                store.insert(kind, crate::blocks::records::Record { message, maker });
+            }
+            None => {
+                store.remove(kind, name);
+            }
+        }
+        Some(())
     }
 
     fn take(&mut self, key: &str, value: Option<&[u8]>) -> Option<()> {
@@ -170,9 +215,23 @@ impl Npln {
         self.keeper.settle(UGC, state.kept_ugc(), writer);
     }
 
+    pub fn keep_records(&self, caller: &Caller, title: &Described) {
+        if title.description.records.values().any(|kind| kind.kept) {
+            let state = self.state();
+            let writer = state.account_of(caller.user_id().ok());
+            let part = format!("{DESCRIBED}{}/", title.package);
+            self.keeper.settle(&part, state.kept_records(title), writer);
+        }
+    }
+
     pub fn take(&self, record: &Record) -> bool {
         let mut state = self.state();
-        let taken = state.take(&record.key, record.value.as_deref()).is_some();
+        let value = record.value.as_deref();
+        let taken = match record.key.strip_prefix(DESCRIBED) {
+            Some(key) => state.take_record(&self.described, key, value),
+            None => state.take(&record.key, value),
+        };
+        let taken = taken.is_some();
         if taken {
             self.keeper.remember(record);
         }

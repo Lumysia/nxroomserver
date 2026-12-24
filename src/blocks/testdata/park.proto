@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package made.park.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "proto/common/value.proto";
+import "proto/ugcstore/v1/ugcstore.proto";
+
+service ParkService {
+  rpc Program(ProgramRequest) returns (ProgramReply);
+  rpc Tickets(Named) returns (Reply);
+  rpc StartTrip(StartTripRequest) returns (Trip);
+  rpc Team(TeamRequest) returns (Trip);
+  rpc OpenPass(OpenPassRequest) returns (Reply);
+  rpc FindDrawing(Named) returns (Reply);
+  rpc LikeDrawing(Named) returns (Reply);
+  rpc ShowDrawings(ShowRequest) returns (ShowReply);
+  rpc ShareDrawing(Named) returns (Reply);
+  rpc OpenShared(Named) returns (Reply);
+  rpc Wave(WaveRequest) returns (Reply);
+  rpc Listen(ListenRequest) returns (stream Heard);
+}
+
+message Named {
+  string name = 1;
+}
+
+message Reply {
+  string name = 1;
+  .nn.npln.common.MapValue fields = 2;
+  .nn.npln.ugcstore.v1.Document document = 3;
+}
+
+message ProgramRequest {
+  string gate = 1;
+  .google.protobuf.Timestamp at = 2;
+}
+
+message Show {
+  string name = 1;
+  .google.protobuf.Timestamp start = 2;
+  .google.protobuf.Timestamp end = 3;
+  repeated int32 stages = 4;
+}
+
+message ProgramReply {
+  repeated Show shows = 1;
+  string etag = 2;
+}
+
+message Trip {
+  string name = 1;
+  .nn.npln.common.MapValue bag = 2;
+  repeated string friends = 3;
+}
+
+message StartTripRequest {
+  Trip trip = 1;
+}
+
+message TeamRequest {
+  repeated string friends = 1;
+}
+
+message OpenPassRequest {
+  message Ride {
+    int32 height = 1;
+  }
+  message Visit {}
+  Ride ride = 1;
+  Visit visit = 2;
+}
+
+message ShowRequest {
+  string kind = 1;
+  .nn.npln.common.MapValue params = 2;
+}
+
+message ShowReply {
+  repeated .nn.npln.ugcstore.v1.Document documents = 1;
+}
+
+message WaveRequest {
+  repeated string friends = 1;
+  string text = 2;
+}
+
+message ListenRequest {
+  string place = 1;
+  string token = 2;
+}
+
+message Post {
+  string from = 1;
+  string text = 2;
+  string token = 3;
+}
+
+message Quiet {
+  string token = 1;
+  .google.protobuf.Duration length = 2;
+}
+
+message Heard {
+  oneof news {
+    Post post = 1;
+    Quiet quiet = 2;
+  }
+}

@@ -1,11 +1,14 @@
 use std::cell::Cell;
 
-use prost_reflect::{DescriptorPool, DynamicMessage, Value};
+use prost_reflect::{DescriptorPool, DynamicMessage, MethodDescriptor, Value};
 use tonic::Code;
 
-use super::{Described, Look, Names, Store, calls, fields};
+use super::words::Scope;
+use super::{Asked, Described, Look, Names, Store, calls, fields};
+use crate::npln::services::ugcstore;
 
 const CLUB: &str = include_str!("../testdata/club.toml");
+const PARK: &str = include_str!("../testdata/park.toml");
 const TENANT: &str = "tenants/t-made";
 
 struct Player {
@@ -46,19 +49,36 @@ impl Names for Player {
 
 fn pool() -> DescriptorPool {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/src/blocks/testdata");
-    let files = protox::compile(["club.proto"], [folder]).unwrap();
+    let npln = concat!(env!("CARGO_MANIFEST_DIR"), "/npln-proto");
+    let files = protox::compile(["club.proto", "park.proto"], [folder, npln]).unwrap();
     DescriptorPool::from_file_descriptor_set(files).unwrap()
 }
 
 struct Game {
     title: Described,
     store: Store,
+    documents: ugcstore::Store,
+}
+
+fn described(text: &str) -> Result<Described, String> {
+    Ok(Described::read(text, &pool())?.remove(0))
+}
+
+fn request(method: &MethodDescriptor, text: &str) -> DynamicMessage {
+    let mut message = DynamicMessage::new(method.input());
+    fields::assign(&Scope::default(), &mut message, &text.parse().unwrap()).unwrap();
+    message
 }
 
 fn game() -> Game {
+    game_of(CLUB)
+}
+
+fn game_of(text: &str) -> Game {
     Game {
-        title: Described::new(CLUB, pool()).unwrap(),
+        title: described(text).unwrap(),
         store: Store::default(),
+        documents: Default::default(),
     }
 }
 
@@ -69,13 +89,30 @@ impl Game {
         method: &str,
         request: &str,
     ) -> Result<DynamicMessage, tonic::Status> {
-        let (method, call) = self
+        let (method, _) = self
             .title
             .method("made.club.v1.ClubService", method)
             .unwrap();
-        let mut message = DynamicMessage::new(method.input());
-        fields::assign(&mut message, &request.parse().unwrap(), None).unwrap();
-        calls::run(&self.title, &mut self.store, who, &method, call, &message)
+        let message = self::request(&method, request);
+        self.send(who, &method, &message)
+    }
+
+    fn send(
+        &mut self,
+        who: &Player,
+        method: &MethodDescriptor,
+        request: &DynamicMessage,
+    ) -> Result<DynamicMessage, tonic::Status> {
+        let service = method.parent_service();
+        let found = self.title.method(service.full_name(), method.name());
+        let asked = Asked {
+            title: &self.title,
+            who,
+            method,
+            call: found.unwrap().1,
+            request,
+        };
+        calls::run(&asked, &mut self.store, &mut self.documents)
     }
 
     fn look(
@@ -91,15 +128,14 @@ impl Game {
             .unwrap();
         let mut message = DynamicMessage::new(method.input());
         message.set_field_by_name("name", Value::String(name.into()));
-        calls::look(
-            &self.title,
-            &mut self.store,
+        let asked = Asked {
+            title: &self.title,
             who,
-            &method,
+            method: &method,
             call,
-            &message,
-            seen,
-        )
+            request: &message,
+        };
+        calls::look(&asked, &mut self.store, &mut self.documents, seen)
     }
 
     fn open(&mut self, who: &Player) -> (String, String) {
@@ -128,6 +164,7 @@ fn flag(message: &DynamicMessage, path: &str) -> bool {
     fields::get(message, path) == Some(Value::Bool(true))
 }
 
+mod parks;
 mod rules;
 
 fn named(name: &str) -> String {
@@ -136,15 +173,12 @@ fn named(name: &str) -> String {
 
 #[test]
 fn the_bundled_descriptions_fit_their_services() {
-    assert_eq!(
-        crate::npln::described::bundled().len(),
-        crate::titles::DESCRIPTIONS.len()
-    );
+    assert_eq!(crate::npln::described::bundled().len(), 3);
 }
 
 #[test]
 fn a_description_that_does_not_fit_is_refused_with_the_place() {
-    let refused = |text: String| Described::new(&text, pool()).err().unwrap();
+    let refused = |text: String| described(&text).err().unwrap();
     assert_eq!(
         refused(CLUB.replace("GetClub = { do = \"get\", record = \"club\" }\n", "")),
         "calls.ClubService.GetClub: not described"
@@ -213,12 +247,11 @@ fn records_are_made_read_changed_and_removed_by_name() {
     );
 
     let whole = "club = { name = \"tenants/t-made/clubs/owls\", motto = \"whoo\", seats = 9, code = \"0\" }";
-    let (method, call) = game
+    let (method, _) = game
         .title
         .method("made.club.v1.ClubService", "UpdateClub")
         .unwrap();
-    let mut request = DynamicMessage::new(method.input());
-    fields::assign(&mut request, &whole.parse().unwrap(), None).unwrap();
+    let mut request = request(&method, whole);
     let paths = Value::List(vec![
         Value::String("motto".into()),
         Value::String("seats".into()),
@@ -227,7 +260,7 @@ fn records_are_made_read_changed_and_removed_by_name() {
     mask.as_message_mut()
         .unwrap()
         .set_field_by_name("paths", paths);
-    let changed = calls::run(&game.title, &mut game.store, &ann, &method, call, &request).unwrap();
+    let changed = game.send(&ann, &method, &request).unwrap();
     assert_eq!(
         (text(&changed, "motto").as_str(), number(&changed, "seats")),
         ("whoo", 4)
@@ -322,15 +355,14 @@ fn a_list_filters_pages_and_keeps_standing_records() {
         .unwrap();
     }
     let mut list = |levels: &[i32], more: &str| {
-        let (method, call) = game
+        let (method, _) = game
             .title
             .method("made.club.v1.ClubService", "ListClubs")
             .unwrap();
-        let mut request = DynamicMessage::new(method.input());
-        fields::assign(&mut request, &more.parse().unwrap(), None).unwrap();
+        let mut request = request(&method, more);
         let levels = levels.iter().map(|l| Value::EnumNumber(*l)).collect();
         request.set_field_by_name("levels", Value::List(levels));
-        calls::run(&game.title, &mut game.store, &ann, &method, call, &request).unwrap()
+        game.send(&ann, &method, &request).unwrap()
     };
     let count = |reply: &DynamicMessage| {
         fields::get(reply, "clubs")
@@ -395,7 +427,7 @@ fn many_records_are_made_in_one_call() {
     let mut game = game();
     let ann = player("ann");
     let (club, _) = game.open(&ann);
-    let (method, call) = game
+    let (method, _) = game
         .title
         .method("made.club.v1.ClubService", "BatchJoinClub")
         .unwrap();
@@ -412,7 +444,7 @@ fn many_records_are_made_in_one_call() {
             .clone(),
     );
     request.set_field_by_name("requests", Value::List(vec![Value::Message(item)]));
-    let reply = calls::run(&game.title, &mut game.store, &ann, &method, call, &request).unwrap();
+    let reply = game.send(&ann, &method, &request).unwrap();
     let members = fields::get(&reply, "members").unwrap();
     assert_eq!(members.as_list().unwrap().len(), 1);
     assert_eq!(

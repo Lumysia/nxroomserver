@@ -15,6 +15,7 @@ use tokio_rustls::rustls::{self, ClientConfig, RootCertStore};
 use tonic::codegen::Service;
 
 pub const SV: &str = "t-50e39f8f-lp1";
+pub const S3: &str = "t-dce9377b-lp1";
 
 #[derive(Clone)]
 pub struct H2(pub SendRequest<tonic::body::Body>);
@@ -128,6 +129,10 @@ pub struct Player {
 }
 
 pub async fn sign_in(port: u16, nsa: u64, device: u64) -> Player {
+    sign_in_to(SV, port, nsa, device).await
+}
+
+pub async fn sign_in_to(tenant: &str, port: u16, nsa: u64, device: u64) -> Player {
     let channel = connect(port).await;
     let mut client = auth::v1::auth_client::AuthClient::new(channel.clone());
     let token = client
@@ -140,7 +145,7 @@ pub async fn sign_in(port: u16, nsa: u64, device: u64) -> Player {
                     ))),
                 }),
             },
-            SV,
+            tenant,
             None,
         ))
         .await
@@ -148,7 +153,11 @@ pub async fn sign_in(port: u16, nsa: u64, device: u64) -> Player {
         .into_inner()
         .token
         .unwrap();
-    assert!(token.user.starts_with(&format!("tenants/{SV}/users/u-")));
+    assert!(
+        token
+            .user
+            .starts_with(&format!("tenants/{tenant}/users/u-"))
+    );
     let payload: serde_json::Value = serde_json::from_slice(
         &URL_SAFE_NO_PAD
             .decode(token.access_token.split('.').nth(1).unwrap())
@@ -156,7 +165,7 @@ pub async fn sign_in(port: u16, nsa: u64, device: u64) -> Player {
     )
     .unwrap();
     assert_eq!(payload["npln"]["authorization"]["allow"][0], "**");
-    assert_eq!(payload["npln"]["tid"], SV);
+    assert_eq!(payload["npln"]["tid"], tenant);
     Player {
         channel,
         access: token.access_token,

@@ -1,4 +1,4 @@
-package = "nn.npln.timber.v1"
+packages = ["nn.npln.timber.v1", "nn.npln.ikaros.v1"]
 title = "Pokémon Scarlet and Violet"
 
 [matching]

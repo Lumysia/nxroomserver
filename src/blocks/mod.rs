@@ -1,14 +1,23 @@
 pub mod calls;
+mod checks;
+mod clocks;
 pub mod description;
+mod documents;
+mod feeds;
 mod fields;
+mod maps;
 mod matching;
 mod reads;
 pub mod records;
+mod words;
 mod writes;
 
-pub use calls::{Look, look, run};
+pub use calls::{Asked, Look, idle, look, run};
 pub use description::{Block, Call, Described, Description};
+pub use documents::Documents;
 pub use records::Store;
+
+pub use fields::name as name_of;
 
 pub trait Names {
     fn tenant(&self) -> String;

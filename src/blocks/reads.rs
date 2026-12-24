@@ -1,4 +1,4 @@
-use prost_reflect::{DynamicMessage, Value};
+use prost_reflect::{DynamicMessage, ReflectMessage, Value};
 use toml::Table;
 use tonic::Status;
 
@@ -27,12 +27,14 @@ impl Run<'_> {
         };
         let probe = DynamicMessage::new(self.title.message(&call.record));
         let wanted = call.filter.get(&standing.field);
-        let wanted =
-            wanted.and_then(|w| fields::value(&probe, &standing.field, w, Some(self.request)));
+        let scope = self.scope();
+        let field = probe.descriptor().get_field_by_name(&standing.field);
+        let wanted = wanted.zip(field);
+        let wanted = wanted.and_then(|(w, field)| fields::raw(&scope, &field, w));
         for value in &standing.values {
             let mut message = probe.clone();
             let own = Table::from_iter([(standing.field.clone(), value.clone().into())]);
-            fields::assign(&mut message, &own, None).map_err(bad)?;
+            fields::assign(&scope, &mut message, &own).map_err(bad)?;
             let held = fields::get(&message, &standing.field);
             let asked_for = match &wanted {
                 Some(Value::List(any)) => held.is_some_and(|v| any.contains(&v)),
@@ -45,7 +47,7 @@ impl Run<'_> {
             {
                 continue;
             }
-            fields::assign(&mut message, &standing.set, None).map_err(bad)?;
+            fields::assign(&scope, &mut message, &standing.set).map_err(bad)?;
             let collection = kind.collection.as_deref().unwrap_or_default();
             let name = format!("{}/{collection}/{}", key.1, self.who.fresh_id());
             message.set_field_by_name("name", Value::String(name.clone()));
@@ -71,6 +73,7 @@ impl Run<'_> {
             .parent
             .as_deref()
             .map(|p| self.full(&fields::text(self.request, p)));
+        let scope = self.scope();
         let found: Vec<DynamicMessage> = self
             .store
             .all(&call.record)
@@ -78,7 +81,7 @@ impl Run<'_> {
                 let under = parent
                     .as_deref()
                     .is_none_or(|p| parent_of(kind, &fields::name(&r.message)) == p);
-                under && fields::matches(&r.message, &call.filter, Some(self.request))
+                under && fields::matches(&scope, &r.message, &call.filter)
             })
             .map(|r| r.message.clone())
             .collect();

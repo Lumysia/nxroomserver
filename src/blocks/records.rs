@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use prost_reflect::{DynamicMessage, Value};
 
 use super::description::{Described, Kind};
+use super::feeds::Feeds;
 use super::fields;
 
 #[derive(Clone)]
@@ -16,6 +17,7 @@ pub struct Store {
     kinds: BTreeMap<String, BTreeMap<String, Record>>,
     version: u64,
     pub standing: BTreeMap<(String, String, String), String>,
+    pub feeds: Feeds,
 }
 
 pub fn parent_of<'a>(kind: &Kind, name: &'a str) -> &'a str {
