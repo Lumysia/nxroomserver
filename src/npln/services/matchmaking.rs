@@ -210,13 +210,11 @@ impl Npln {
                 .unwrap_or(DEFAULT_CAPACITY);
         }
         session.can_participate = true;
+        session.is_public = true;
         session.state = game_session::State::Active as i32;
         session.host = self.host.clone();
         session.port = self.port as i32;
         session.create_time = Some(timestamp(now()));
-        if requested.is_none() {
-            session.is_public = true;
-        }
         Room {
             session,
             members: Vec::new(),

@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- NPLN: a new session starts public as well as open, until its host changes that. Until now a session a game created itself started as not public; Super Mario Party Jamboree read that as a closed room, so every guest left right after joining with "Could not join."
+
 ## 0.15.1
 
 - NPLN: every player reads a session's settings (open, public, password, properties) from gamesync `__gs/s`, and what the host writes to `__gs/m` changes the session itself. Until now a guest in Super Mario Party Jamboree found and joined a room, saw it as closed and left at once without a message.

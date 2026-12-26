@@ -141,7 +141,21 @@ async fn scarlet_and_violet_meet_trade_and_sync() {
         .token
         .unwrap();
     assert_ne!(alternate.user, scarlet.user);
-    assert!(!session.is_public);
+    assert!(session.is_public && session.can_participate);
+    let session = matchmaking::v1::GameSession {
+        is_public: false,
+        ..session
+    };
+    host.sync_game_session(call(
+        matchmaking::v1::SyncGameSessionRequest {
+            game_session: Some(session.clone()),
+            ..Default::default()
+        },
+        SV,
+        Some(&scarlet.access),
+    ))
+    .await
+    .unwrap();
     let access = Some(violet.access.as_str());
     for (users, token, expected) in [
         (vec![alternate.user], access, vec![session.clone()]),
