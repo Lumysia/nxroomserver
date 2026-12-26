@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.15.4
+
 - Splatoon 3: a battle or a Salmon Run shift can start and end. The game asks the server's referee for its go before each one (`@@RefereeRequest` in gamesync) and for the result after it; nothing answered, so a private battle broke up about 45 seconds after its start, with no error code. Nothing to do. Not yet seen in the game itself.
 - NPLN: `match battle in room … is accepted`, `… started` and `… decided` in the log tell how far a battle's referee is.
 
