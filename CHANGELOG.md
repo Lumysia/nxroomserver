@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.14.2
+
 - NEX DataStore finds a player's objects by their account id (the id token's `sub`, which is also the id in the game's friend list) as well as by the server's own player id: persistence slots, and searches that list owners. Clubhouse Games asks for its own globe card by account id, was told it had none and posted a new card every time. An owner in a kept record counts too, so a friend who is away is found. Nothing to do.
 
 ## 0.14.1
