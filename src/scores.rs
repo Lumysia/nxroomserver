@@ -12,13 +12,63 @@ use crate::services::{RANKING_SCORES, RANKING2_SCORES, RankingScore};
 pub struct Score {
     /// The start of the record's key that every score on the same board shares.
     pub board: String,
-    /// What the game calls the board: a number, or the category and season of an NPLN name.
+    /// What the game calls the board: a number, or the category of an NPLN name in words, with its
+    /// season when the game numbers them.
     pub name: String,
+    /// What was scored: a score sent as a high ceiling minus something is that something, and the
+    /// lowest wins.
     pub value: i64,
     /// None when the game doesn't say which end of the board wins.
     pub lower_is_better: Option<bool>,
     /// Seconds since 1970, None when the record holds no time.
     pub time: Option<u64>,
+}
+
+const CEILINGS: [i64; 13] = [
+    1_000_000_000,
+    10_000_000_000,
+    100_000_000_000,
+    1_000_000_000_000,
+    10_000_000_000_000,
+    100_000_000_000_000,
+    1_000_000_000_000_000,
+    10_000_000_000_000_000,
+    100_000_000_000_000_000,
+    1_000_000_000_000_000_000,
+    i32::MAX as i64,
+    u32::MAX as i64,
+    i64::MAX,
+];
+const CURRENT: &str = "current";
+const ROOM_BELOW: i64 = 1000;
+
+fn below_ceiling(score: i64) -> Option<i64> {
+    CEILINGS.into_iter().find_map(|ceiling| {
+        let below = ceiling.checked_sub(score)?;
+        (below > 1 && below <= ceiling / ROOM_BELOW).then_some(below)
+    })
+}
+
+fn highest_wins(score: i64) -> (i64, Option<bool>) {
+    match below_ceiling(score) {
+        Some(below) => (below, Some(true)),
+        None => (score, None),
+    }
+}
+
+fn in_words(id: &str) -> String {
+    let words = id.split(['_', '-']).filter(|word| !word.is_empty());
+    let words: Vec<String> = words
+        .map(|word| number(word).unwrap_or(word.into()))
+        .collect();
+    words.join(" ")
+}
+
+fn number(word: &str) -> Option<String> {
+    let radix = if word.len() == 8 { 16 } else { 10 };
+    let padded = word.len() > 1 && word.starts_with('0');
+    let value = u32::from_str_radix(word, radix).ok()?;
+    padded.then(|| value.to_string())
 }
 
 /// Reads a kept record as a score; None for a record that is something else.
@@ -34,35 +84,48 @@ pub fn read(key: &str, value: &[u8]) -> Option<Score> {
     if let Some(rest) = key.strip_prefix(RANKING_SCORES) {
         let (board, name) = number(rest)?;
         let score = RankingScore::parse(value)?;
+        let (value, lower_is_better) = if score.descending {
+            highest_wins(score.score.into())
+        } else {
+            (score.score.into(), Some(true))
+        };
         return Some(Score {
             board,
             name,
-            value: score.score.into(),
-            lower_is_better: Some(!score.descending),
+            value,
+            lower_is_better: lower_is_better.or(Some(false)),
             time: Some(score.time),
         });
     }
     if let Some(rest) = key.strip_prefix(RANKING2_SCORES) {
         let (board, name) = number(rest)?;
+        let score = u32::from_le_bytes(value.try_into().ok()?);
+        let (value, lower_is_better) = highest_wins(score.into());
         return Some(Score {
             board,
             name,
-            value: u32::from_le_bytes(value.try_into().ok()?).into(),
-            lower_is_better: None,
+            value,
+            lower_is_better,
             time: None,
         });
     }
     let rest = key.strip_prefix(crate::npln::kept::SCORES)?;
     let season = season_of(rest);
     let score = NplnScore::decode(value).ok()?;
-    let category = season
+    let path = season
         .split_once("categories/")
-        .map_or(season, |(_, name)| name);
+        .map_or(season, |(_, path)| path);
+    let (category, number) = path.split_once("/seasons/").unwrap_or((path, CURRENT));
+    let mut name = in_words(category);
+    if number != CURRENT {
+        name = format!("{name} {number}");
+    }
+    let (value, lower_is_better) = highest_wins(score.score);
     Some(Score {
         board: key[..key.len() - rest.len() + season.len()].to_string(),
-        name: category.replacen("/seasons/", " ", 1),
-        value: score.score,
-        lower_is_better: None,
+        name,
+        value,
+        lower_is_better,
         time: score
             .update_time
             .and_then(|t| u64::try_from(t.seconds).ok()),
@@ -147,6 +210,60 @@ mod tests {
         );
         assert_eq!((score.name.as_str(), score.value), ("rank 2", -3));
         assert_eq!(score.time, Some(50));
+    }
+
+    fn npln(board: &str, score: i64) -> Score {
+        let kept = NplnScore {
+            score,
+            ..Default::default()
+        };
+        let key = format!("npln/leaderboard/scores/tenants/x/categories/{board}");
+        read(&key, &kept.encode_to_vec()).unwrap()
+    }
+
+    #[test]
+    fn a_score_under_its_holder_is_on_the_seasons_board() {
+        let score = npln("Trial_0000000a/seasons/current/scoreHolders/u1", 30);
+        assert!(score.board.ends_with("/Trial_0000000a/seasons/current"));
+        assert_eq!(score.name, "Trial 10");
+        assert_eq!((score.value, score.lower_is_better), (30, None));
+    }
+
+    #[test]
+    fn ids_read_as_words() {
+        for (id, name) in [
+            ("time-attack_03", "time attack 3"),
+            ("Day_20260102", "Day 20260102"),
+            ("cafe", "cafe"),
+            ("0", "0"),
+        ] {
+            assert_eq!(
+                npln(&format!("{id}/seasons/current/scores/u"), 1).name,
+                name
+            );
+        }
+    }
+
+    #[test]
+    fn a_score_counted_down_from_a_ceiling_is_what_was_taken_off() {
+        for (sent, value, lower) in [
+            (1_000_000_000_000 - 7250, 7250, Some(true)),
+            (i64::MAX - 7250, 7250, Some(true)),
+            (999_999_999, 999_999_999, None),
+            (987_654_321, 987_654_321, None),
+            (1_000_000_007, 1_000_000_007, None),
+            (99_999_990, 99_999_990, None),
+        ] {
+            let score = npln("a/seasons/1/scoreHolders/u", sent);
+            assert_eq!(
+                (score.value, score.lower_is_better),
+                (value, lower),
+                "{sent}"
+            );
+        }
+        let key = "nex/ranking2/scores/00000005/000000000000004d";
+        let score = read(key, &(u32::MAX - 600).to_le_bytes()).unwrap();
+        assert_eq!((score.value, score.lower_is_better), (600, Some(true)));
     }
 
     #[test]

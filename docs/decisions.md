@@ -8,6 +8,7 @@
 - NPLN with tonic, prost and hyper: the generated service traits make every method of a service exist, and hyper serves the TLS stream the shared listener already accepted.
 - NPLN protobuf files compiled at build time with protox, so no `protoc` binary is needed on a Mac or in CI.
 - A title's leaderboard order is data in `npln-titles.json` (`scores`): the client never says it when it registers a score, and it holds for all boards of the one title known to need it.
+- A score is shown without knowing the game: no service names a board or a unit, so a board's name is the words of its own id, and a score within a thousandth of a ceiling only a counted-down score reaches (powers of ten from a billion up, the largest number of its type) is read as its distance from it. Exactly one below a ceiling is a highest possible score, not a countdown.
 - NPLN protobuf files from openpak/npln (AGPL-3.0-only, the licensed public set); the services it lacks (timber, leaderboard, global counter) are written here stating only their wire facts. Kinnay's NPLN-Protocols carries no licence and is not copied.
 - openpak/npln (Go) is read for what consoles were seen to need (token claims, the gamesync documents Pia signals through, a complete ICE answer); its account, ban and reward layers have no place in a room.
 

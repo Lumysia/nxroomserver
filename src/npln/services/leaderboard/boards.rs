@@ -31,11 +31,15 @@ pub struct Boards {
     pub scores: BTreeMap<String, Score>,
 }
 
-pub fn season_of(score_name: &str) -> &str {
-    score_name
-        .find("/scores/")
-        .map(|at| &score_name[..at])
-        .unwrap_or(score_name)
+const SEASONS: &str = "/seasons/";
+pub const SCORE_HOLDERS: &str = "/scoreHolders/";
+
+pub fn season_of(name: &str) -> &str {
+    let Some(at) = name.find(SEASONS) else {
+        return name;
+    };
+    let id = at + SEASONS.len();
+    name[id..].find('/').map_or(name, |end| &name[..id + end])
 }
 
 impl Boards {

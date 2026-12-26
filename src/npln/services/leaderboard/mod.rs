@@ -11,7 +11,7 @@ use super::super::proto::nn::npln::leaderboard::v1::{
 };
 use super::super::{Npln, now, timestamp};
 use super::{Reply, State, ok};
-pub use boards::{Boards, Order, season_of};
+pub use boards::{Boards, Order, SCORE_HOLDERS, season_of};
 use boards::{board, chart, window};
 
 fn resolve(caller: &Caller, name: &str) -> String {
@@ -20,7 +20,10 @@ fn resolve(caller: &Caller, name: &str) -> String {
         let parent = name.strip_suffix("/default")?;
         (last(parent) == collection).then(|| parent.to_string())
     };
-    match (own("holders").or_else(|| own("scores")), caller.user_id()) {
+    let own = ["holders", "scoreHolders", "scores"]
+        .into_iter()
+        .find_map(own);
+    match (own, caller.user_id()) {
         (Some(parent), Ok(me)) => format!("{parent}/{me}"),
         _ => name,
     }
@@ -180,12 +183,8 @@ impl pb::leaderboard_service_server::LeaderboardService for LeaderboardService {
         let mut score = r.score.unwrap_or_default();
         score.name = resolve(&caller, &score.name);
         score.holder = resolve(&caller, &score.holder);
-        if !score.name.contains("/scores/") {
-            score.name = format!(
-                "{}/scores/{}",
-                score.name.trim_end_matches('/'),
-                last(&score.holder)
-            );
+        if season_of(&score.name) == score.name {
+            score.name = format!("{}{SCORE_HOLDERS}{}", score.name, last(&score.holder));
         }
         score.update_time = Some(timestamp(now()));
         score.rank = None;
