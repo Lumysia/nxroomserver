@@ -1137,4 +1137,108 @@ fn a_player_named_by_account_finds_their_card_and_a_friend_finds_it_in_the_next_
     assert_eq!(search(vec![11]), there);
     assert_eq!(search(vec![0x1000 + 22]), Vec::new());
     assert_eq!(slot_of(&second, 22, 0x1000 + 11).0[0].data_id, id);
+    crate::sync::lock(&second.state)
+        .friends
+        .insert(0x1000 + 22, [0x1000 + 33].into());
+    assert_eq!(search(Vec::new()), Vec::new());
+    crate::sync::lock(&second.state)
+        .friends
+        .insert(0x1000 + 22, [0x1000 + 11].into());
+    assert_eq!(search(Vec::new()), there);
+}
+
+#[test]
+fn an_object_sent_to_an_account_reaches_that_player_on_any_device() {
+    let hub = hub();
+    let _a = player(&hub, 11);
+    let sent = ds::DataStorePreparePostParam {
+        permission: ds::DataStorePermission {
+            permission: 2,
+            recipients: vec![0x1000 + 22],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let posted = ask(
+        &hub,
+        11,
+        data_store::ID,
+        data_store::method::POST_META_BINARY,
+        data_store::request::post_meta_binary(&sent),
+    )
+    .unwrap();
+    let id = data_store::response::post_meta_binary(&posted).unwrap();
+    let _b = player(&hub, 22);
+    let _c = player(&hub, 33);
+    let _other = player(&hub, 44);
+    crate::sync::lock(&hub.state)
+        .accounts
+        .insert(44, 0x1000 + 22);
+    let sees = |pid: u64| {
+        let body = data_store::request::get_meta(&ds::DataStoreGetMetaParam {
+            data_id: id,
+            persistence_target: ds::DataStorePersistenceTarget {
+                persistence_id: 65535,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        ask(
+            &hub,
+            pid,
+            data_store::ID,
+            data_store::method::GET_META,
+            body,
+        )
+        .is_ok()
+    };
+    assert_eq!([22, 44, 33].map(sees), [true, true, false]);
+}
+
+#[test]
+fn a_score_and_a_session_are_found_by_the_players_account() {
+    let hub = hub();
+    let _players = (player(&hub, 11), player(&hub, 22), player(&hub, 33));
+    let score = |pid: u64, score: u32| {
+        let data = rk::RankingScoreData {
+            category: 5,
+            score,
+            ..Default::default()
+        };
+        let body = ranking::request::upload_score(&data, &0);
+        ask(&hub, pid, ranking::ID, ranking::method::UPLOAD_SCORE, body).unwrap();
+    };
+    score(11, 100);
+    score(33, 300);
+    crate::sync::lock(&hub.state)
+        .accounts
+        .insert(99, 0x1000 + 11);
+    let order = rk::RankingOrderParam {
+        count: 10,
+        ..Default::default()
+    };
+    let listed = |pids: Vec<u64>| -> Vec<u64> {
+        let body = ranking::request::get_ranking_by_pid_list(&pids, &0, &5, &order, &0);
+        let method = ranking::method::GET_RANKING_BY_PID_LIST;
+        let answer = ask(&hub, 22, ranking::ID, method, body).unwrap();
+        let found = ranking::response::get_ranking_by_pid_list(&answer).unwrap();
+        found.data.iter().map(|row| row.pid).collect()
+    };
+    assert_eq!(listed(vec![0x1000 + 11]), [11]);
+    assert_eq!(listed(vec![99]), [11]);
+    assert_eq!(listed(vec![33]), [33]);
+    assert!(listed(vec![0x1000 + 22]).is_empty());
+
+    let body = matchmake_extension::request::create_matchmake_session(
+        &AnyData::of(&session("")),
+        &"".into(),
+        &1,
+    );
+    let method = matchmake_extension::method::CREATE_MATCHMAKE_SESSION;
+    ask(&hub, 11, matchmake_extension::ID, method, body).unwrap();
+    let body = matchmake_extension::request::get_playing_session(&vec![0x1000 + 11, 0x1000 + 22]);
+    let method = matchmake_extension::method::GET_PLAYING_SESSION;
+    let answer = ask(&hub, 22, matchmake_extension::ID, method, body).unwrap();
+    let playing = matchmake_extension::response::get_playing_session(&answer).unwrap();
+    assert_eq!(playing.iter().map(|p| p.pid).collect::<Vec<_>>(), [11]);
 }

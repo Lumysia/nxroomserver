@@ -18,7 +18,7 @@ mod tests;
 mod title;
 mod utility;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use log::info;
@@ -26,7 +26,7 @@ use tokio::sync::mpsc;
 
 use crate::nex::proto;
 use crate::nex::result;
-use crate::nex::stream::{DecodeError, Reader, Writer};
+use crate::nex::stream::{DecodeError, Names, Reader, Writer};
 use crate::nex::types::StationUrl;
 use crate::server::{AUTH_PORT, Hub, Push};
 
@@ -56,6 +56,7 @@ pub struct State {
     pub clients: HashMap<u32, Client>,
     pub gatherings: Gatherings,
     pub accounts: HashMap<u64, u64>,
+    pub friends: HashMap<u64, HashSet<u64>>,
     pub ranking: ranking::Boards,
     pub ranking2: ranking2::Boards,
     pub datastore: datastore::Store,
@@ -80,23 +81,22 @@ impl State {
         self.accounts.get(&pid).copied()
     }
 
-    pub fn player_of(&self, account: u64) -> Option<u64> {
-        let mut pids = self.players_of(account);
-        let first = pids.next()?;
-        let here = |pid: &u64| self.cid_of(*pid).is_some();
-        Some(
-            std::iter::once(first)
-                .chain(pids)
-                .find(here)
-                .unwrap_or(first),
-        )
+    pub fn person(&self, id: u64) -> u64 {
+        self.account_of(id).unwrap_or(id)
     }
 
-    pub fn players_of(&self, account: u64) -> impl Iterator<Item = u64> + '_ {
-        self.accounts
-            .iter()
-            .filter(move |(_, a)| **a == account)
-            .map(|(pid, _)| *pid)
+    pub fn names(&self, me: u64) -> Names {
+        let mut names = Names::new();
+        let here: HashSet<u64> = self.clients.values().map(|c| c.pid).collect();
+        let rank = |pid: u64| (pid == me, here.contains(&pid), pid);
+        for (&pid, account) in &self.accounts {
+            if self.accounts.contains_key(account) {
+                continue;
+            }
+            let named = names.entry(*account).or_insert(pid);
+            *named = std::cmp::max_by_key(*named, pid, |pid| rank(*pid));
+        }
+        names
     }
 
     pub fn players(&self) -> Vec<u64> {
@@ -134,6 +134,23 @@ pub struct Call<'a> {
 }
 
 impl Call<'_> {
+    fn holder_among(&self, id: u64, holders: impl IntoIterator<Item = u64>) -> u64 {
+        if id == 0 || id == self.me {
+            return self.me;
+        }
+        let person = self.state.person(id);
+        let mut other = None;
+        for holder in holders {
+            if holder == id {
+                return id;
+            }
+            if other.is_none() && self.state.person(holder) == person {
+                other = Some(holder);
+            }
+        }
+        other.unwrap_or(id)
+    }
+
     fn only(&self) -> Option<u64> {
         let account = self.state.account_of(self.me);
         self.hub.npln.own_only.contains(account).then_some(self.me)
@@ -241,19 +258,20 @@ pub fn call(
     method: u32,
     body: &[u8],
 ) -> Outcome {
-    let mut r = Reader::new(body);
     let mut w = Writer::new();
     let outcome = if port == AUTH_PORT {
         proto::authentication::authentication_nx::dispatch(
             &mut auth::Login { hub },
             method,
-            &mut r,
+            &mut Reader::new(body),
             &mut w,
         )
         .filter(|_| protocol == proto::authentication::authentication_nx::ID)
         .unwrap_or(Err(result::ACCESS_DENIED))
     } else {
         let mut state = crate::sync::lock(&hub.state);
+        let names = state.names(caller.pid);
+        let mut r = Reader::naming(body, &names);
         let mut call = Call {
             hub,
             state: &mut state,

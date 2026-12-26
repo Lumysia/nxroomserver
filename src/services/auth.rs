@@ -98,7 +98,9 @@ impl authentication_nx::Handler for Login<'_> {
     fn get_pid(&mut self, username: String) -> Result<u64, u32> {
         let state = crate::sync::lock(&self.hub.state);
         let account = username.parse::<u64>().ok();
-        Ok(account.and_then(|a| state.player_of(a)).unwrap_or(0))
+        Ok(account
+            .and_then(|a| state.names(0).get(&a).copied())
+            .unwrap_or(0))
     }
 
     fn get_name(&mut self, pid: u64) -> Result<String, u32> {

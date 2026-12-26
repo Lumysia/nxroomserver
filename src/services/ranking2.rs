@@ -157,14 +157,9 @@ impl ranking2::Handler for Call<'_> {
         pid: u64,
         _unique_id: u64,
     ) -> Result<Ranking2CommonData, u32> {
-        let pid = if pid == 0 { self.me } else { pid };
-        Ok(self
-            .state
-            .ranking2
-            .common_data
-            .get(&pid)
-            .cloned()
-            .unwrap_or_default())
+        let common = &self.state.ranking2.common_data;
+        let pid = self.holder_among(pid, common.keys().copied());
+        Ok(common.get(&pid).cloned().unwrap_or_default())
     }
 
     fn put_common_data(&mut self, data: Ranking2CommonData, _unique_id: u64) -> Result<(), u32> {
@@ -181,7 +176,7 @@ impl ranking2::Handler for Call<'_> {
         let boards = &self.state.ranking2;
         let ranked = boards.ranked(param.category, self.only());
         let count = param.count as usize;
-        let me = if param.pid == 0 { self.me } else { param.pid };
+        let me = self.holder_among(param.pid, ranked.iter().map(|(pid, _)| *pid));
         let start = match param.mode {
             MODE_AROUND_SELF => ranked
                 .iter()
@@ -207,6 +202,10 @@ impl ranking2::Handler for Call<'_> {
         let boards = &self.state.ranking2;
         let ranked = boards.ranked(param.category, self.only());
         let total = ranked.len();
+        let pids: Vec<u64> = pids
+            .iter()
+            .map(|pid| self.holder_among(*pid, ranked.iter().map(|(pid, _)| *pid)))
+            .collect();
         let rows = ranked
             .into_iter()
             .enumerate()

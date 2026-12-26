@@ -1,9 +1,11 @@
-use super::{Object, permission, status};
+use super::{Object, named, permission, status};
 use crate::nex::proto::datastore::DataStoreSearchParam;
+use crate::services::State;
 
 const UNSET_TIME: u64 = 671_076_024_059;
 const ANY_TYPE: u16 = 65535;
 const DESCENDING: u8 = 1;
+const OWNER_FRIENDS: u8 = 1;
 
 mod target {
     pub const PUBLIC: u8 = 1;
@@ -32,9 +34,9 @@ mod column {
     pub const AVERAGE: std::ops::Range<u8> = 96..112;
 }
 
-fn targeted(o: &Object, kind: u8, me: u64) -> bool {
+fn targeted(o: &Object, kind: u8, me: u64, state: &State) -> bool {
     let (own, rule) = (o.meta.owner_id == me, o.meta.permission.permission);
-    let listed = o.meta.permission.recipients.contains(&me);
+    let listed = named(&o.meta.permission.recipients, me, state);
     let live = o.meta.status == status::NONE;
     match kind {
         target::PUBLIC => live && rule == permission::PUBLIC,
@@ -60,21 +62,30 @@ fn targeted(o: &Object, kind: u8, me: u64) -> bool {
         target::OWN_PENDING => own && o.meta.status == status::PENDING,
         target::OWN_REJECTED => own && o.meta.status == status::REJECTED,
         target::OWN_ALL => own,
-        _ => live && o.readable_by(me, 0),
+        _ => live && o.readable_by(me, 0, state),
     }
 }
 
-pub fn matches(o: &Object, p: &DataStoreSearchParam, me: u64) -> bool {
+fn owned_by_type(o: &Object, kind: u8, me: u64, state: &State) -> bool {
+    let friends = state.friends.get(&state.person(me));
+    match friends.filter(|_| kind == OWNER_FRIENDS) {
+        Some(friends) => friends.contains(&state.person(o.meta.owner_id)),
+        None => true,
+    }
+}
+
+pub fn matches(o: &Object, p: &DataStoreSearchParam, me: u64, state: &State) -> bool {
     let within = |after: u64, before: u64, at: u64| {
         (after == UNSET_TIME || at >= after) && (before == UNSET_TIME || at <= before)
     };
     o.complete
-        && targeted(o, p.search_target, me)
-        && (p.owner_ids.is_empty() || p.owner_ids.contains(&o.meta.owner_id))
+        && targeted(o, p.search_target, me, state)
+        && owned_by_type(o, p.owner_type, me, state)
+        && (p.owner_ids.is_empty() || named(&p.owner_ids, o.meta.owner_id, state))
         && (p.destination_ids.is_empty()
             || p.destination_ids
                 .iter()
-                .any(|d| o.meta.permission.recipients.contains(d)))
+                .any(|d| named(&o.meta.permission.recipients, *d, state)))
         && (p.data_type == ANY_TYPE || p.data_type == o.meta.data_type)
         && (p.data_types.is_empty() || p.data_types.contains(&o.meta.data_type))
         && within(p.created_after, p.created_before, o.meta.create_time)

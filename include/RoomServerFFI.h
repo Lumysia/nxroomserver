@@ -10,6 +10,7 @@ uint16_t roomserver_start(uint64_t title_id, roomserver_log_fn log, roomserver_r
 void roomserver_stop(void);
 bool roomserver_keep(uint64_t account, const char *key, const uint8_t *value, size_t length);
 bool roomserver_own_scores_only(uint64_t account, bool own_only);
+bool roomserver_friends(uint64_t account, const uint64_t *friends, size_t count);
 
 typedef struct {
     int64_t value;

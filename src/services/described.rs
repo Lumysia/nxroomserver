@@ -129,17 +129,18 @@ impl Described {
         entries.collect()
     }
 
-    pub fn take(&self, state: &mut State, key: &str, value: Option<&[u8]>) -> Option<()> {
+    pub fn take(&self, state: &mut State, key: &str, value: Option<&[u8]>) -> Option<Option<u64>> {
         let (name, key) = key.split_once('/')?;
         let kind = self.plans.kinds.get(name).filter(|kind| kind.kept)?;
         let key = parse(key)?;
         let Some(value) = value else {
             state.own.forget(name, &key);
-            return Some(());
+            return Some(None);
         };
         let row = row(value, kind.message.clone()).ok().flatten()?;
+        let maker = Some(row.maker).filter(|maker| *maker != 0);
         state.own.restore(name, key, row);
-        Some(())
+        Some(maker)
     }
 }
 

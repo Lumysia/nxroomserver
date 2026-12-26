@@ -98,6 +98,9 @@ impl Call<'_> {
         targets: Option<&[u64]>,
     ) -> Result<(AnyData, Vec<u64>), u32> {
         let mut held = Held::of(message)?;
+        let to = &mut held.header.recipient;
+        let named = self.state.names(self.me).get(&to.pid).copied();
+        to.pid = named.unwrap_or(to.pid);
         let boxes = &mut self.state.messaging;
         boxes.next_id += 1;
         held.header.id = boxes.next_id;

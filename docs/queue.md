@@ -26,4 +26,3 @@
 - Scarlet and Violet's rules for who meets, raid search, competition users and rental team codes come from reading the game and are tested with made-up data; none has been played on two devices. For public raids it is assumed that a joiner needs at least the host's `progress`, and that the list reads the session's properties.
 - A timber `KeepAlive` can carry how long the stream lasts. It is sent without one, which Scarlet and Violet take as an hour; what they do after it is not known.
 - Kept NPLN scores named `scoreHolders/default/scores/<user>` (written by 0.14.0 and before) are renamed when they are taken (`own_name` in `src/npln/kept.rs`). Delete that once no embedder can hold one.
-- NEX ids a game takes from its friend list are account ids. DataStore slots and searches by owner accept them; DataStore recipients, rankings and matchmaking searches by player still compare the server's player ids only, and no session has been seen to send an account id there.

@@ -27,20 +27,27 @@ impl Listing<'_> {
     }
 }
 
+fn named_in(key: &str, kinds: &[(&str, usize)]) -> Option<u64> {
+    let mut parts = key.split('/');
+    let kind = parts.next()?;
+    let (_, at) = kinds.iter().find(|(known, _)| *known == kind)?;
+    hex_u64(parts.nth(*at)?)
+}
+
 const PARTS: &[Part] = &[
     Part {
         prefix: "nex/ranking2/",
         protocols: &[proto::ranking2::ranking2::ID],
         entries: |state, listing| state.ranking2.list(listing),
         take: |state, key, value| state.ranking2.take(key, value),
-        owner: |_, _| None,
+        owner: |_, key| named_in(key, &[("scores", 1), ("common", 0)]),
     },
     Part {
         prefix: "nex/ranking/",
         protocols: &[proto::ranking::ranking::ID],
         entries: |state, listing| state.ranking.list(listing),
         take: |state, key, value| state.ranking.take(key, value),
-        owner: |_, _| None,
+        owner: |_, key| named_in(key, &[("scores", 1), ("common", 0)]),
     },
     Part {
         prefix: "nex/datastore/",
@@ -98,7 +105,11 @@ pub fn take(hub: &Hub, record: &Record) -> bool {
     let own = record.key.strip_prefix(super::described::PREFIX);
     let taken = taken.or_else(|| {
         let described = &hub.title.described;
-        described.take(&mut state, own?, record.value.as_deref())
+        let maker = described.take(&mut state, own?, record.value.as_deref())?;
+        if let Some(pid) = maker {
+            state.accounts.entry(pid).or_insert(record.account);
+        }
+        Some(())
     });
     if taken.is_some() {
         hub.npln.keeper.remember(record);

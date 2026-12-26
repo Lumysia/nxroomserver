@@ -4,6 +4,9 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- New: `roomserver_friends` (`RoomServer.setFriends(_:account:)`) tells who a player's friends are, by their accounts. When a game searches NEX DataStore for friends' uploads, as Clubhouse Games does for its globe, that player then sees only their own friends' ones. For a player whose friends were never told, the search finds everyone's, as before. To use it, call it for every player after each start, and again when a list changes.
+- Every NEX call that names a player accepts the account id as well as the server's own player id: rankings, matchmaking searches, invitations, messages, and the players a DataStore object is sent to. A ranking record counts too, so a friend who is away can be looked up by account. Nothing to do.
+
 ## 0.14.2
 
 - NEX DataStore finds a player's objects by their account id (the id token's `sub`, which is also the id in the game's friend list) as well as by the server's own player id: persistence slots, and searches that list owners. Clubhouse Games asks for its own globe card by account id, was told it had none and posted a new card every time. An owner in a kept record counts too, so a friend who is away is found. Nothing to do.
