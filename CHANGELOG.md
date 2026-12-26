@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.15.2
+
 - NPLN: a new session starts public as well as open, until its host changes that. Until now a session a game created itself started as not public; Super Mario Party Jamboree read that as a closed room, so every guest left right after joining with "Could not join."
 
 ## 0.15.1
