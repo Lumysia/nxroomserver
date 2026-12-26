@@ -65,6 +65,8 @@ pub fn member_of_name(name: &str) -> Option<&str> {
     (segment.len() >= 8 && segment.contains('-')).then_some(segment)
 }
 
+const SETTINGS: &str = "/__gs/m";
+
 fn path(field: &str) -> Vec<String> {
     field
         .split('.')
@@ -187,7 +189,7 @@ impl Npln {
                     "cp",
                     values::boolean(room.map(|r| r.session.can_participate).unwrap_or(true)),
                 ),
-                ("ip", values::boolean(public && password.is_empty())),
+                ("ip", values::boolean(public)),
                 ("pw", values::string(password.clone())),
                 ("ebf", values::boolean(false)),
                 ("bfmin", values::integer(1)),
@@ -270,8 +272,15 @@ impl Npln {
         let member = member_of_name(name)
             .filter(|u| state.gamesync.members.contains_key(*u))
             .unwrap_or(stream_uss);
-        let is_member_doc =
-            name.contains("/__pus/") || name.contains("/__us/") || name.ends_with("/__gs/s");
+        if let Some(head) = name.strip_suffix("/__gs/s") {
+            let settings = format!("{head}{SETTINGS}");
+            let mut doc = self.document(tenant, state, gsid, stream_uss, &settings)?;
+            let own = stored.map(|d| d.fields.fields).unwrap_or_default();
+            let member = Self::member_fields(state, member).fields;
+            doc.fields.fields.extend(member.into_iter().chain(own));
+            return Some(doc);
+        }
+        let is_member_doc = name.contains("/__pus/") || name.contains("/__us/");
         let synthetic = |fields: MapValue| Doc {
             fields,
             created: now(),
@@ -385,6 +394,9 @@ impl Npln {
                 Some(write_operation::OperationType::UpdateDocument(u)) => {
                     u.document.as_ref().map(|d| d.name.clone())
                 }
+                Some(write_operation::OperationType::MergeDocument(m)) => {
+                    m.document.as_ref().map(|d| d.name.clone())
+                }
                 Some(write_operation::OperationType::DeleteDocument(d)) => Some(d.name.clone()),
                 _ => None,
             };
@@ -423,7 +435,7 @@ impl Npln {
                 Some(write_operation::OperationType::MergeDocument(m)) => {
                     let doc = m.document.clone().unwrap_or_default();
                     let entry = docs.entry(doc.name.clone()).or_insert(Doc {
-                        fields: MapValue::default(),
+                        fields: served.map(|d| d.fields).unwrap_or_default(),
                         created: time,
                         updated: time,
                         version,
@@ -539,15 +551,40 @@ impl Npln {
                 | Some(write_operation::OperationType::MergeDocument(
                     pb::MergeDocumentRequest { document: Some(d) },
                 )) = &op.operation_type
-                    && let Some(ValueType::MapValue(prp)) = d
+                {
+                    if let Some(ValueType::MapValue(prp)) = d
                         .fields
                         .as_ref()
                         .and_then(|f| f.fields.get("prp"))
                         .and_then(|v| v.value_type.as_ref())
-                {
-                    let mut properties = room.session.properties.clone().unwrap_or_default();
-                    values::merge(&mut properties, prp);
-                    room.session.properties = Some(properties);
+                    {
+                        let mut properties = room.session.properties.clone().unwrap_or_default();
+                        values::merge(&mut properties, prp);
+                        room.session.properties = Some(properties);
+                    }
+                    if d.name.ends_with(SETTINGS)
+                        && let Some(doc) = state
+                            .gamesync
+                            .docs
+                            .get(gsid)
+                            .and_then(|docs| docs.get(&d.name))
+                    {
+                        let written = |key: &str| {
+                            doc.fields
+                                .fields
+                                .get(key)
+                                .and_then(|v| v.value_type.as_ref())
+                        };
+                        if let Some(ValueType::BooleanValue(open)) = written("cp") {
+                            room.session.can_participate = *open;
+                        }
+                        if let Some(ValueType::BooleanValue(public)) = written("ip") {
+                            room.session.is_public = *public;
+                        }
+                        if let Some(ValueType::StringValue(word)) = written("pw") {
+                            room.session.password = word.clone();
+                        }
+                    }
                 }
             }
         }
@@ -1242,5 +1279,86 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(missing.code(), tonic::Code::NotFound);
+    }
+
+    #[test]
+    fn everyone_reads_the_settings_the_host_writes() {
+        let npln = Npln::new(
+            0x0100A3D008C5C000,
+            ("10.13.0.1", 443),
+            ("10.13.0.1", 3478),
+            b"k",
+        );
+        let mut state = npln.state();
+        state.sessions.rooms.insert(
+            "g".into(),
+            crate::npln::services::matchmaking::Room {
+                session: crate::npln::proto::nn::npln::matchmaking::v1::GameSession {
+                    password: "word".into(),
+                    can_participate: true,
+                    max_participant_count: 4,
+                    ..Default::default()
+                },
+                members: Vec::new(),
+                config: String::new(),
+                matched: false,
+                rule: None,
+            },
+        );
+        for (uss, rank) in [("host", 1), ("guest", 2)] {
+            state.gamesync.members.insert(
+                uss.into(),
+                Member {
+                    uid: format!("u-{uss}"),
+                    gsid: "g".into(),
+                    rank,
+                    team: String::new(),
+                    attributes: None,
+                },
+            );
+        }
+        let seen = |state: &State| {
+            let doc = npln
+                .document("tenants/t", state, "g", "guest", "docs/__gs/s")
+                .unwrap();
+            let open = |key: &str| doc.fields.fields[key] == values::boolean(true);
+            let own = values::get_str(Some(&doc.fields), "uid") == Some("u-guest");
+            let word = values::get_str(Some(&doc.fields), "pw") == Some("word");
+            assert!(own && word && doc.fields.fields.contains_key("prp"));
+            (open("cp"), open("ip"))
+        };
+        assert_eq!(seen(&state), (true, false));
+        for open in [true, false] {
+            let document = Some(Document {
+                name: "docs/__gs/m".into(),
+                fields: Some(values::fields([
+                    ("cp", values::boolean(open)),
+                    ("ip", values::boolean(open)),
+                ])),
+                ..Default::default()
+            });
+            let masked =
+                write_operation::OperationType::UpdateDocument(pb::UpdateDocumentRequest {
+                    document: document.clone(),
+                    update_mask: Some(prost_types::FieldMask {
+                        paths: vec!["cp".into(), "ip".into()],
+                    }),
+                    ..Default::default()
+                });
+            let merged = write_operation::OperationType::MergeDocument(pb::MergeDocumentRequest {
+                document,
+            });
+            for operation in [merged, masked] {
+                let operation = WriteOperation {
+                    operation_type: Some(operation),
+                };
+                npln.apply(&mut state, ("tenants/t", "g", "host"), &[operation])
+                    .unwrap();
+                assert_eq!(seen(&state), (open, open));
+                let session = &state.sessions.rooms["g"].session;
+                assert_eq!((session.can_participate, session.is_public), (open, open));
+                assert_eq!(session.password, "word");
+            }
+        }
     }
 }

@@ -4,6 +4,9 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- NPLN: every player reads a session's settings (open, public, password, properties) from gamesync `__gs/s`, and what the host writes to `__gs/m` changes the session itself. Until now a guest in Super Mario Party Jamboree found and joined a room, saw it as closed and left at once without a message.
+- NPLN: a session with a password no longer counts as private in its gamesync settings.
+
 ## 0.15.0
 
 - New: `roomserver_friends` (`RoomServer.setFriends(_:account:)`) tells who a player's friends are, by their accounts. When a game searches NEX DataStore for friends' uploads, as Clubhouse Games does for its globe, that player then sees only their own friends' ones. For a player whose friends were never told, the search finds everyone's, as before. To use it, call it for every player after each start, and again when a list changes.
