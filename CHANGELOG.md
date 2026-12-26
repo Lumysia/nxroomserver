@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.15.3
+
 - Splatoon 3: two players who search in the same rotation meet, in regular battles and Salmon Run from two players up, in Anarchy, X and League battles once eight search. Until now no two players could: every search carries its player's own id, and all of a search had to agree.
 - Splatoon 3: a private battle has its ten places and a friends' room for eight its eight. Both had four when the game named no size.
 - NPLN: log lines that start with `match ` tell each step of matchmaking, with players and rooms numbered instead of named. An embedder that filters the log can let them through.
