@@ -269,6 +269,13 @@ impl Store {
         Some(())
     }
 
+    pub fn owner_of(&self, key: &str) -> Option<u64> {
+        if let Some(id) = key.strip_prefix("objects/") {
+            return Some(self.objects.get(&hex_u64(id)?)?.meta.owner_id);
+        }
+        hex_u64(key.strip_prefix("slots/")?.split_once('/')?.0)
+    }
+
     pub fn fresh_id(&self) -> u64 {
         loop {
             let id = (rand::random::<u32>() >> 1) as u64;

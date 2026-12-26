@@ -430,7 +430,7 @@ mod tests {
     #[test]
     fn players_sharing_a_session_are_matched_by_account() {
         let mut state = State::default();
-        state.accounts.extend([(0xa1, 11), (0xb2, 22), (0xc3, 33)]);
+        state.accounts.extend([(11, 0xa1), (22, 0xb2), (33, 0xc3)]);
         let community = state
             .gatherings
             .register(Held::community(PersistentGathering::default()), 11);

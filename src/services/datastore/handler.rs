@@ -103,16 +103,21 @@ impl Call<'_> {
         if target.persistence_id == NO_SLOT {
             return Ok(id);
         }
-        let owner = if target.owner_id == 0 {
-            self.me
-        } else {
-            target.owner_id
-        };
-        self.state
-            .datastore
-            .slots
-            .get(&(owner, target.persistence_id))
-            .copied()
+        self.held(target.owner_id, target.persistence_id)
+    }
+
+    fn held(&self, owner: u64, slot: u16) -> Result<u64, u32> {
+        let store = &self.state.datastore;
+        let at = |pid: u64| store.slots.get(&(pid, slot)).copied();
+        let mine = owner == 0 || self.state.account_of(self.me) == Some(owner);
+        let found = if mine { at(self.me) } else { at(owner) };
+        found
+            .or_else(|| {
+                let others = self.state.players_of(owner).filter(|_| !mine);
+                others
+                    .filter_map(at)
+                    .max_by_key(|id| store.objects.get(id).map(|o| o.meta.update_time))
+            })
             .ok_or(error::NOT_FOUND)
     }
 
@@ -377,17 +382,12 @@ impl Call<'_> {
 
     fn persistence(&self, owner: u64, slot: u16) -> Result<DataStorePersistenceInfo, u32> {
         let owner = if owner == 0 { self.me } else { owner };
-        let id = self
-            .state
-            .datastore
-            .slots
-            .get(&(owner, slot))
-            .ok_or(error::NOT_FOUND)?;
+        let id = self.held(owner, slot)?;
         Ok(DataStorePersistenceInfo {
             revision: 0,
             owner_id: owner,
             slot_id: slot,
-            data_id: *id,
+            data_id: id,
         })
     }
 
@@ -410,12 +410,16 @@ impl Call<'_> {
     }
 
     fn search(&self, param: &DataStoreSearchParam) -> DataStoreSearchResult {
+        let named = param.owner_ids.iter();
+        let players: Vec<u64> = named.flat_map(|id| self.state.players_of(*id)).collect();
+        let mut wanted = param.clone();
+        wanted.owner_ids.extend(players);
         let mut found: Vec<&Object> = self
             .state
             .datastore
             .objects
             .values()
-            .filter(|o| search::matches(o, param, self.me))
+            .filter(|o| search::matches(o, &wanted, self.me))
             .collect();
         search::sort(&mut found, param);
         let total = found.len() as u32;

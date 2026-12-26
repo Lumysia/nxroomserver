@@ -77,10 +77,26 @@ impl State {
     }
 
     pub fn account_of(&self, pid: u64) -> Option<u64> {
+        self.accounts.get(&pid).copied()
+    }
+
+    pub fn player_of(&self, account: u64) -> Option<u64> {
+        let mut pids = self.players_of(account);
+        let first = pids.next()?;
+        let here = |pid: &u64| self.cid_of(*pid).is_some();
+        Some(
+            std::iter::once(first)
+                .chain(pids)
+                .find(here)
+                .unwrap_or(first),
+        )
+    }
+
+    pub fn players_of(&self, account: u64) -> impl Iterator<Item = u64> + '_ {
         self.accounts
             .iter()
-            .find(|(_, p)| **p == pid)
-            .map(|(account, _)| *account)
+            .filter(move |(_, a)| **a == account)
+            .map(|(pid, _)| *pid)
     }
 
     pub fn players(&self) -> Vec<u64> {
@@ -101,12 +117,11 @@ impl State {
     }
 
     pub fn matched_accounts(&self) -> BTreeSet<u64> {
-        let account_of: HashMap<u64, u64> = self.accounts.iter().map(|(a, p)| (*p, *a)).collect();
         self.gatherings
             .sessions()
             .filter(|players| players.len() > 1)
             .flatten()
-            .filter_map(|pid| account_of.get(pid).copied())
+            .filter_map(|pid| self.account_of(*pid))
             .collect()
     }
 }

@@ -55,7 +55,7 @@ fn player(hub: &Arc<Hub>, pid: u64) -> mpsc::UnboundedReceiver<Push> {
     let (push, pushed) = mpsc::unbounded_channel();
     crate::sync::lock(&hub.state)
         .accounts
-        .insert(pid + 0x1000, pid);
+        .insert(pid, pid + 0x1000);
     connected(hub, pid as u32, pid, push);
     pushed
 }
@@ -1027,4 +1027,114 @@ fn subscriber_contents_are_found_by_topic_and_statuses_by_player() {
         (11, &vec![b"b".to_vec(), vec![]])
     );
     assert!(friends(11).is_empty());
+}
+
+#[test]
+fn a_player_named_by_account_finds_their_card_and_a_friend_finds_it_in_the_next_room() {
+    let first = hub();
+    let mut kept = first.npln.keeper.changes().unwrap();
+    let _a = player(&first, 11);
+    let slot_of = |hub: &Arc<Hub>, me: u64, owner: u64| {
+        let answer = ask(
+            hub,
+            me,
+            data_store::ID,
+            data_store::method::GET_PERSISTENCE_INFOS,
+            data_store::request::get_persistence_infos(&owner, &vec![0]),
+        )
+        .unwrap();
+        data_store::response::get_persistence_infos(&answer).unwrap()
+    };
+    assert_eq!(
+        slot_of(&first, 11, 0x1000 + 11).1,
+        [super::datastore::error::NOT_FOUND]
+    );
+    let card = ds::DataStorePreparePostParam {
+        name: "card".into(),
+        data_type: 0,
+        meta_binary: vec![7; 72],
+        permission: ds::DataStorePermission {
+            permission: 0,
+            ..Default::default()
+        },
+        period: 90,
+        persistence_init_param: ds::DataStorePersistenceInitParam {
+            persistence_id: 0,
+            delete_last_object: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let posted = ask(
+        &first,
+        11,
+        data_store::ID,
+        data_store::method::POST_META_BINARY,
+        data_store::request::post_meta_binary(&card),
+    )
+    .unwrap();
+    let id = data_store::response::post_meta_binary(&posted).unwrap();
+    let (infos, codes) = slot_of(&first, 11, 0x1000 + 11);
+    assert_eq!((infos[0].data_id, codes[0]), (id, result::SUCCESS));
+
+    let newer = ds::DataStoreChangeMetaParam {
+        data_id: infos[0].data_id,
+        modifies_flag: 0x70,
+        meta_binary: vec![8; 72],
+        persistence_target: ds::DataStorePersistenceTarget {
+            persistence_id: 65535,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    ask(
+        &first,
+        11,
+        data_store::ID,
+        data_store::method::CHANGE_META,
+        data_store::request::change_meta(&newer),
+    )
+    .unwrap();
+
+    let second = hub();
+    let _b = player(&second, 22);
+    while let Ok(record) = kept.try_recv() {
+        assert!(second.keep(&record));
+    }
+    let search = |owner_ids: Vec<u64>| {
+        let param = ds::DataStoreSearchParam {
+            search_target: 1,
+            owner_type: 1,
+            owner_ids,
+            data_types: vec![0],
+            result_order_column: 6,
+            result_order: 1,
+            result_option: 4,
+            result_range: ResultRange {
+                offset: 0,
+                size: 40,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let found = ask(
+            &second,
+            22,
+            data_store::ID,
+            data_store::method::SEARCH_OBJECT,
+            data_store::request::search_object(&param),
+        )
+        .unwrap();
+        let found = data_store::response::search_object(&found).unwrap().result;
+        found
+            .into_iter()
+            .map(|o| (o.data_id, o.meta_binary))
+            .collect::<Vec<_>>()
+    };
+    let there = vec![(id, vec![8; 72])];
+    assert_eq!(search(Vec::new()), there);
+    assert_eq!(search(vec![0x1000 + 11]), there);
+    assert_eq!(search(vec![11]), there);
+    assert_eq!(search(vec![0x1000 + 22]), Vec::new());
+    assert_eq!(slot_of(&second, 22, 0x1000 + 11).0[0].data_id, id);
 }

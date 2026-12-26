@@ -8,6 +8,7 @@ pub struct Part {
     pub protocols: &'static [u16],
     pub entries: fn(&State, &mut Listing),
     pub take: fn(&mut State, &str, Option<&[u8]>) -> Option<()>,
+    pub owner: fn(&State, &str) -> Option<u64>,
 }
 
 pub struct Listing<'a> {
@@ -32,30 +33,35 @@ const PARTS: &[Part] = &[
         protocols: &[proto::ranking2::ranking2::ID],
         entries: |state, listing| state.ranking2.list(listing),
         take: |state, key, value| state.ranking2.take(key, value),
+        owner: |_, _| None,
     },
     Part {
         prefix: "nex/ranking/",
         protocols: &[proto::ranking::ranking::ID],
         entries: |state, listing| state.ranking.list(listing),
         take: |state, key, value| state.ranking.take(key, value),
+        owner: |_, _| None,
     },
     Part {
         prefix: "nex/datastore/",
         protocols: &[proto::datastore::data_store::ID],
         entries: |state, listing| state.datastore.list(listing),
         take: |state, key, value| state.datastore.take(key, value),
+        owner: |state, key| state.datastore.owner_of(key),
     },
     Part {
         prefix: "nex/utility/",
         protocols: &[proto::utility::utility::ID],
         entries: |state, listing| state.utility.list(listing),
         take: |state, key, value| state.utility.take(key, value),
+        owner: |_, _| None,
     },
     Part {
         prefix: "nex/referee/",
         protocols: &[proto::matchmaking::matchmake_referee::ID],
         entries: |state, listing| state.referee.list(listing),
         take: |state, key, value| state.referee.take(key, value),
+        owner: |_, _| None,
     },
 ];
 
@@ -83,7 +89,11 @@ pub fn take(hub: &Hub, record: &Record) -> bool {
     let mut state = crate::sync::lock(&hub.state);
     let taken = PARTS.iter().find_map(|part| {
         let rest = record.key.strip_prefix(part.prefix)?;
-        (part.take)(&mut state, rest, record.value.as_deref())
+        (part.take)(&mut state, rest, record.value.as_deref())?;
+        if let Some(pid) = (part.owner)(&state, rest) {
+            state.accounts.entry(pid).or_insert(record.account);
+        }
+        Some(())
     });
     let own = record.key.strip_prefix(super::described::PREFIX);
     let taken = taken.or_else(|| {
