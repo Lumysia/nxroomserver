@@ -1,3 +1,5 @@
+mod referee;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
@@ -21,6 +23,7 @@ use super::super::proto::nn::npln::gamesync::v1::{
 use super::super::{Event, Npln, State, duration, now, timestamp, unix, values};
 use super::auth::TOKEN_LIFE;
 use super::{Reply, Stream, ok, stream};
+pub use referee::Outcome;
 
 pub struct Member {
     pub uid: String,
@@ -45,6 +48,7 @@ pub struct Store {
     pub deferments: HashMap<String, BTreeMap<String, Vec<WriteOperation>>>,
     pub globals: HashMap<(String, String), Value>,
     pub transactions: HashSet<Vec<u8>>,
+    pub battles: HashMap<String, BTreeMap<String, referee::Battle>>,
     pub version: u64,
 }
 
@@ -66,6 +70,15 @@ pub fn member_of_name(name: &str) -> Option<&str> {
 }
 
 const SETTINGS: &str = "/__gs/m";
+
+fn target_of(op: &WriteOperation) -> Option<&str> {
+    match op.operation_type.as_ref()? {
+        write_operation::OperationType::UpdateDocument(u) => u.document.as_ref().map(|d| &*d.name),
+        write_operation::OperationType::MergeDocument(m) => m.document.as_ref().map(|d| &*d.name),
+        write_operation::OperationType::TransformDocument(t) => Some(&t.name),
+        write_operation::OperationType::DeleteDocument(d) => Some(&d.name),
+    }
+}
 
 fn path(field: &str) -> Vec<String> {
     field
@@ -390,17 +403,8 @@ impl Npln {
         let mut results = Vec::new();
         let time = now();
         for op in operations {
-            let target = match &op.operation_type {
-                Some(write_operation::OperationType::UpdateDocument(u)) => {
-                    u.document.as_ref().map(|d| d.name.clone())
-                }
-                Some(write_operation::OperationType::MergeDocument(m)) => {
-                    m.document.as_ref().map(|d| d.name.clone())
-                }
-                Some(write_operation::OperationType::DeleteDocument(d)) => Some(d.name.clone()),
-                _ => None,
-            };
-            let served = target.and_then(|name| self.document(tenant, state, gsid, uss, &name));
+            let served =
+                target_of(op).and_then(|name| self.document(tenant, state, gsid, uss, name));
             state.gamesync.version += 1;
             let version = state.gamesync.version;
             let docs = state.gamesync.docs.entry(gsid.to_string()).or_default();
@@ -623,12 +627,18 @@ impl Npln {
         let (gsid, uss) = session_of(caller)?;
         let results = {
             let mut state = self.state();
-            let results = self.apply(&mut state, (&caller.tenant, &gsid, &uss), operations)?;
-            Self::defer(&mut state, &uss, deferments);
+            let at = (&*caller.tenant, &*gsid, &*uss);
+            let results = self.apply(&mut state, at, operations);
+            for name in operations.iter().filter_map(target_of) {
+                self.referee_reads(&mut state, at, name);
+            }
+            if results.is_ok() {
+                Self::defer(&mut state, &uss, deferments);
+            }
             results
         };
         self.emit(Event::Document(gsid));
-        Ok(results)
+        results
     }
 
     fn leave_gamesync(&self, uss: &str) {
@@ -651,6 +661,7 @@ impl Npln {
                     member_of_name(name) != Some(uss) || name.contains("/__stu/")
                 });
             }
+            Self::referee_misses(&mut state, &member.gsid);
             state.sessions.leave(&member.gsid, &member.uid);
             member
         };
