@@ -5,25 +5,37 @@ on:
     branches: [main]
     paths-ignore: ['**.md']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths-ignore: ['**.md']
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   changes:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       pull-requests: read
     outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-      apple: ${{ steps.filter.outputs.apple }}
+      rust: ${{ steps.tested.outputs.yes != 'true' && steps.filter.outputs.rust }}
+      apple: "${{ steps.tested.outputs.yes != 'true' && !startsWith(github.event.head_commit.message, 'chore: release') && steps.filter.outputs.apple }}"
     steps:
       - uses: actions/checkout@v7
+      - id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50" --jq '.workflow_runs[].head_commit.tree_id' | grep -x "$TREE" > /dev/null; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
       - id: filter
         uses: dorny/paths-filter@v4
         with:
@@ -53,13 +65,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: rust-${{ hashFiles('Cargo.lock') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
@@ -83,12 +91,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: apple-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: ./apple.sh
+        env:
+          ROOMSERVER_PROFILE: dev
       - run: swift build

@@ -15,7 +15,7 @@ nxroomserver is the game server a room's host runs for the other players in the 
 - `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`.
 - On a Mac: `./apple.sh && swift build`.
 - A real login: `cargo run --example serve`, then `python3 tests/client.py <port>` with NintendoClients installed.
-- CI runs the cargo job when Rust code or the build files change and the Apple job when the C ABI, the Swift package or the build files change; Markdown-only changes run nothing.
+- CI runs the cargo job when Rust code or the build files change and the Apple job when the C ABI, the Swift package or the build files change; Markdown-only changes run nothing. One run covers one tree: merging cancels the pull request's run and `main` skips what a green one passed; a release commit's framework is built by the Release workflow only.
 
 ## Design rules
 
