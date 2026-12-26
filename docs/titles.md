@@ -147,7 +147,7 @@ of = "RaidPublic"
 most = ["difficulty"]
 ```
 
-`[matching.<configuration>]` takes either `players`, and the room starts when that many have come, or `teams`, and it starts when every team has its `min`. A room whose teams have places left takes more players until it is full. The attributes a player brings are compared with those of the room's first player:
+`[matching.<configuration>]` takes either `players`, and the room starts when that many have come, or `teams`, and it starts when every team has its `min`. `players` is a number, or `{ min, max }` for a game that starts with a few and lets more in. A room with places left takes more players until it is full, while its host keeps it open. A rule also gives the size of a room of that configuration that a player opens, unless the request names one. The attributes a player brings are compared with those of the room's first player:
 
 | Key | Meaning |
 |---|---|

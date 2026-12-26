@@ -9,13 +9,29 @@ use super::values;
 #[derive(Deserialize, Clone, Default, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Meeting {
-    pub players: Option<usize>,
+    pub players: Option<Players>,
     #[serde(default)]
     pub teams: BTreeMap<String, Size>,
     #[serde(default)]
     pub shown: bool,
     #[serde(flatten)]
     pub asks: Asks,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(untagged)]
+pub enum Players {
+    All(usize),
+    Between(Size),
+}
+
+impl Players {
+    fn size(self) -> Size {
+        match self {
+            Self::All(n) => Size { min: n, max: n },
+            Self::Between(size) => size,
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, Debug)]
@@ -68,15 +84,21 @@ impl Meeting {
         if self.players.is_some() != self.teams.is_empty() {
             return Err("a meeting has either players or teams".into());
         }
-        if self.capacity() == 0 || self.teams.values().any(|t| t.min > t.max) {
+        let players = self.players.map(Players::size);
+        if self.capacity() == 0
+            || players.is_some_and(|p| p.min == 0)
+            || self.teams.values().chain(&players).any(|t| t.min > t.max)
+        {
             return Err("a meeting's sizes leave no place".into());
         }
         Ok(())
     }
 
     pub fn capacity(&self) -> usize {
-        self.players
-            .unwrap_or_else(|| self.teams.values().map(|t| t.max).sum())
+        match self.players {
+            Some(players) => players.size().max,
+            None => self.teams.values().map(|t| t.max).sum(),
+        }
     }
 
     pub fn seat<'a>(
@@ -111,7 +133,7 @@ impl Meeting {
     pub fn ready<'a>(&self, held: impl Iterator<Item = &'a str>) -> bool {
         let held: Vec<&str> = held.collect();
         match self.players {
-            Some(players) => held.len() >= players,
+            Some(players) => held.len() >= players.size().min,
             None => self
                 .teams
                 .iter()
@@ -124,7 +146,15 @@ impl Meeting {
     }
 
     pub fn refills(&self) -> bool {
-        self.teams.values().any(|size| size.min < size.max)
+        let players = self.players.map(Players::size);
+        self.teams
+            .values()
+            .chain(&players)
+            .any(|size| size.min < size.max)
+    }
+
+    pub fn open<'a>(&self, held: impl Iterator<Item = &'a str>) -> bool {
+        self.players.is_some() || self.ready(held)
     }
 }
 
@@ -211,6 +241,9 @@ mod tests {
         assert!(check("players = 0").is_err());
         assert!(check("players = 2\nteams = { a = { min = 1, max = 1 } }").is_err());
         assert!(check("teams = { a = { min = 2, max = 1 } }").is_err());
+        assert!(check("players = { min = 3, max = 2 }").is_err());
+        assert!(check("players = { min = 0, max = 2 }").is_err());
+        assert!(check("players = { min = 2, max = 8 }").is_ok());
         assert!(raid().check().is_ok());
     }
 }

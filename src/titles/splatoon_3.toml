@@ -1,6 +1,27 @@
 packages = ["nn.npln.toyohr.v1"]
 title = "Splatoon 3"
 
+[matching]
+regular_match_config = { players = { min = 2, max = 8 }, same = ["match_hash"] }
+coop_regular_config = { players = { min = 2, max = 4 }, same = ["match_hash"] }
+coop_bigrun_config = { players = { min = 2, max = 4 }, same = ["match_hash"] }
+coop_team_contest_config = { players = { min = 2, max = 4 }, same = ["match_hash"] }
+bankara_match_challenge_oneshot_config = { players = 8, same = ["match_hash"] }
+bankara_match_open_oneshot_config = { players = 8, same = ["match_hash"] }
+x_match_lower_oneshot_config = { players = 8, same = ["match_hash"] }
+x_match_upper_oneshot_config = { players = 8, same = ["match_hash"] }
+league_match_ignore_weapon_type_oneshot_config = { players = 8, same = ["match_hash"] }
+league_match_normal_oneshot_config = { players = 8, same = ["match_hash"] }
+league_match_pair_oneshot_config = { players = 8, same = ["match_hash"] }
+league_match_tournament_oneshot_config = { players = 8, same = ["match_hash"] }
+league_match_x_playoff_oneshot_config = { players = 8, same = ["match_hash"] }
+join_room_2_no_referee_config = { players = 2 }
+join_room_4_no_referee_config = { players = 4 }
+join_room_8_no_referee_config = { players = 8 }
+private_match_config = { players = 10 }
+coop_private_config = { players = 4 }
+minigame_config = { players = 10 }
+
 [clocks.versus]
 every = "2h"
 before = 1

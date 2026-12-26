@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+mod journal;
 mod pairing;
 mod query;
 
@@ -19,6 +20,7 @@ use super::super::proto::nn::npln::matchmaking::v1::{
 use super::super::{Event, Npln, duration, now, timestamp, unix, values};
 use super::auth::TOKEN_LIFE;
 use super::{Reply, Stream, next_event, ok, stream};
+use journal::Journal;
 
 pub const DEFAULT_CAPACITY: i32 = 4;
 const ALIAS_LIFE: Duration = Duration::from_secs(60 * 60);
@@ -59,7 +61,7 @@ impl Room {
             && self
                 .rule
                 .as_ref()
-                .is_none_or(|rule| rule.ready(self.members.iter().map(|m| m.team.as_str())))
+                .is_none_or(|rule| rule.open(self.members.iter().map(|m| m.team.as_str())))
     }
 
     pub fn vacancy(&self) -> i32 {
@@ -87,6 +89,7 @@ pub struct Sessions {
     pub creations: HashMap<String, GameSessionCreationTicket>,
     pub tickets: BTreeMap<String, Ticket>,
     pub aliases: HashMap<String, (String, SystemTime)>,
+    pub journal: Journal,
 }
 
 impl Sessions {
@@ -101,7 +104,11 @@ impl Sessions {
             return false;
         };
         let was_host = room.host() == Some(user);
+        let before = room.members.len();
         room.members.retain(|m| user_id_of(&m.user) != user);
+        if room.members.len() < before {
+            self.journal.room(user, "leaves", room);
+        }
         if room.members.is_empty() || (was_host && !room.matched) {
             self.rooms.remove(gsid);
             self.aliases.retain(|_, (gs, _)| last(gs) != gsid);
@@ -334,6 +341,7 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
             for old in stale {
                 state.sessions.rooms.remove(&old);
             }
+            state.sessions.journal.room(&me, "opens", &room);
             state.sessions.rooms.insert(gsid.clone(), room);
             state
                 .sessions
@@ -461,21 +469,26 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
         };
         let reply = {
             let mut state = self.0.state();
-            let room = state
-                .sessions
+            let sessions = &mut state.sessions;
+            let room = sessions
                 .rooms
                 .get_mut(&gsid)
                 .ok_or_else(|| Status::not_found("game session not found"))?;
             let rejoin = users.iter().all(|u| room.has(user_id_of(&u.user)));
             if !rejoin {
-                if !room.session.password.is_empty() && room.session.password != r.password {
-                    return Err(Status::permission_denied("wrong password"));
-                }
-                if !room.session.can_participate {
-                    return Err(Status::failed_precondition("game session is closed"));
-                }
-                if room.vacancy() < users.len() as i32 {
-                    return Err(Status::failed_precondition("game session is full"));
+                let refusal =
+                    if !room.session.password.is_empty() && room.session.password != r.password {
+                        Some(Status::permission_denied("wrong password"))
+                    } else if !room.session.can_participate {
+                        Some(Status::failed_precondition("game session is closed"))
+                    } else if room.vacancy() < users.len() as i32 {
+                        Some(Status::failed_precondition("game session is full"))
+                    } else {
+                        None
+                    };
+                if let Some(refusal) = refusal {
+                    sessions.journal.refused(&me, refusal.message(), room);
+                    return Err(refusal);
                 }
             }
             let matched = users
@@ -485,6 +498,9 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
                     self.0.matched(&caller, u, &room.session.name, &us)
                 })
                 .collect();
+            if !rejoin {
+                sessions.journal.room(&me, "joins", room);
+            }
             pb::JoinGameSessionResponse {
                 matched_user_sessions: matched,
                 game_session: Some(room.view()),
@@ -505,11 +521,12 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
         let gsid = last(&caller.resolve(&input.name)).to_string();
         let members = {
             let mut state = self.0.state();
-            let room = state
-                .sessions
+            let sessions = &mut state.sessions;
+            let room = sessions
                 .rooms
                 .get_mut(&gsid)
                 .ok_or_else(|| Status::not_found("game session not found"))?;
+            let open = room.session.can_participate;
             if !r.keep_alive_only {
                 if !room.has(&me) {
                     return Err(Status::permission_denied("not in this game session"));
@@ -527,6 +544,7 @@ impl pb::game_session_service_server::GameSessionService for GameSessionService 
                     room.session.state = input.state;
                 }
             }
+            sessions.journal.door(room, open);
             room.members.clone()
         };
         if !r.keep_alive_only {
@@ -796,6 +814,11 @@ impl pb::matchmaker_server::Matchmaker for MatchmakerService {
                     dropped.push(key.clone());
                 }
             }
+            let together = format!("with {} searches", input.user_definitions.len());
+            state
+                .sessions
+                .journal
+                .search(&me, &input.matchmaking_config, &together);
             state.sessions.tickets.insert(
                 last(&input.name).to_string(),
                 Ticket {
@@ -866,10 +889,20 @@ impl pb::matchmaker_server::Matchmaker for MatchmakerService {
     ) -> Reply<()> {
         Caller::of(&self.0, &request)?.user_id()?;
         let id = last(&request.get_ref().name).to_string();
-        if let Some(t) = self.0.state().sessions.tickets.get_mut(&id)
-            && t.ticket.state == ticket::State::Searching as i32
         {
-            t.ticket.state = ticket::State::Cancelled as i32;
+            let mut state = self.0.state();
+            let sessions = &mut state.sessions;
+            if let Some(t) = sessions.tickets.get_mut(&id)
+                && t.ticket.state == ticket::State::Searching as i32
+            {
+                t.ticket.state = ticket::State::Cancelled as i32;
+                let waited = t.created.elapsed().unwrap_or_default().as_secs();
+                sessions.journal.search(
+                    &t.owner,
+                    &t.ticket.matchmaking_config,
+                    &format!("stops after {waited} s of searching"),
+                );
+            }
         }
         self.0.emit(Event::Ticket(id));
         ok(())
