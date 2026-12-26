@@ -10,21 +10,67 @@ concurrency:
   group: release
 
 jobs:
+  check:
+    name: Check the version bump
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 .github/scripts/release-bump-check.py "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+
+  slice:
+    name: Build ${{ matrix.platform }}
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - platform: macos
+            target: aarch64-apple-darwin
+          - platform: ios
+            target: aarch64-apple-ios
+          - platform: ios-sim
+            target: aarch64-apple-ios-sim
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-${{ matrix.platform }}
+      - run: ./apple.sh
+        env:
+          APPLE_PLATFORMS: ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slice-${{ matrix.platform }}
+          path: target/${{ matrix.target }}/release/libnxroomserver.dylib
+          retention-days: 1
+
   release:
-    name: Tag, build RoomServerFFI.xcframework, publish
+    name: Tag, assemble RoomServerFFI.xcframework, publish
+    needs: slice
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
           fetch-depth: 0
       - name: Version
         run: echo "VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_ENV"
-      - run: python3 .github/scripts/release-bump-check.py "v$VERSION"
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v8
         with:
-          shared-key: release
+          name: slice-macos
+          path: target/aarch64-apple-darwin/release
+      - uses: actions/download-artifact@v8
+        with:
+          name: slice-ios
+          path: target/aarch64-apple-ios/release
+      - uses: actions/download-artifact@v8
+        with:
+          name: slice-ios-sim
+          path: target/aarch64-apple-ios-sim/release
       - run: ./apple.sh
+        env:
+          APPLE_PREBUILT: 1
       - name: Point the package at this release's framework
         run: |
           (cd RoomServerKit && zip -qry ../RoomServerFFI.xcframework.zip RoomServerFFI.xcframework)

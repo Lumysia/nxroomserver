@@ -16,8 +16,10 @@ for build in $builds; do
   targets+=("${build%%:*}")
   cargo_targets+=(--target "${build%%:*}")
 done
-rustup target add "${targets[@]}" >/dev/null
-cargo build --locked --profile "$profile" --lib "${cargo_targets[@]}"
+if [ -z "${APPLE_PREBUILT:-}" ]; then
+  rustup target add "${targets[@]}" >/dev/null
+  cargo build --locked --profile "$profile" --lib "${cargo_targets[@]}"
+fi
 case $profile in dev) built_in=debug ;; *) built_in=$profile ;; esac
 rm -rf "$out/RoomServerFFI.xcframework" "$out/build"
 
