@@ -21,6 +21,9 @@ jobs:
       - name: Version
         run: echo "VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_ENV"
       - run: python3 .github/scripts/release-bump-check.py "v$VERSION"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
       - run: ./apple.sh
       - name: Point the package at this release's framework
         run: |

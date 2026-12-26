@@ -11,10 +11,14 @@ for build in aarch64-apple-darwin:macos aarch64-apple-ios:ios aarch64-apple-ios-
   case " ${APPLE_PLATFORMS:-macos ios ios-sim} " in *" ${build##*:} "*) builds="$builds $build" ;; esac
 done
 [ -n "$builds" ] || { echo "apple.sh: APPLE_PLATFORMS='${APPLE_PLATFORMS:-}' names none of macos, ios, ios-sim" >&2; exit 1; }
+targets=() cargo_targets=()
 for build in $builds; do
-  rustup target add "${build%%:*}" >/dev/null
-  cargo build --locked --profile "$profile" --lib --target "${build%%:*}"
+  targets+=("${build%%:*}")
+  cargo_targets+=(--target "${build%%:*}")
 done
+rustup target add "${targets[@]}" >/dev/null
+cargo build --locked --profile "$profile" --lib "${cargo_targets[@]}"
+case $profile in dev) built_in=debug ;; *) built_in=$profile ;; esac
 rm -rf "$out/RoomServerFFI.xcframework" "$out/build"
 
 plist() {
@@ -50,7 +54,7 @@ for build in $builds; do
     plist MinimumOSVersion "$IPHONEOS_DEPLOYMENT_TARGET" > "$root/Info.plist"
     install=@rpath/RoomServerFFI.framework/RoomServerFFI
   fi
-  cp "$target_dir/$target/$profile/libnxroomserver.dylib" "$root/RoomServerFFI"
+  cp "$target_dir/$target/$built_in/libnxroomserver.dylib" "$root/RoomServerFFI"
   install_name_tool -id "$install" "$root/RoomServerFFI"
   cp include/RoomServerFFI.h "$root/Headers/"
   printf 'framework module RoomServerFFI {\n    umbrella header "RoomServerFFI.h"\n    export *\n}\n' > "$root/Modules/module.modulemap"
