@@ -7,6 +7,7 @@ use super::call::Caller;
 use super::proto::nn::npln::leaderboard::v1::{Holder, Score};
 use super::proto::nn::npln::ugcstore::v1::{Document, DocumentShortAlias, SetAttachmentRequest};
 use super::services::State;
+use super::services::leaderboard::SCORE_HOLDERS;
 use super::services::ugcstore::Attachment;
 use super::{Npln, timestamp};
 use crate::blocks::Described;
@@ -24,6 +25,11 @@ const ATTACHMENTS: &str = "npln/ugc/attachments/";
 
 pub fn named_user(name: &str) -> Option<&str> {
     name.split('/').skip_while(|s| *s != "users").nth(1)
+}
+
+fn own_name(score: &str) -> String {
+    let shared = format!("{SCORE_HOLDERS}default/scores/");
+    score.replacen(&shared, SCORE_HOLDERS, 1)
 }
 
 fn system_time(stamp: Option<prost_types::Timestamp>) -> SystemTime {
@@ -147,13 +153,15 @@ impl State {
                 }
             }
         } else if let Some(name) = key.strip_prefix(SCORES) {
+            let name = own_name(name);
             match value {
                 Some(bytes) => {
-                    let score = Score::decode(bytes).ok()?;
-                    self.leaderboards.scores.insert(name.to_string(), score);
+                    let mut score = Score::decode(bytes).ok()?;
+                    score.name.clone_from(&name);
+                    self.leaderboards.scores.insert(name, score);
                 }
                 None => {
-                    self.leaderboards.scores.remove(name);
+                    self.leaderboards.scores.remove(&name);
                 }
             }
         } else if let Some(name) = key.strip_prefix(DOCUMENTS) {

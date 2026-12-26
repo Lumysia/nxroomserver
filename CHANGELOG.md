@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- NPLN leaderboards: a score a game names by its holder (`seasons/<id>/scoreHolders/<holder>`, as Super Mario Party Jamboree does) is on the board of that season. Until now such a board was empty in the game, though its scores were kept. Scores kept under the old name move to the new one the next time the game writes its leaderboards: the embedder is told to drop the old record and store the new one, as with any change.
+- `KeptScore.name` (`roomserver_read_score`) is words instead of the game's raw id: `Trial_0000000a` is `Trial 10`, and a season is only named when it has a number.
+- A score a game sends as a high ceiling minus something (a power of ten from 1,000,000,000 up, or the largest number of its type), so that the highest wins, is read as that something with `lowerIsBetter` true. The kept record itself stays as the game sent it. An embedder that shows scores has nothing to do.
+
 ## 0.14.0
 
 - Mario Kart 8 Deluxe's tournaments, their scores and score packs outlive the room, as kept records under `nex/own/`. An embedder that stores kept records has nothing to do.

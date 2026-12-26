@@ -774,3 +774,61 @@ async fn a_switch_tls_client_with_only_p256_completes_the_handshake() {
         .unwrap();
     assert_eq!(tls.get_ref().1.alpn_protocol(), Some(&b"h2"[..]));
 }
+
+#[tokio::test]
+async fn a_score_named_by_its_holder_is_on_the_season_the_game_asks_for() {
+    let first = serve().await;
+    let mut kept = first.kept().unwrap();
+    let season = "tenants/current/categories/rank/seasons/1";
+    let mut names = Vec::new();
+    for (id, seat, score) in [(0x1111, 0xa, 1500), (0x2222, 0xb, 1700)] {
+        let player = sign_in(first.address.port(), id, seat).await;
+        let mut board = leaderboard::v1::leaderboard_service_client::LeaderboardServiceClient::new(
+            player.channel.clone(),
+        );
+        let name = format!("{season}/scoreHolders/default");
+        let sent = leaderboard::v1::RegisterScoreRequest {
+            score: Some(leaderboard::v1::Score {
+                name: name.clone(),
+                holder: "tenants/current/holders/default".into(),
+                score,
+                ..Default::default()
+            }),
+            force: false,
+        };
+        board
+            .register_score(call(sent, SV, Some(&player.access)))
+            .await
+            .unwrap();
+        let own = board
+            .get_score(call(
+                leaderboard::v1::NameRequest { name },
+                SV,
+                Some(&player.access),
+            ))
+            .await
+            .unwrap()
+            .into_inner();
+        assert_eq!(own.score, score);
+        names.push(own.name);
+        if id == 0x2222 {
+            assert_eq!(rank_scores(&player).await, vec![1700, 1500]);
+        }
+    }
+
+    let records: Vec<_> = std::iter::from_fn(|| kept.try_recv().ok()).collect();
+    let second = serve().await;
+    let mut told = second.kept().unwrap();
+    for record in &records {
+        let key = record
+            .key
+            .replace("/scoreHolders/", "/scoreHolders/default/scores/");
+        assert!(second.keep(&nxroomserver::kept::Record {
+            key,
+            ..record.clone()
+        }));
+    }
+    let player = sign_in(second.address.port(), 0x1111, 0xa).await;
+    assert_eq!(rank_scores(&player).await, vec![1700, 1500]);
+    assert!(told.try_recv().is_err());
+}

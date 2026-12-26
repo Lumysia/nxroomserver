@@ -25,3 +25,4 @@
 - An NPLN search nobody joins stays `SEARCHING` until the player cancels; whether the real service ends it as timed out, and after how long, is not known.
 - Scarlet and Violet's rules for who meets, raid search, competition users and rental team codes come from reading the game and are tested with made-up data; none has been played on two devices. For public raids it is assumed that a joiner needs at least the host's `progress`, and that the list reads the session's properties.
 - A timber `KeepAlive` can carry how long the stream lasts. It is sent without one, which Scarlet and Violet take as an hour; what they do after it is not known.
+- Kept NPLN scores named `scoreHolders/default/scores/<user>` (written by 0.14.0 and before) are renamed when they are taken (`own_name` in `src/npln/kept.rs`). Delete that once no embedder can hold one.
