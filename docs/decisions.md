@@ -94,6 +94,7 @@
 - Gamesync names are relative to the token's game session: the token's user session is `userSessions/<id>` (the game splits it and aborts on anything else), as documents are `docs/...`.
 - An update mask of `*` means the whole document (Scarlet sends it for its member document); any other mask copies only its paths.
 - Stardew Valley's gamesync `mcn` (`Farm4Player`) stays in the catalogue: the game stamps no `_BaseConfigName` and its joiners drop farms whose properties carry one (openpak/npln titles/stardew-valley), so the value cannot come from its own requests. Every other title gets its session's own config name.
+- Gamesync `__gs/s` is what everyone in a session reads of its settings, and `__gs/m` is where the host writes them: a joiner takes `cp` and `ip` from `s` alone and leaves a session where either is false or missing. `s` carries the reader's own user session fields too, as consoles were seen to get (openpak/npln); the two sets share no key. `ip` is what the host set, whether or not there is a password: `pw` says that by itself.
 - A host name with the Switch environment placeholder (`%`) is accepted: the HTTP/2 library refuses it as an authority and offers no switch, so `src/placeholder.rs` decodes each header block a client sends and writes it again with `lp1` filled in, as literals that use no table. The decoder is `loona-hpack` (MIT); writing literals needs no encoder. A block that does not decode ends the rewriting for that connection and the bytes pass as they came.
 
 ## Splatoon 3's own services
