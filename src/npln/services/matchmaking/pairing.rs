@@ -222,6 +222,7 @@ impl Npln {
                         })
                         .collect();
                     t.ticket.state = ticket::State::Succeeded as i32;
+                    sessions.journal.room(&t.owner, "is matched into", room);
                     joined.push(key);
                 }
                 let view = room.view();

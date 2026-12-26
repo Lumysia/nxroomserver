@@ -542,6 +542,7 @@ impl Npln {
             });
         }
         if let Some(room) = state.sessions.rooms.get_mut(gsid) {
+            let before = room.session.can_participate;
             for op in operations {
                 if let Some(write_operation::OperationType::UpdateDocument(
                     pb::UpdateDocumentRequest {
@@ -587,6 +588,7 @@ impl Npln {
                     }
                 }
             }
+            state.sessions.journal.door(room, before);
         }
         Ok(results)
     }

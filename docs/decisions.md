@@ -103,8 +103,15 @@
 - Rotations are dealt from the slot's own start time, so every room shows the same stages for the same hours without any store or clock of its own. The dealt values are a deck: within a slot no stage or mode comes twice until the deck is used up.
 - A new save gets rank 3 and the weapon licence. The game keeps private battles and Salmon Run closed below them, and a room of two to eight friends cannot fill the regular battles that would raise the rank.
 - Splatfest answers name a festival a year away instead of an error: the game asks at every start and retries an error.
+- Two searches meet when their `match_hash` is the same, the game's own digest of the rotation's rule and stages, or of the Salmon Run shift. Every ticket also carries the player's `uid`, so the rule for undescribed games, that all attributes agree, could never pair two players.
+- Regular battles and Salmon Run meet from two players up and stay open to more. Anarchy, X and League wait for all eight, because the game itself holds those rooms until eight are in; pairing fewer would leave them in a room that never starts.
+- The size of each kind of room is written down, not read from the number in the configuration's name: `private_match_config` holds ten and `join_room_8_no_referee_config` eight.
 - Replay and scenario codes are a digest of the document's name. The same replay gets the same code in every room, and only the documents have to be kept.
 - What a service needs across games stays in the blocks; the file `src/titles/splatoon_3.toml` holds only the game's own names and numbers.
+
+## NPLN matchmaking in the log
+
+- Lines that start with `match ` tell who searches, opens, joins, is refused, leaves and what opens or closes a room. Players and rooms are numbered in the order they were seen, so an embedder can keep the lines without keeping an id.
 
 ## NPLN errors
 

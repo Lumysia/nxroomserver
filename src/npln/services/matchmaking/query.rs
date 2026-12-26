@@ -13,7 +13,7 @@ impl Npln {
             .collect();
         let search = self.search(caller, &query.game_session_search_config);
         let prefix = caller.named("gameSessions", "");
-        let state = self.state();
+        let mut state = self.state();
         let signed_in = caller
             .user_id()
             .is_ok_and(|id| state.users.get(id).is_some());
@@ -58,6 +58,9 @@ impl Npln {
             }
             private += usize::from(!session.is_public);
             found.push(room.view());
+        }
+        if let Ok(me) = caller.user_id() {
+            state.sessions.journal.listed(me, found.len());
         }
         drop(state);
         let (game_sessions, next_page_token) = page(&found, query.page_size, &query.page_token);
