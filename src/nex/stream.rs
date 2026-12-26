@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,14 +92,29 @@ impl Writer {
     }
 }
 
+pub type Names = HashMap<u64, u64>;
+
 pub struct Reader<'a> {
     bytes: &'a [u8],
     at: usize,
+    names: Option<&'a Names>,
 }
 
 impl<'a> Reader<'a> {
     pub fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, at: 0 }
+        Self {
+            bytes,
+            at: 0,
+            names: None,
+        }
+    }
+
+    /// Reads every player id through `names`: the account ids in it become the ids they stand for.
+    pub fn naming(bytes: &'a [u8], names: &'a Names) -> Self {
+        Self {
+            names: Some(names),
+            ..Self::new(bytes)
+        }
     }
 
     pub fn take(&mut self, n: usize) -> Decoded<&'a [u8]> {
@@ -139,7 +155,9 @@ impl<'a> Reader<'a> {
         Ok(f64::from_le_bytes(self.array()?))
     }
     pub fn pid(&mut self) -> Decoded<u64> {
-        self.u64()
+        let id = self.u64()?;
+        let named = self.names.and_then(|names| names.get(&id));
+        Ok(named.copied().unwrap_or(id))
     }
     pub fn string(&mut self) -> Decoded<String> {
         let n = self.u16()? as usize;
@@ -168,7 +186,11 @@ impl<'a> Reader<'a> {
         body: impl FnOnce(&mut Reader<'a>, u8) -> Decoded<T>,
     ) -> Decoded<T> {
         let version = self.u8()?;
-        let mut inner = Reader::new(self.buffer()?);
+        let mut inner = Reader {
+            bytes: self.buffer()?,
+            at: 0,
+            names: self.names,
+        };
         body(&mut inner, version)
     }
     pub fn structure_raw(&mut self) -> Decoded<(u8, &'a [u8])> {

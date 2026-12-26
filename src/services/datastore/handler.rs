@@ -94,6 +94,7 @@ impl Call<'_> {
 
     pub fn persistent_objects(&self, owner: u64) -> Vec<DataStoreMetaInfo> {
         let slots = &self.state.datastore.slots;
+        let owner = self.holder_among(owner, slots.keys().map(|(pid, _)| *pid));
         let held = slots.range((owner, 0)..=(owner, NO_SLOT));
         held.filter_map(|(_, id)| Some(self.meta(self.readable(*id, 0).ok()?, u8::MAX)))
             .collect()
@@ -108,16 +109,20 @@ impl Call<'_> {
 
     fn held(&self, owner: u64, slot: u16) -> Result<u64, u32> {
         let store = &self.state.datastore;
-        let at = |pid: u64| store.slots.get(&(pid, slot)).copied();
-        let mine = owner == 0 || self.state.account_of(self.me) == Some(owner);
-        let found = if mine { at(self.me) } else { at(owner) };
-        found
-            .or_else(|| {
-                let others = self.state.players_of(owner).filter(|_| !mine);
-                others
-                    .filter_map(at)
-                    .max_by_key(|id| store.objects.get(id).map(|o| o.meta.update_time))
-            })
+        if owner == 0 || owner == self.me {
+            return store
+                .slots
+                .get(&(self.me, slot))
+                .copied()
+                .ok_or(error::NOT_FOUND);
+        }
+        let person = self.state.person(owner);
+        let theirs = store.slots.iter().filter(|((pid, held), _)| {
+            *held == slot && *pid != self.me && self.state.person(*pid) == person
+        });
+        theirs
+            .map(|(_, id)| *id)
+            .max_by_key(|id| store.objects.get(id).map(|o| o.meta.update_time))
             .ok_or(error::NOT_FOUND)
     }
 
@@ -129,24 +134,20 @@ impl Call<'_> {
             .get(&id)
             .filter(|o| o.complete)
             .ok_or(error::NOT_FOUND)?;
-        if !object.readable_by(self.me, password) {
+        if !object.readable_by(self.me, password, self.state) {
             return Err(error::PERMISSION_DENIED);
         }
         Ok(object)
     }
 
     fn writable(&mut self, id: u64, password: u64) -> Result<&mut Object, u32> {
-        let me = self.me;
-        let object = self
-            .state
-            .datastore
-            .objects
-            .get_mut(&id)
-            .ok_or(error::NOT_FOUND)?;
-        if !object.writable_by(me, password) {
+        let object = self.state.datastore.objects.get(&id);
+        let object = object.ok_or(error::NOT_FOUND)?;
+        if !object.writable_by(self.me, password, self.state) {
             return Err(error::PERMISSION_DENIED);
         }
-        Ok(object)
+        let objects = &mut self.state.datastore.objects;
+        objects.get_mut(&id).ok_or(error::NOT_FOUND)
     }
 
     fn meta(&self, object: &Object, option: u8) -> DataStoreMetaInfo {
@@ -410,16 +411,12 @@ impl Call<'_> {
     }
 
     fn search(&self, param: &DataStoreSearchParam) -> DataStoreSearchResult {
-        let named = param.owner_ids.iter();
-        let players: Vec<u64> = named.flat_map(|id| self.state.players_of(*id)).collect();
-        let mut wanted = param.clone();
-        wanted.owner_ids.extend(players);
         let mut found: Vec<&Object> = self
             .state
             .datastore
             .objects
             .values()
-            .filter(|o| search::matches(o, &wanted, self.me))
+            .filter(|o| search::matches(o, param, self.me, self.state))
             .collect();
         search::sort(&mut found, param);
         let total = found.len() as u32;

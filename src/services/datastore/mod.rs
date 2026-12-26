@@ -4,6 +4,7 @@ mod search;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use super::State;
 use super::records::{Listing, hex_u64};
 use crate::nex::proto::datastore::{
     DataStoreMetaInfo, DataStorePermission, DataStorePreparePostParam, DataStoreRatingInfo,
@@ -71,6 +72,11 @@ pub struct Object {
     pub complete: bool,
 }
 
+fn named(ids: &[u64], pid: u64, state: &State) -> bool {
+    let person = state.person(pid);
+    ids.iter().any(|id| state.person(*id) == person)
+}
+
 impl Object {
     pub fn new(id: u64, owner: u64, param: &DataStorePreparePostParam) -> Self {
         let now = now_unix();
@@ -117,24 +123,24 @@ impl Object {
         }
     }
 
-    pub fn allows(&self, rule: &DataStorePermission, pid: u64) -> bool {
+    pub fn allows(&self, rule: &DataStorePermission, pid: u64, state: &State) -> bool {
         pid == self.meta.owner_id
             || match rule.permission {
                 permission::PUBLIC | permission::FRIEND => true,
                 permission::SPECIFIED | permission::SPECIFIED_FRIEND => {
-                    rule.recipients.contains(&pid)
+                    named(&rule.recipients, pid, state)
                 }
                 _ => false,
             }
     }
 
-    pub fn readable_by(&self, pid: u64, password: u64) -> bool {
-        self.allows(&self.meta.permission, pid)
+    pub fn readable_by(&self, pid: u64, password: u64, state: &State) -> bool {
+        self.allows(&self.meta.permission, pid, state)
             || (self.access_password != 0 && self.access_password == password)
     }
 
-    pub fn writable_by(&self, pid: u64, password: u64) -> bool {
-        self.allows(&self.meta.delete_permission, pid)
+    pub fn writable_by(&self, pid: u64, password: u64, state: &State) -> bool {
+        self.allows(&self.meta.delete_permission, pid, state)
             || (self.update_password != 0 && self.update_password == password)
     }
 

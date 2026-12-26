@@ -22,6 +22,7 @@ impl house::Handler for Call<'_> {
 
     fn get_ranking_common_data(&mut self, pid: u64) -> Result<Vec<u8>, u32> {
         let common = &self.state.ranking.common_data;
+        let pid = self.holder_among(pid, common.keys().map(|(pid, _)| *pid));
         Ok(common.get(&(pid, 0)).cloned().unwrap_or_default())
     }
 

@@ -150,6 +150,31 @@ pub extern "C" fn roomserver_own_scores_only(account: u64, own_only: bool) -> bo
     }
 }
 
+/// Who the friends of `account` are, by their accounts: `count` of them at `friends`, replacing
+/// what was told before. A NEX DataStore search for friends' objects then finds only theirs; until
+/// it is told, it finds everyone's. False when no server runs.
+///
+/// # Safety
+/// `friends` is null or `count` readable accounts.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn roomserver_friends(
+    account: u64,
+    friends: *const u64,
+    count: usize,
+) -> bool {
+    let friends = match friends.is_null() {
+        true => &[],
+        false => unsafe { std::slice::from_raw_parts(friends, count) },
+    };
+    match crate::sync::lock(&RUNNING).as_ref() {
+        Some((_, server)) => {
+            server.set_friends(account, friends.iter().copied());
+            true
+        }
+        None => false,
+    }
+}
+
 /// A kept record read as a score. Every score on one board shares the first `board_length` bytes
 /// of its key; `name` is what the game calls the board. `lower_is_better` is -1 and `time`
 /// (seconds since 1970) 0 when the record doesn't tell.

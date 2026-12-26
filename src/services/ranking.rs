@@ -382,7 +382,8 @@ impl ranking::Handler for Call<'_> {
         let boards = &self.state.ranking;
         let rows = boards.ranked(category, &order, self.only());
         let total = rows.len();
-        let selected = [(if pid == 0 { self.me } else { pid }, unique_id)];
+        let pid = self.holder_among(pid, rows.iter().map(|row| row.pid));
+        let selected = [(pid, unique_id)];
         let shown = boards.window(mode, &order, rows, &selected);
         if shown.is_empty() {
             return Err(NOT_FOUND);
@@ -466,7 +467,11 @@ impl ranking::Handler for Call<'_> {
         let boards = &self.state.ranking;
         let rows = boards.ranked(category, &order, self.only());
         let total = rows.len();
-        let selected: Vec<Holder> = pids.iter().map(|pid| (*pid, 0)).collect();
+        let selected: Vec<Holder> = pids
+            .iter()
+            .map(|pid| self.holder_among(*pid, rows.iter().map(|row| row.pid)))
+            .map(|pid| (pid, 0))
+            .collect();
         let shown = match mode {
             MODE_NEAR | MODE_FRIEND_NEAR => boards.window(mode, &order, rows, &selected),
             _ => boards.window(MODE_USER, &order, rows, &selected),

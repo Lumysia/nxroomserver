@@ -105,6 +105,15 @@ public enum RoomServer {
         roomserver_own_scores_only(account, ownOnly)
     }
 
+    /// Who the friends of this account are, by their accounts, replacing what was told before. A
+    /// game's search for friends' uploads then finds only theirs; until it is told, it finds
+    /// everyone's. False when no server runs.
+    @discardableResult
+    public static func setFriends(_ friends: Set<UInt64>, account: UInt64) -> Bool {
+        let friends = Array(friends)
+        return roomserver_friends(account, friends, friends.count)
+    }
+
     public static func matched() -> Set<UInt64> {
         var accounts = [UInt64](repeating: 0, count: 16)
         while true {

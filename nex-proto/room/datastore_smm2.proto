@@ -414,7 +414,7 @@ struct ReportCommentParam {
 }
 
 struct ReportUserParam {
-	uint64 pid;
+	pid pid;
 	uint8 reason;
 	string detail;
 	string world_id;
@@ -804,7 +804,7 @@ protocol DataStore_SMM2 : DataStore {
 		uint32 reason;
 	}
 
-	method(137) can_report_from_user_info(uint64 pid, string world_id) {
+	method(137) can_report_from_user_info(pid pid, string world_id) {
 		uint32 reason;
 	}
 

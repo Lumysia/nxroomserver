@@ -66,6 +66,14 @@ impl Server {
     pub fn show_own_scores_only(&self, account: u64, own_only: bool) {
         self.hub.npln.own_only.set(account, own_only);
     }
+
+    /// Who the friends of `account` are, by their accounts (the id token's `sub`). A NEX DataStore
+    /// search for friends' objects then finds only theirs; until it is told, it finds everyone's.
+    pub fn set_friends(&self, account: u64, friends: impl IntoIterator<Item = u64>) {
+        let friends = friends.into_iter().collect();
+        let mut state = sync::lock(&self.hub.state);
+        state.friends.insert(account, friends);
+    }
 }
 
 pub async fn start(listen: SocketAddr, title_id: u64) -> std::io::Result<Server> {
