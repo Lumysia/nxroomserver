@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- NEX DataStore finds a player's objects by their account id (the id token's `sub`, which is also the id in the game's friend list) as well as by the server's own player id: persistence slots, and searches that list owners. Clubhouse Games asks for its own globe card by account id, was told it had none and posted a new card every time. An owner in a kept record counts too, so a friend who is away is found. Nothing to do.
+
 ## 0.14.1
 
 - NPLN leaderboards: a score a game names by its holder (`seasons/<id>/scoreHolders/<holder>`, as Super Mario Party Jamboree does) is on the board of that season. Until now such a board was empty in the game, though its scores were kept. Scores kept under the old name move to the new one the next time the game writes its leaderboards: the embedder is told to drop the old record and store the new one, as with any change.

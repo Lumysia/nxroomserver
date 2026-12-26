@@ -36,7 +36,7 @@ impl Login<'_> {
         if let Some(account) = account {
             crate::sync::lock(&self.hub.state)
                 .accounts
-                .insert(account, pid);
+                .insert(pid, account);
         }
         let key = hex(&rand::random::<[u8; 16]>());
         info!("player {pid:#x} signed in");
@@ -98,9 +98,7 @@ impl authentication_nx::Handler for Login<'_> {
     fn get_pid(&mut self, username: String) -> Result<u64, u32> {
         let state = crate::sync::lock(&self.hub.state);
         let account = username.parse::<u64>().ok();
-        Ok(account
-            .and_then(|a| state.accounts.get(&a).copied())
-            .unwrap_or(0))
+        Ok(account.and_then(|a| state.player_of(a)).unwrap_or(0))
     }
 
     fn get_name(&mut self, pid: u64) -> Result<String, u32> {
