@@ -1,6 +1,11 @@
 packages = ["nn.npln.toyohr.v1"]
 title = "Splatoon 3"
 
+[referee]
+won = 0
+lost = 1
+drawn = 4
+
 [matching]
 regular_match_config = { players = { min = 2, max = 8 }, same = ["match_hash"] }
 coop_regular_config = { players = { min = 2, max = 4 }, same = ["match_hash"] }

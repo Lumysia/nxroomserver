@@ -116,3 +116,10 @@
 ## NPLN errors
 
 - An error is sent as headers, then trailers with an `nn.npln.errdetails.NError`, in one place (`src/npln/replies.rs`) for all services. Splatoon 3 repeats a call without end when the detail is missing. The detail code is always the generic one of its gRPC code, since no more exact ones are known to matter. The number in a game's error dialog follows from it (Scarlet and Violet: module 2321, `(grpc code - 1) * 384 + code`).
+
+## The match referee
+
+- A game that asks for a referee writes `@@RefereeRequest/<id>` in gamesync and watches `@@RefereeResult`. The answer is one document there, `<id>` again, with the request's own fields and a `status`: -1 accepted, 0 started once every player's `@@Profile/<id>/User/<session>` is in, 1 decided once every player's `@@RefereeReport` is in (`src/npln/services/gamesync/referee.rs`). The order and the names come from openpak/npln's notes and agree with how the game reads them.
+- The game ignores a status that comes before its own step, so the server waits for all players of the request who are still in the room, and repeats the current answer to a player who writes late. A spectator is not waited for; a player who leaves no longer is.
+- Every console of a battle writes the same request, only if it does not exist yet. The later ones get `ALREADY_EXISTS`, which the game takes as done.
+- The first report decides. `deemed_result` is added to each player from the winning team in it, with the numbers a title gives under `[referee]`; a title without that table has no referee.

@@ -73,6 +73,11 @@ impl Journal {
         }
     }
 
+    pub fn battle(&mut self, room: &Room, did: &str) {
+        let place = self.place(room);
+        info!("match battle in {place} is {did}");
+    }
+
     pub fn listed(&mut self, user: &str, count: usize) {
         let player = self.players.of(user);
         if self.found.len() >= KNOWN {

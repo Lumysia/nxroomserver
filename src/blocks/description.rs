@@ -8,12 +8,14 @@ use super::clocks::Clock;
 use super::documents::{Folder, Given, Letters};
 use super::feeds::FeedKind;
 use crate::npln::meeting::{Meeting, Search};
+use crate::npln::services::gamesync::Outcome;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Description {
     pub packages: Vec<String>,
     pub title: Option<String>,
+    pub referee: Option<Outcome>,
     #[serde(default)]
     pub matching: BTreeMap<String, Meeting>,
     #[serde(default)]
