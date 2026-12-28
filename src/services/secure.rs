@@ -5,26 +5,24 @@ use crate::nex::types::StationUrl;
 use crate::nex::wire::AnyData;
 
 impl Call<'_> {
-    fn register_urls(&mut self, urls: &[String], with_public: bool) -> String {
-        let mut urls: Vec<StationUrl> = urls.iter().map(|u| StationUrl::parse(u)).collect();
-        let mut public = urls
-            .first()
-            .cloned()
-            .unwrap_or_else(|| StationUrl::new("prudp", &[]));
-        public.set("type", 3);
-        public.set("natm", 0);
-        public.set("natf", 0);
-        for url in urls.iter_mut().chain(std::iter::once(&mut public)) {
-            url.set("PID", self.me);
-            url.set("RVCID", self.cid);
-        }
-        if with_public {
-            urls.push(public.clone());
-        }
+    fn own_url(&self, url: &str) -> StationUrl {
+        let mut url = StationUrl::parse(url);
+        url.set("PID", self.me);
+        url.set("RVCID", self.cid);
+        url
+    }
+
+    fn register_urls(&mut self, urls: &[String]) -> String {
+        let mut urls: Vec<StationUrl> = urls.iter().map(|url| self.own_url(url)).collect();
+        let Some(public) = urls.first_mut() else {
+            return String::new();
+        };
+        public.set("type", StationUrl::DIRECT);
+        let public = public.to_string();
         if let Some(client) = self.state.clients.get_mut(&self.cid) {
             client.urls = urls;
         }
-        public.to_string()
+        public
     }
 
     fn urls_of(&self, pid: u64) -> Option<Vec<String>> {
@@ -36,7 +34,7 @@ impl Call<'_> {
 
 impl secure_connection::Handler for Call<'_> {
     fn register(&mut self, urls: Vec<String>) -> Result<(u32, u32, String), u32> {
-        let public = self.register_urls(&urls, true);
+        let public = self.register_urls(&urls);
         Ok((result::SUCCESS, self.cid, public))
     }
 
@@ -69,7 +67,7 @@ impl secure_connection::Handler for Call<'_> {
         urls: Vec<String>,
         _login_data: AnyData,
     ) -> Result<(u32, u32, String), u32> {
-        let public = self.register_urls(&urls, true);
+        let public = self.register_urls(&urls);
         Ok((result::SUCCESS, self.cid, public))
     }
 
@@ -78,16 +76,17 @@ impl secure_connection::Handler for Call<'_> {
     }
 
     fn update_urls(&mut self, urls: Vec<String>) -> Result<(), u32> {
-        self.register_urls(&urls, false);
+        self.register_urls(&urls);
         Ok(())
     }
 
     fn replace_url(&mut self, url: String, new: String) -> Result<(), u32> {
-        let (old, new) = (StationUrl::parse(&url), StationUrl::parse(&new));
+        let (old, mut new) = (StationUrl::parse(&url), self.own_url(&new));
         if let Some(client) = self.state.clients.get_mut(&self.cid) {
             for url in client.urls.iter_mut().filter(|u| {
                 u.get("address") == old.get("address") && u.get("port") == old.get("port")
             }) {
+                new.set("type", url.number("type"));
                 *url = new.clone();
             }
         }

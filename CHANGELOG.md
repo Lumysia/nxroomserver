@@ -4,6 +4,8 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+- NEX: a player's address is given out as direct, not as behind a NAT, and once instead of twice. Super Mario 3D World lets another player join online now; until now its host ignored every join and the guest got error 2618-0502. Nothing to do. Not yet seen in the game itself.
+
 ## 0.15.4
 
 - Splatoon 3: a battle or a Salmon Run shift can start and end. The game asks the server's referee for its go before each one (`@@RefereeRequest` in gamesync) and for the result after it; nothing answered, so a private battle broke up about 45 seconds after its start, with no error code. Nothing to do. Not yet seen in the game itself.

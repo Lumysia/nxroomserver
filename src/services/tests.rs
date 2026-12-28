@@ -30,9 +30,11 @@ use crate::nex::proto::matchmaking_mk8d::{
 use crate::nex::proto::messaging::{self as msg, message_delivery, messaging};
 use crate::nex::proto::ranking::{self as rk, ranking};
 use crate::nex::proto::ranking2::{Ranking2GetParam, Ranking2ScoreData, ranking2};
+use crate::nex::proto::secure::secure_connection;
 use crate::nex::proto::subscriber::{self as sub, subscriber};
 use crate::nex::proto::utility::utility;
 use crate::nex::result;
+use crate::nex::types::StationUrl;
 use crate::nex::wire::{AnyData, ResultRange};
 use crate::server::{Hub, Push, SECURE_PORT};
 
@@ -1241,4 +1243,51 @@ fn a_score_and_a_session_are_found_by_the_players_account() {
     let answer = ask(&hub, 22, matchmake_extension::ID, method, body).unwrap();
     let playing = matchmake_extension::response::get_playing_session(&answer).unwrap();
     assert_eq!(playing.iter().map(|p| p.pid).collect::<Vec<_>>(), [11]);
+}
+
+#[test]
+fn a_players_own_address_is_direct_and_carries_the_connection_id_the_game_gave_it() {
+    let hub = hub();
+    let (_a, _b) = (player(&hub, 11), player(&hub, 22));
+    let local = "prudps:/address=10.13.0.1;port=50000;natf=0;natm=0;type=0".to_string();
+    let public = on!(&hub, 11, secure_connection, REGISTER, register(vec![local]))
+        .unwrap()
+        .2;
+    let station = StationUrl::parse(&public);
+    assert_eq!(
+        (station.get("address"), station.number("type")),
+        (Some("10.13.0.1"), 2)
+    );
+
+    let mut chosen = station.clone();
+    chosen.set("CID", 77);
+    chosen.set("port", 50001);
+    let mut asked = chosen.clone();
+    asked.set("type", 0);
+    on!(
+        &hub,
+        11,
+        secure_connection,
+        REPLACE_URL,
+        replace_url(public, asked.to_string())
+    )
+    .unwrap();
+
+    let gid = on!(
+        &hub,
+        11,
+        match_making,
+        REGISTER_GATHERING,
+        register_gathering(AnyData::of(&session("")))
+    )
+    .unwrap();
+    let urls = on!(
+        &hub,
+        22,
+        match_making,
+        GET_SESSION_URLS,
+        get_session_urls(gid)
+    )
+    .unwrap();
+    assert_eq!(urls, [chosen.to_string()]);
 }
