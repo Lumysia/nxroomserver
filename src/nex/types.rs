@@ -8,6 +8,8 @@ pub struct StationUrl {
 }
 
 impl StationUrl {
+    pub const DIRECT: u32 = 2;
+
     pub fn parse(text: &str) -> Self {
         let Some((scheme, fields)) = text.split_once(":/") else {
             return Self::default();
