@@ -4,6 +4,10 @@ Every release is a git tag. One line per change to the C ABI, the Swift package 
 
 ## Unreleased
 
+## 0.15.6
+
+- The repository moved to `potoo-app/nxroomserver`, and the Swift package downloads its framework from there. Point the dependency URL at the new address; the old one redirects.
+
 ## 0.15.5
 
 - NEX: a player's address is given out as direct, not as behind a NAT, and once instead of twice. Super Mario 3D World lets another player join online now; until now its host ignored every join and the guest got error 2618-0502. Nothing to do. Not yet seen in the game itself.
