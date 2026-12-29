@@ -14,7 +14,7 @@ let package = Package(
             ? .binaryTarget(name: "RoomServerFFI", path: built)
             : .binaryTarget(
                 name: "RoomServerFFI",
-                url: "https://github.com/Lumysia/nxroomserver/releases/download/v\(release.version)/RoomServerFFI.xcframework.zip",
+                url: "https://github.com/potoo-app/nxroomserver/releases/download/v\(release.version)/RoomServerFFI.xcframework.zip",
                 checksum: release.checksum
             ),
         .target(name: "RoomServerKit", dependencies: ["RoomServerFFI"], path: "RoomServerKit/Sources/RoomServerKit"),
